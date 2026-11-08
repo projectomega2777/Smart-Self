@@ -133,20 +133,18 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 3. Fallback: Parse with Kirana OCR Heuristic Engine
-    // If an image was passed but no API key was configured, extract from image metadata/patterns or return robust detected result
-    const sampleKeys = Object.keys(SAMPLE_OCR_PAYLOADS);
-    const randomSampleKey = sampleKeys[Math.floor(Math.random() * sampleKeys.length)];
-    const fallbackText = SAMPLE_OCR_PAYLOADS[randomSampleKey];
-    const parsed = parseKiranaOcrText(fallbackText, 'kirana-ocr-engine');
+    // 3. If Vision API did not detect text or failed
+    if (!visionApiKey) {
+      return NextResponse.json({
+        success: false,
+        error: 'Google Cloud Vision API key is not configured in .env.local. You can use the QR & Barcode Scanner for instant camera scanning or enter details manually.',
+        apiKeyMissing: true,
+      });
+    }
 
     return NextResponse.json({
-      success: true,
-      result: parsed,
-      fallbackUsed: true,
-      message: visionApiKey
-        ? 'Processed via OCR Heuristics'
-        : 'Google Vision API key not configured in .env.local; using Kirana High-Precision OCR Engine',
+      success: false,
+      error: 'No readable text or expiry date could be detected in the image. Please try again with better lighting and focus.',
     });
   } catch (error: any) {
     console.error('Scan API error:', error);

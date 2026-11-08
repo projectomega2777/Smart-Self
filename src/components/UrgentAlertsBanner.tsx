@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { AlertTriangle, AlertCircle, ChevronRight, ShieldAlert, CheckCircle2 } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
 import { triggerHaptic } from '@/lib/utils';
 
 interface UrgentAlertsBannerProps {
@@ -17,20 +18,21 @@ export function UrgentAlertsBanner({
   activeFilter,
   onFilterChange,
 }: UrgentAlertsBannerProps) {
+  const { t } = useLanguage();
   const hasUrgentIssues = expiringCount > 0 || lowStockCount > 0;
 
   if (!hasUrgentIssues) {
     return (
-      <div className="bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-500/40 rounded-2xl p-4 flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-900 flex items-center justify-center shrink-0">
-          <CheckCircle2 className="w-6 h-6 text-emerald-600 dark:text-emerald-400 stroke-[2.2px]" />
+      <div className="bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 rounded-2xl p-4 flex items-center gap-3">
+        <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900 flex items-center justify-center shrink-0">
+          <CheckCircle2 className="w-6 h-6 text-emerald-700 dark:text-emerald-400 stroke-[2.2px]" />
         </div>
         <div>
-          <h2 className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
-            All Stock & Expiry In Good Health! ✨
+          <h2 className="text-sm font-bold text-emerald-950 dark:text-emerald-200">
+            {t('alerts.allGoodTitle')}
           </h2>
-          <p className="text-xs text-emerald-700 dark:text-emerald-400">
-            No items expiring within 7 days, and all stocks are above minimum threshold.
+          <p className="text-xs text-emerald-800/80 dark:text-emerald-400 mt-0.5">
+            {t('alerts.allGoodDesc')}
           </p>
         </div>
       </div>
@@ -38,15 +40,13 @@ export function UrgentAlertsBanner({
   }
 
   return (
-    <div className="bg-gradient-to-br from-red-50 to-amber-50 dark:from-red-950/40 dark:to-amber-950/30 border-2 border-red-300 dark:border-red-800 rounded-2xl p-3.5 shadow-sm space-y-2.5">
+    <div className="bg-white dark:bg-slate-900 border border-red-200 dark:border-red-900/60 rounded-2xl p-3.5 shadow-sm space-y-2.5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="relative flex h-3 w-3">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-3 w-3 bg-red-600"></span>
-          </span>
-          <h2 className="text-sm font-black text-red-950 dark:text-red-200 tracking-tight flex items-center gap-1.5 uppercase">
-            <ShieldAlert className="w-4 h-4 text-red-600 inline" /> Urgent Store Alerts (तुरंत ध्यान दें)
+          <span className="w-2.5 h-2.5 rounded-full bg-red-600"></span>
+          <h2 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
+            <ShieldAlert className="w-4 h-4 text-red-600 inline" />
+            <span>{t('alerts.title')}</span>
           </h2>
         </div>
         {activeFilter !== 'all' && (
@@ -56,14 +56,14 @@ export function UrgentAlertsBanner({
               onFilterChange('all');
             }}
             type="button"
-            className="text-xs font-bold text-slate-600 hover:text-slate-900 underline underline-offset-2"
+            className="text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 underline underline-offset-2"
           >
-            Clear Filter
+            {t('alerts.clearFilter')}
           </button>
         )}
       </div>
 
-      {/* Grid with 2 large high-contrast alert buttons */}
+      {/* Grid with 2 large high-contrast alert buttons - 48px+ touch targets */}
       <div className="grid grid-cols-2 gap-2.5">
         {/* Critical Expiry Alert (< 7 days) */}
         <button
@@ -72,12 +72,12 @@ export function UrgentAlertsBanner({
             onFilterChange(activeFilter === 'expiring' ? 'all' : 'expiring');
           }}
           type="button"
-          className={`min-h-[58px] p-2.5 rounded-xl text-left transition-all border-2 flex items-center justify-between active:scale-95 ${
+          className={`min-h-[64px] p-2.5 rounded-xl text-left transition-all border flex items-center justify-between active:scale-95 ${
             activeFilter === 'expiring'
-              ? 'bg-red-600 text-white border-red-700 shadow-md ring-2 ring-red-400'
-              : 'bg-white dark:bg-slate-900 border-red-500/60 hover:border-red-600 shadow-sm'
+              ? 'bg-red-600 text-white border-red-700 shadow-md ring-2 ring-red-400 dark:ring-red-600'
+              : 'bg-red-50/50 dark:bg-red-950/20 border-red-200 dark:border-red-900/40 hover:border-red-400 shadow-sm'
           }`}
-          aria-label="View items expiring in less than 7 days"
+          aria-label={t('alerts.expiringBanner')}
         >
           <div className="flex items-start gap-2 min-w-0">
             <div
@@ -87,7 +87,7 @@ export function UrgentAlertsBanner({
                   : 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300'
               }`}
             >
-              <AlertTriangle className="w-5 h-5 stroke-[2.4px]" />
+              <AlertTriangle className="w-4 h-4 stroke-[2.4px]" />
             </div>
             <div className="min-w-0">
               <div className="flex items-baseline gap-1">
@@ -101,26 +101,26 @@ export function UrgentAlertsBanner({
                   {expiringCount}
                 </span>
                 <span
-                  className={`text-[11px] font-bold ${
+                  className={`text-[10px] font-bold ${
                     activeFilter === 'expiring'
                       ? 'text-red-100'
                       : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
-                  Items
+                  {t('common.items')}
                 </span>
               </div>
               <div
                 className={`text-[11px] font-bold leading-tight truncate ${
                   activeFilter === 'expiring'
                     ? 'text-white'
-                    : 'text-red-900 dark:text-red-300'
+                    : 'text-red-950 dark:text-red-200'
                 }`}
               >
-                Expiring &lt;7 Days
+                {t('alerts.expiringBanner')}
               </div>
               <div className="text-[9px] text-red-700/80 dark:text-red-400">
-                (जल्द खराब होने वाले)
+                {t('alerts.expiringSub')}
               </div>
             </div>
           </div>
@@ -138,12 +138,12 @@ export function UrgentAlertsBanner({
             onFilterChange(activeFilter === 'low-stock' ? 'all' : 'low-stock');
           }}
           type="button"
-          className={`min-h-[58px] p-2.5 rounded-xl text-left transition-all border-2 flex items-center justify-between active:scale-95 ${
+          className={`min-h-[64px] p-2.5 rounded-xl text-left transition-all border flex items-center justify-between active:scale-95 ${
             activeFilter === 'low-stock'
-              ? 'bg-amber-600 text-white border-amber-700 shadow-md ring-2 ring-amber-400'
-              : 'bg-white dark:bg-slate-900 border-amber-500/60 hover:border-amber-600 shadow-sm'
+              ? 'bg-amber-600 text-white border-amber-700 shadow-md ring-2 ring-amber-400 dark:ring-amber-600'
+              : 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/40 hover:border-amber-400 shadow-sm'
           }`}
-          aria-label="View items below minimum stock threshold"
+          aria-label={t('alerts.lowStockBanner')}
         >
           <div className="flex items-start gap-2 min-w-0">
             <div
@@ -153,7 +153,7 @@ export function UrgentAlertsBanner({
                   : 'bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300'
               }`}
             >
-              <AlertCircle className="w-5 h-5 stroke-[2.4px]" />
+              <AlertCircle className="w-4 h-4 stroke-[2.4px]" />
             </div>
             <div className="min-w-0">
               <div className="flex items-baseline gap-1">
@@ -167,26 +167,26 @@ export function UrgentAlertsBanner({
                   {lowStockCount}
                 </span>
                 <span
-                  className={`text-[11px] font-bold ${
+                  className={`text-[10px] font-bold ${
                     activeFilter === 'low-stock'
                       ? 'text-amber-100'
                       : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
-                  Items
+                  {t('common.items')}
                 </span>
               </div>
               <div
                 className={`text-[11px] font-bold leading-tight truncate ${
                   activeFilter === 'low-stock'
                     ? 'text-white'
-                    : 'text-amber-900 dark:text-amber-300'
+                    : 'text-amber-950 dark:text-amber-200'
                 }`}
               >
-                Low Stock Alert
+                {t('alerts.lowStockBanner')}
               </div>
               <div className="text-[9px] text-amber-700/80 dark:text-amber-400">
-                (स्टॉक खत्म होने पर)
+                {t('alerts.lowStockSub')}
               </div>
             </div>
           </div>

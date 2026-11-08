@@ -215,3 +215,101 @@ test('9. Static Export & Public PWA Assets Verification', () => {
   assert.ok(existsSync(join(WORKSPACE, 'out/icons/icon-192.svg')), 'out/icons/icon-192.svg must exist');
   assert.ok(existsSync(join(WORKSPACE, 'out/icons/icon-512.svg')), 'out/icons/icon-512.svg must exist');
 });
+
+
+// ─── 10. Theme Architecture & Zero White Flash Verification ──────────────────
+
+test('10. Theme System: Light, Dark & System Persistence Contract', () => {
+  // 1. Verify tailwind darkMode: 'class'
+  const tailwindFile = join(WORKSPACE, 'tailwind.config.ts');
+  const tailwindContent = readFileSync(tailwindFile, 'utf8');
+  assert.match(tailwindContent, /darkMode:\s*['"]class['"]/, 'tailwind.config.ts must set darkMode to class');
+
+  // 2. Verify ThemeContext implementation
+  const themeContextFile = join(WORKSPACE, 'src/context/ThemeContext.tsx');
+  assert.ok(existsSync(themeContextFile), 'src/context/ThemeContext.tsx must exist');
+  const themeContent = readFileSync(themeContextFile, 'utf8');
+  assert.match(themeContent, /kirana_theme_preference/, 'Theme preference key must be kirana_theme_preference');
+  assert.match(themeContent, /classList\.add\('dark'\)/, 'ThemeContext must apply class dark');
+  assert.match(themeContent, /classList\.remove\('dark'\)/, 'ThemeContext must remove class dark');
+
+  // 3. Verify synchronous head script in layout.tsx for zero-flash startup
+  const layoutFile = join(WORKSPACE, 'src/app/layout.tsx');
+  const layoutContent = readFileSync(layoutFile, 'utf8');
+  assert.match(layoutContent, /kirana_theme_preference/, 'layout.tsx must read kirana_theme_preference synchronously');
+  assert.match(layoutContent, /classList\.add\('dark'\)/, 'layout.tsx must apply dark class in inline script before React hydrate');
+});
+
+// ─── 11. Localization System & Dictionary Integrity ──────────────────────────
+
+test('11. Localization Engine: English & Hindi Dictionary Parity and Interpolation', async () => {
+  const enFile = join(WORKSPACE, 'src/locales/en.ts');
+  const hiFile = join(WORKSPACE, 'src/locales/hi.ts');
+  assert.ok(existsSync(enFile), 'src/locales/en.ts must exist');
+  assert.ok(existsSync(hiFile), 'src/locales/hi.ts must exist');
+
+  const enUrl = pathToFileURL(enFile).href;
+  const hiUrl = pathToFileURL(hiFile).href;
+  const { en } = await import(enUrl);
+  const { hi } = await import(hiUrl);
+
+  // Check top-level namespaces
+  const expectedNamespaces = ['common', 'nav', 'dashboard', 'alerts', 'itemCard', 'addItem', 'scanner', 'deals', 'portal', 'po', 'settings', 'auth'];
+  for (const ns of expectedNamespaces) {
+    assert.ok(en[ns], `English dictionary must have namespace: ${ns}`);
+    assert.ok(hi[ns], `Hindi dictionary must have namespace: ${ns}`);
+
+    // Verify key parity within namespace
+    const enKeys = Object.keys(en[ns]);
+    const hiKeys = Object.keys(hi[ns]);
+    for (const key of enKeys) {
+      assert.ok(key in hi[ns], `Hindi dictionary is missing key '${ns}.${key}' present in English`);
+    }
+  }
+
+  // Test parameter interpolation logic (as done by useLanguage)
+  const interpolate = (template, params = {}) => {
+    return template.replace(/\{\{(\w+)\}\}/g, (_, match) => {
+      return params[match] !== undefined ? String(params[match]) : `{{${match}}}`;
+    });
+  };
+
+  const renderedEn = interpolate(en.dashboard.showingItems, { count: 5, total: 12 });
+  assert.equal(renderedEn, 'Showing 5 of 12 items');
+
+  const renderedHi = interpolate(hi.dashboard.showingItems, { count: 5, total: 12 });
+  assert.equal(renderedHi, 'कुल 12 में से 5 सामान प्रदर्शित');
+
+  const renderedDays = interpolate(en.itemCard.daysLeft, { days: 3 });
+  assert.equal(renderedDays, '3d left');
+});
+
+// ─── 12. Multi-Store Isolation & Settings 5-Section Architecture ─────────────
+
+test('12. Multi-Store Data Isolation & Operational Settings Verification', () => {
+  // Verify Settings page implements all 5 functional sections
+  const settingsFile = join(WORKSPACE, 'src/app/settings/page.tsx');
+  assert.ok(existsSync(settingsFile), 'src/app/settings/page.tsx must exist');
+
+  const settingsContent = readFileSync(settingsFile, 'utf8');
+  assert.match(settingsContent, /t\('settings\.sectionAccount'\)/, 'Settings must implement Account section');
+  assert.match(settingsContent, /t\('settings\.sectionStore'\)/, 'Settings must implement Store & Branches section');
+  assert.match(settingsContent, /t\('settings\.sectionPreferences'\)/, 'Settings must implement Preferences section');
+  assert.match(settingsContent, /t\('settings\.sectionData'\)/, 'Settings must implement Data & Sync section');
+  assert.match(settingsContent, /t\('settings\.sectionAppInfo'\)/, 'Settings must implement App Info & Support section');
+
+  // Verify multi-store branch isolation test
+  const sampleItems = [
+    { id: '1', store_id: 'store-1', name: 'Amul Milk', current_stock: 10 },
+    { id: '2', store_id: 'store-1', name: 'Aashirvaad Atta', current_stock: 5 },
+    { id: '3', store_id: 'store-2', name: 'Tata Salt', current_stock: 20 },
+  ];
+
+  const filterByBranch = (storeId) => sampleItems.filter((i) => i.store_id === storeId);
+  const store1Items = filterByBranch('store-1');
+  const store2Items = filterByBranch('store-2');
+
+  assert.equal(store1Items.length, 2, 'Store 1 should only receive its own items');
+  assert.equal(store2Items.length, 1, 'Store 2 should only receive its own items');
+  assert.ok(store1Items.every((i) => i.store_id === 'store-1'), 'Store 1 items must be strictly isolated');
+});

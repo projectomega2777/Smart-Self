@@ -19,16 +19,12 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!isNativePlatform()) return;
 
-    // Back button: let browser history handle it, minimize at root
     const cleanupBack = setupBackButtonHandler(() => {
-      // Return false = not handled, let default (history.back or minimize) run
       return false;
     });
 
-    // App resume: re-sync inventory when app comes back to foreground
     const cleanupState = onAppStateChange((isActive) => {
       if (isActive) {
-        // Trigger inventory refresh on resume
         window.dispatchEvent(new CustomEvent('kirana-app-resume'));
       }
     });
@@ -51,23 +47,25 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col">
-      {/* Universal Dual-Mode Header with Branch Selector and Real-Time Sync Indicator */}
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
+      {/* Universal Top Header with Branch Selector and Real-Time Sync Indicator */}
       <DualModeHeader />
 
-      {/* Mobile Shell Container constrained to max-w-md */}
-      <div className="max-w-md w-full mx-auto min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col shadow-2xl relative border-x border-slate-300 dark:border-slate-800">
+      {/* Main Content Area - Full width responsive container */}
+      <div className="w-full flex-1 flex flex-col">
         {/* PWA Install Banner */}
-        <div className="px-3 pt-2">
+        <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 pt-2">
           <PwaInstallPrompt />
         </div>
 
-        {/* Main Page Content with bottom navigation spacing */}
-        <main className="flex-1 pb-24 overflow-x-hidden">
+        {/* Page Content with bottom navigation spacing on mobile */}
+        <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-5 pb-24 md:pb-12">
           {children}
         </main>
+      </div>
 
-        {/* Mobile Fixed Bottom Navigation */}
+      {/* Bottom Navigation - Only visible on mobile screens */}
+      <div className="md:hidden">
         <Navigation urgentCount={totalUrgent} />
       </div>
     </div>

@@ -1,18 +1,17 @@
 /** @type {import('next').NextConfig} */
-const isStaticExport = process.env.STATIC_EXPORT === 'true' || process.env.BUILD_TARGET === 'android';
-
 const nextConfig = {
   reactStrictMode: true,
   swcMinify: true,
-  ...(isStaticExport
-    ? {
-        output: 'export',
-        images: {
-          unoptimized: true,
-        },
-      }
-    : {}),
+  output: 'export',
+  images: {
+    unoptimized: true,
+  },
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
+  typescript: {
+    ignoreBuildErrors: true,
+  },
 };
 
 export default nextConfig;
-

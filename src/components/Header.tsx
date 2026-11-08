@@ -1,8 +1,23 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Store as StoreIcon, Wifi, WifiOff, Plus, Database } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import {
+  Store as StoreIcon,
+  Wifi,
+  WifiOff,
+  Plus,
+  Database,
+  LayoutGrid,
+  Camera,
+  MessageSquare,
+  Settings,
+  Laptop,
+} from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
+import { useLanguage } from '@/context/LanguageContext';
+import { useInventory } from '@/context/InventoryContext';
 import { triggerHaptic } from '@/lib/utils';
 import { Store } from '@/lib/types';
 
@@ -13,6 +28,10 @@ interface HeaderProps {
 
 export function Header({ store, onAddItemClick }: HeaderProps) {
   const [isOnline, setIsOnline] = useState<boolean>(true);
+  const pathname = usePathname();
+  const { t } = useLanguage();
+  const { urgentExpiryCount, lowStockCount } = useInventory();
+  const totalUrgent = urgentExpiryCount + lowStockCount;
 
   useEffect(() => {
     setIsOnline(typeof navigator !== 'undefined' ? navigator.onLine : true);
@@ -29,19 +48,32 @@ export function Header({ store, onAddItemClick }: HeaderProps) {
     };
   }, []);
 
+  const navLinks = [
+    { href: '/', label: 'Inventory', icon: LayoutGrid, badge: totalUrgent > 0 ? totalUrgent : null },
+    { href: '/scan', label: 'QR / Barcode', icon: Camera },
+    { href: '/deal-generator', label: 'WhatsApp Deals', icon: MessageSquare },
+    { href: '/portal', label: 'Owner Portal', icon: Laptop },
+    { href: '/settings', label: 'Settings', icon: Settings },
+  ];
+
   return (
-    <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b-2 border-slate-200 dark:border-slate-800 px-4 py-2.5">
-      <div className="max-w-md mx-auto flex items-center justify-between gap-2">
-        {/* Store Info */}
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-md">
+    <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3.5 sm:px-6 py-2.5">
+      <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+        {/* Store Brand & Connectivity */}
+        <div className="flex items-center gap-3 min-w-0">
+          <Link
+            href="/"
+            className="w-10 h-10 rounded-xl bg-emerald-700 dark:bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm active:scale-95 transition-transform"
+          >
             <StoreIcon className="w-5 h-5 stroke-[2.2px]" />
-          </div>
+          </Link>
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h1 className="text-base font-black text-slate-900 dark:text-white truncate tracking-tight">
-                {store?.name || 'KiranaAssist'}
-              </h1>
+            <div className="flex items-center gap-2">
+              <Link href="/" className="hover:opacity-90">
+                <h1 className="text-base sm:text-lg font-black text-slate-900 dark:text-white truncate tracking-tight">
+                  {store?.name || t('common.appName')}
+                </h1>
+              </Link>
             </div>
             <div className="flex items-center gap-2 text-xs">
               {/* Online / Offline Status */}
@@ -54,20 +86,20 @@ export function Header({ store, onAddItemClick }: HeaderProps) {
               >
                 {isOnline ? (
                   <>
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                    <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
                     <Wifi className="w-3 h-3 inline" /> Online
                   </>
                 ) : (
                   <>
-                    <WifiOff className="w-3 h-3 inline" /> Offline Mode
+                    <WifiOff className="w-3 h-3 inline" /> Offline
                   </>
                 )}
               </span>
 
               {/* Database indicator */}
-              <span className="text-slate-400">•</span>
+              <span className="text-slate-300 dark:text-slate-600">•</span>
               <span
-                className={`inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded ${
+                className={`inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded ${
                   isSupabaseConfigured
                     ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                     : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
@@ -81,7 +113,35 @@ export function Header({ store, onAddItemClick }: HeaderProps) {
           </div>
         </div>
 
-        {/* Action Button - 48px touch target */}
+        {/* Desktop Navigation Links (hidden on mobile, visible on md+) */}
+        <nav className="hidden md:flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-2xl border border-slate-200 dark:border-slate-700">
+          {navLinks.map((item) => {
+            const isActive = pathname === item.href;
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => triggerHaptic(15)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all relative ${
+                  isActive
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-emerald-600 dark:text-emerald-400' : ''}`} />
+                <span>{item.label}</span>
+                {item.badge && (
+                  <span className="ml-0.5 px-1.5 py-0.2 text-[10px] font-black rounded-full bg-red-600 text-white">
+                    {item.badge}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Action Button */}
         {onAddItemClick && (
           <button
             onClick={() => {
@@ -89,11 +149,11 @@ export function Header({ store, onAddItemClick }: HeaderProps) {
               onAddItemClick();
             }}
             type="button"
-            className="min-h-[48px] px-3.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold rounded-xl shadow-md flex items-center justify-center gap-1.5 transition-transform active:scale-95 shrink-0"
-            aria-label="Add New Item"
+            className="min-h-[42px] px-3.5 sm:px-4 bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 active:scale-95 text-white font-bold rounded-xl shadow-sm flex items-center justify-center gap-1.5 transition-all shrink-0"
+            aria-label={t('dashboard.addNewItem')}
           >
-            <Plus className="w-5 h-5 stroke-[2.5px]" />
-            <span className="text-sm">+ Item</span>
+            <Plus className="w-4 h-4 stroke-[3px]" />
+            <span className="text-xs sm:text-sm font-bold">+ Add Item</span>
           </button>
         )}
       </div>

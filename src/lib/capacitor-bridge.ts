@@ -326,22 +326,10 @@ export async function processOcrRequest(
     }
     throw new Error(`API returned ${res.status}`);
   } catch (err) {
-    console.warn('Server OCR unavailable, using local parser:', err);
-    
-    // Fallback: use the local Kirana OCR engine
-    const { parseKiranaOcrText } = await import('./ocr-parser');
-    const { SAMPLE_OCR_PAYLOADS } = await import('./ocr-samples');
-    
-    const sampleKeys = Object.keys(SAMPLE_OCR_PAYLOADS);
-    const randomKey = sampleKeys[Math.floor(Math.random() * sampleKeys.length)];
-    const fallbackText = SAMPLE_OCR_PAYLOADS[randomKey];
-    const result = parseKiranaOcrText(fallbackText, 'kirana-ocr-engine');
-    
+    console.warn('Server OCR unavailable:', err);
     return {
-      success: true,
-      result,
-      fallbackUsed: true,
-      message: 'Server unavailable; using Kirana OCR Engine (offline mode)',
+      success: false,
+      error: 'Could not process image text. Please use the QR & Barcode Scanner or enter details manually.',
     };
   }
 }
