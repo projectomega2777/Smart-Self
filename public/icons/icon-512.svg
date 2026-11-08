@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#15803d;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#052e16;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="100" fill="url(#grad)" />
+  <!-- Kirana Store Awning / Canopy -->
+  <path d="M96 160 L416 160 L384 240 L128 240 Z" fill="#f59e0b" />
+  <path d="M128 240 L160 240 L160 160 L128 160 Z" fill="#ef4444" />
+  <path d="M192 240 L224 240 L224 160 L192 160 Z" fill="#ef4444" />
+  <path d="M256 240 L288 240 L288 160 L256 160 Z" fill="#ef4444" />
+  <path d="M320 240 L352 240 L352 160 L320 160 Z" fill="#ef4444" />
+  <!-- Store Front Building -->
+  <rect x="128" y="240" width="256" height="176" fill="#f8fafc" rx="12" />
+  <!-- Store Door -->
+  <rect x="216" y="296" width="80" height="120" rx="8" fill="#15803d" />
+  <circle cx="280" cy="356" r="6" fill="#fef08a" />
+  <!-- Windows -->
+  <rect x="144" y="272" width="56" height="56" rx="6" fill="#93c5fd" />
+  <rect x="312" y="272" width="56" height="56" rx="6" fill="#93c5fd" />
+  <!-- Scanner Flash / Laser -->
+  <line x1="64" y1="256" x2="448" y2="256" stroke="#22c55e" stroke-width="8" stroke-dasharray="16 8" />
+  <!-- Kirana rupee badge -->
+  <circle cx="256" cy="120" r="36" fill="#22c55e" stroke="#ffffff" stroke-width="4" />
+  <text x="256" y="132" font-family="Arial, sans-serif" font-size="34" font-weight="900" fill="#ffffff" text-anchor="middle">₹</text>
+</svg>
