@@ -1,11 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { useInventory } from '@/context/InventoryContext';
 import { DualModeHeader } from './DualModeHeader';
 import { Navigation } from './Navigation';
 import { PwaInstallPrompt } from './PwaInstallPrompt';
+import { setupBackButtonHandler, onAppStateChange, isNativePlatform } from '@/lib/capacitor-bridge';
 
 export function ClientShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -13,6 +14,30 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   const totalUrgent = urgentExpiryCount + lowStockCount;
 
   const isPortal = pathname.startsWith('/portal');
+
+  // Android back button & lifecycle handling
+  useEffect(() => {
+    if (!isNativePlatform()) return;
+
+    // Back button: let browser history handle it, minimize at root
+    const cleanupBack = setupBackButtonHandler(() => {
+      // Return false = not handled, let default (history.back or minimize) run
+      return false;
+    });
+
+    // App resume: re-sync inventory when app comes back to foreground
+    const cleanupState = onAppStateChange((isActive) => {
+      if (isActive) {
+        // Trigger inventory refresh on resume
+        window.dispatchEvent(new CustomEvent('kirana-app-resume'));
+      }
+    });
+
+    return () => {
+      cleanupBack();
+      cleanupState();
+    };
+  }, []);
 
   if (isPortal) {
     return (

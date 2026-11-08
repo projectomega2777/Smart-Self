@@ -2,6 +2,7 @@ import { getSupabase, isSupabaseConfigured } from './supabase';
 import { InventoryItem, Store, User } from './types';
 import { INITIAL_ITEMS, INITIAL_STORE, STORE_BRANCHES, DEMO_USER } from './sample-data';
 import { syncEngine } from './sync-engine';
+import { mutationQueue } from './mutation-queue';
 
 const STORAGE_KEYS = {
   CURRENT_STORE_ID: 'kirana_assist_current_store_id',
@@ -188,10 +189,15 @@ export class StorageService {
       try {
         const supabase = getSupabase();
         if (supabase) {
-          await supabase.from('inventory_items').insert([newItem]);
+          const { error } = await supabase.from('inventory_items').insert([newItem]);
+          if (error) {
+            console.warn('Supabase insert failed, enqueuing mutation:', error);
+            mutationQueue.enqueue('INSERT', 'inventory_items', newItem, newItem.id);
+          }
         }
       } catch (e) {
-        console.warn('Supabase insert failed:', e);
+        console.warn('Supabase insert error, enqueuing mutation:', e);
+        mutationQueue.enqueue('INSERT', 'inventory_items', newItem, newItem.id);
       }
     }
 
@@ -228,10 +234,15 @@ export class StorageService {
       try {
         const supabase = getSupabase();
         if (supabase) {
-          await supabase.from('inventory_items').update(itemWithTime).eq('id', updatedItem.id);
+          const { error } = await supabase.from('inventory_items').update(itemWithTime).eq('id', updatedItem.id);
+          if (error) {
+            console.warn('Supabase update failed, enqueuing mutation:', error);
+            mutationQueue.enqueue('UPDATE', 'inventory_items', itemWithTime, updatedItem.id);
+          }
         }
       } catch (e) {
-        console.warn('Supabase update failed:', e);
+        console.warn('Supabase update error, enqueuing mutation:', e);
+        mutationQueue.enqueue('UPDATE', 'inventory_items', itemWithTime, updatedItem.id);
       }
     }
 
@@ -274,10 +285,15 @@ export class StorageService {
       try {
         const supabase = getSupabase();
         if (supabase) {
-          await supabase.from('inventory_items').delete().eq('id', itemId);
+          const { error } = await supabase.from('inventory_items').delete().eq('id', itemId);
+          if (error) {
+            console.warn('Supabase delete failed, enqueuing mutation:', error);
+            mutationQueue.enqueue('DELETE', 'inventory_items', {}, itemId);
+          }
         }
       } catch (e) {
-        console.warn('Supabase delete failed:', e);
+        console.warn('Supabase delete error, enqueuing mutation:', e);
+        mutationQueue.enqueue('DELETE', 'inventory_items', {}, itemId);
       }
     }
 

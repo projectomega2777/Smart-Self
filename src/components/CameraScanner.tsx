@@ -19,6 +19,7 @@ import { OcrExtractionResult, InventoryItem } from '@/lib/types';
 import { CATEGORIES } from '@/lib/sample-data';
 import { formatCurrency, triggerHaptic } from '@/lib/utils';
 import { StorageService } from '@/lib/storage';
+import { isNativePlatform, takeNativePhoto, pickNativePhoto, processOcrRequest } from '@/lib/capacitor-bridge';
 
 export function CameraScanner() {
   const [hasCamera, setHasCamera] = useState<boolean | null>(null);
@@ -29,6 +30,12 @@ export function CameraScanner() {
   const [extractedResult, setExtractedResult] = useState<OcrExtractionResult | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [useNativeCamera, setUseNativeCamera] = useState<boolean>(false);
+
+  // Check if we're on native platform
+  useEffect(() => {
+    setUseNativeCamera(isNativePlatform());
+  }, []);
 
   // Editable fields for review before saving
   const [editTitle, setEditTitle] = useState('');
@@ -45,6 +52,12 @@ export function CameraScanner() {
 
   // Initialize camera
   const startCamera = async () => {
+    // On native platform, don't auto-start WebRTC (use native camera button instead)
+    if (useNativeCamera) {
+      setHasCamera(true);
+      setCameraActive(false);
+      return;
+    }
     try {
       setErrorMessage(null);
       if (videoRef.current?.srcObject) {
@@ -135,20 +148,14 @@ export function CameraScanner() {
     processOcr({ sampleType });
   };
 
-  // Call OCR Service Route
+  // Call OCR Service Route (with native APK fallback)
   const processOcr = async (payload: { image?: string; sampleType?: string; textOverride?: string }) => {
     setIsScanning(true);
     setErrorMessage(null);
     setSaveSuccess(false);
 
     try {
-      const res = await fetch('/api/scan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await res.json();
+      const data = await processOcrRequest(payload);
       if (data.success && data.result) {
         setExtractedResult(data.result);
         setEditTitle(data.result.title);
@@ -198,7 +205,39 @@ export function CameraScanner() {
     setCapturedImage(null);
     setSaveSuccess(false);
     setErrorMessage(null);
-    startCamera();
+    if (!useNativeCamera) {
+      startCamera();
+    }
+  };
+
+  // Native camera capture handler (Android)
+  const handleNativeCapture = async () => {
+    triggerHaptic(30);
+    setErrorMessage(null);
+    try {
+      const result = await takeNativePhoto();
+      if (result) {
+        setCapturedImage(result.dataUrl);
+        processOcr({ image: result.dataUrl });
+      }
+    } catch (err: any) {
+      setErrorMessage('Camera access was not permitted or is not available. You can upload an image or select a sample package below.');
+    }
+  };
+
+  // Native gallery pick handler (Android)
+  const handleNativePick = async () => {
+    triggerHaptic(20);
+    setErrorMessage(null);
+    try {
+      const result = await pickNativePhoto();
+      if (result) {
+        setCapturedImage(result.dataUrl);
+        processOcr({ image: result.dataUrl });
+      }
+    } catch (err: any) {
+      setErrorMessage('Could not access photos. Please check permissions.');
+    }
   };
 
   return (
@@ -284,7 +323,46 @@ export function CameraScanner() {
       {/* Camera Capture & Upload Buttons - Large 48px+ Touch Targets */}
       {!extractedResult && (
         <div className="flex items-center justify-center gap-4 py-2">
-          {/* File Upload Button (Min 48px) */}
+          {/* Native Camera: Show dedicated buttons */}
+          {useNativeCamera ? (
+            <>
+              {/* Gallery Pick Button */}
+              <button
+                type="button"
+                onClick={handleNativePick}
+                className="min-h-[52px] px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-white font-bold text-xs flex items-center gap-2 border-2 border-slate-300 dark:border-slate-700 active:scale-95 transition-transform"
+              >
+                <Upload className="w-5 h-5" />
+                <span>Gallery</span>
+              </button>
+
+              {/* Native Camera Capture Button (64px) */}
+              <button
+                type="button"
+                onClick={handleNativeCapture}
+                className="w-16 h-16 rounded-full bg-emerald-600 hover:bg-emerald-500 border-4 border-white shadow-xl flex items-center justify-center text-white active:scale-90 transition-transform ring-4 ring-emerald-300"
+                aria-label="Take picture"
+              >
+                <Camera className="w-8 h-8 stroke-[2.4px]" />
+              </button>
+
+              {/* File Upload Fallback */}
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic(15);
+                  fileInputRef.current?.click();
+                }}
+                className="min-h-[52px] px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-white font-bold text-xs flex items-center gap-2 border-2 border-slate-300 dark:border-slate-700 active:scale-95 transition-transform"
+              >
+                <RefreshCw className="w-5 h-5" />
+                <span>File</span>
+              </button>
+            </>
+          ) : (
+            <>
+              {/* Web Camera: Original WebRTC buttons */}
+              {/* File Upload Button (Min 48px) */}
           <button
             type="button"
             onClick={() => {
@@ -327,6 +405,8 @@ export function CameraScanner() {
             <RefreshCw className="w-5 h-5" />
             <span>Re-aim</span>
           </button>
+            </>
+          )}
         </div>
       )}
 

@@ -93,11 +93,20 @@ export function formatDateReadable(dateStr?: string): string {
 }
 
 export function triggerHaptic(duration = 25) {
-  if (typeof window !== 'undefined' && 'vibrate' in navigator) {
-    try {
-      navigator.vibrate(duration);
-    } catch {
-      // ignore
-    }
+  // Try Capacitor native haptics first (non-blocking)
+  if (typeof window !== 'undefined') {
+    import('./capacitor-bridge').then(({ nativeHaptic, isNativePlatform }) => {
+      if (isNativePlatform()) {
+        const style = duration <= 15 ? 'light' : duration <= 30 ? 'medium' : 'heavy';
+        nativeHaptic(style);
+      } else if ('vibrate' in navigator) {
+        try { navigator.vibrate(duration); } catch {}
+      }
+    }).catch(() => {
+      // Fallback if import fails
+      if ('vibrate' in navigator) {
+        try { navigator.vibrate(duration); } catch {}
+      }
+    });
   }
 }

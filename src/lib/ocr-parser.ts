@@ -1,4 +1,4 @@
-import { OcrExtractionResult } from './types';
+import type { OcrExtractionResult } from './types';
 
 // Common Indian FMCG brands and items database for OCR fuzzy matching
 const KNOWN_KIRANA_ITEMS = [

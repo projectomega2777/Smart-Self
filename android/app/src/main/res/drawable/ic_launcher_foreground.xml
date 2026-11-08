@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KiranaAssist App Icon - Foreground layer (vector drawable) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Kirana store awning (amber/orange) -->
+    <path
+        android:pathData="M24,36 L84,36 L78,51 L30,51 Z"
+        android:fillColor="#f59e0b" />
+
+    <!-- Store front (white) -->
+    <path
+        android:pathData="M30,51 L78,51 L78,87 Q78,89 76,89 L32,89 Q30,89 30,87 Z"
+        android:fillColor="#f8fafc" />
+
+    <!-- Door (green) -->
+    <path
+        android:pathData="M46,64 L62,64 L62,89 L46,89 Z"
+        android:fillColor="#15803d" />
+
+    <!-- Rupee circle (bright green) -->
+    <path
+        android:pathData="M54,28 m-8,0 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0"
+        android:fillColor="#22c55e" />
+
+    <!-- Rupee symbol (white) -->
+    <path
+        android:pathData="M50.5,25 L57.5,25 M50.5,28 L57.5,28 M53,25 L53,33 L56,30"
+        android:strokeColor="#ffffff"
+        android:strokeWidth="1.5"
+        android:fillColor="#00000000" />
+</vector>
