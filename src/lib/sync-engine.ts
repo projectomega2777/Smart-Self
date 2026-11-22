@@ -12,6 +12,9 @@ class RealTimeSyncEngine {
     if (this.isClient && 'BroadcastChannel' in window) {
       try {
         this.channel = new BroadcastChannel(SYNC_CHANNEL_NAME);
+        if (typeof (this.channel as any)?.unref === 'function') {
+          (this.channel as any).unref();
+        }
         this.channel.onmessage = (event: MessageEvent<SyncEventPayload>) => {
           this.notifyListeners(event.data);
         };
@@ -38,6 +41,15 @@ class RealTimeSyncEngine {
     return () => {
       this.listeners.delete(callback);
     };
+  }
+
+  public cleanup(): void {
+    if (this.channel) {
+      try {
+        this.channel.close();
+      } catch {}
+      this.channel = null;
+    }
   }
 
   public broadcast(payload: Omit<SyncEventPayload, 'timestamp'>): void {

@@ -92,19 +92,37 @@ class MutationQueue {
     }
   }
 
-  /** Check for duplicate mutations (same item, same type, within 2 seconds) */
+  /** Check for duplicate mutations (same item/key, same type, within 2 seconds) */
   private isDuplicate(mutation: Omit<QueuedMutation, 'id' | 'createdAt' | 'retryCount' | 'status'>): boolean {
     const queue = this.getQueue();
     const twoSecondsAgo = Date.now() - 2000;
-    
-    return queue.some(
-      (m) =>
-        m.type === mutation.type &&
-        m.table === mutation.table &&
-        m.itemId === mutation.itemId &&
-        m.createdAt > twoSecondsAgo &&
-        m.status === 'PENDING'
-    );
+
+    return queue.some((m) => {
+      if (
+        m.type !== mutation.type ||
+        m.table !== mutation.table ||
+        m.status !== 'PENDING' ||
+        m.createdAt <= twoSecondsAgo
+      ) {
+        return false;
+      }
+
+      // Explicitly check itemId when present, avoiding undefined === undefined false positives
+      if (mutation.itemId) {
+        return m.itemId === mutation.itemId;
+      }
+
+      // Deduplicate RPC sale calls by idempotency key or sale id if provided
+      if (mutation.data?.p_idempotency_key && m.data?.p_idempotency_key) {
+        return m.data.p_idempotency_key === mutation.data.p_idempotency_key;
+      }
+
+      if (mutation.data?.p_sale_id && m.data?.p_sale_id) {
+        return m.data.p_sale_id === mutation.data.p_sale_id;
+      }
+
+      return false;
+    });
   }
 
   /** Enqueue a new mutation */

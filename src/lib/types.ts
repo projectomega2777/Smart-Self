@@ -326,6 +326,10 @@ export interface SaleTransaction {
   idempotency_key?: string;
   created_by?: string;
   offline_ticket?: OfflineAuthorizationTicketEvidence | null;
+  status?: 'completed' | 'cancelled';
+  cancelled_at?: string | null;
+  cancelled_by?: string | null;
+  cancel_reason?: string | null;
 }
 
 export interface SaleTransactionInput {

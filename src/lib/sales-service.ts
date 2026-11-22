@@ -47,6 +47,10 @@ function toDbSaleRow(sale: SaleTransaction): Record<string, unknown> {
     idempotency_key: sale.idempotency_key || null,
     created_by: sale.created_by || null,
     created_at: sale.timestamp,
+    status: sale.status || 'completed',
+    cancelled_at: sale.cancelled_at || null,
+    cancelled_by: sale.cancelled_by || null,
+    cancel_reason: sale.cancel_reason || null,
   };
 }
 
@@ -598,5 +602,54 @@ export class SalesService {
 
     const updated = localSales.filter((s) => s.id !== saleId);
     this.saveLocalSales(updated);
+  }
+
+  /**
+   * Cancel an existing sale atomically via audited server RPC
+   */
+  static async cancelSaleAtomic(
+    storeId: string,
+    saleId: string,
+    reason: string,
+    idempotencyKey?: string
+  ): Promise<{ status: string; sale_id: string; cancelled_at: string; reason?: string }> {
+    const trimmedReason = reason?.trim();
+    if (!trimmedReason || trimmedReason.length < 5) {
+      throw new Error('Cancellation requires a valid reason (minimum 5 characters)');
+    }
+
+    const supabase = getSupabase();
+    if (!supabase) {
+      throw new Error('Supabase client is not available');
+    }
+
+    const { data, error } = await supabase.rpc('cancel_sale_atomic', {
+      p_store_id: storeId,
+      p_sale_id: saleId,
+      p_reason: trimmedReason,
+      p_idempotency_key: idempotencyKey || null,
+    });
+
+    if (error) {
+      throw new Error(`Cancellation failed: ${error.message}`);
+    }
+
+    const resObj = typeof data === 'string' ? JSON.parse(data) : data;
+
+    // Update local sales storage if present
+    const localSales = this.getLocalSales(storeId);
+    const updated = localSales.map((s) =>
+      s.id === saleId
+        ? {
+            ...s,
+            status: 'cancelled' as const,
+            cancelled_at: resObj.cancelled_at || new Date().toISOString(),
+            cancel_reason: trimmedReason,
+          }
+        : s
+    );
+    this.saveLocalSales(updated);
+
+    return resObj;
   }
 }
