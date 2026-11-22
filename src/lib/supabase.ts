@@ -11,7 +11,14 @@ export const isSupabaseConfigured = Boolean(
 
 let supabaseInstance: SupabaseClient | null = null;
 
+export function setSupabaseInstance(client: any): void {
+  supabaseInstance = client;
+}
+
 export function getSupabase(): SupabaseClient | null {
+  if (supabaseInstance) {
+    return supabaseInstance;
+  }
   if (!isSupabaseConfigured) {
     return null;
   }

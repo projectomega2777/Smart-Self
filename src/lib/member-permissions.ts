@@ -100,7 +100,7 @@ export function memberRoleChangeDenial(
   ownerUserId?: string | null
 ): MemberActionDenial | null {
   if (!isStoreOwner(user, store)) return 'not_owner';
-  if (typeof nextRole !== 'string' || !INVITABLE_ROLES.includes(nextRole as UserRole)) {
+  if (typeof nextRole !== 'string' || !VALID_ROLES.has(nextRole)) {
     return 'invalid_role';
   }
   if (!member) return 'invalid_role';

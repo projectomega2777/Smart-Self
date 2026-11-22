@@ -289,6 +289,31 @@ export interface SaleLineItem {
   tier_snapshot?: Record<string, unknown> | null;
 }
 
+export interface OfflineAuthorizationTicketEvidence {
+  ticket_id?: string;
+  ticket_nonce: string;
+  device_id: string;
+  scope?: string;
+  valid_from?: string;
+  valid_until?: string;
+  signature: string;
+}
+
+export interface OfflineAuthorizationTicket {
+  id: string;
+  store_id: string;
+  device_id: string;
+  ticket_nonce: string;
+  scope: string;
+  valid_from: string;
+  valid_until: string;
+  signature: string;
+  issued_by?: string | null;
+  used_at?: string | null;
+  used_by_sale_id?: string | null;
+  created_at: string;
+}
+
 export interface SaleTransaction {
   id: string;
   store_id: string;
@@ -300,7 +325,7 @@ export interface SaleTransaction {
   payment_method: 'cash' | 'upi';
   idempotency_key?: string;
   created_by?: string;
-  offline_ticket?: { ticket_nonce: string; device_id: string } | null;
+  offline_ticket?: OfflineAuthorizationTicketEvidence | null;
 }
 
 export interface SaleTransactionInput {
@@ -314,7 +339,7 @@ export interface SaleTransactionInput {
   created_by?: string;
   timestamp?: string;
   created_at?: number;
-  offline_ticket?: { ticket_nonce: string; device_id: string } | null;
+  offline_ticket?: OfflineAuthorizationTicketEvidence | null;
 }
 
 export type ChartTimeRange = '7d' | '30d' | '90d';

@@ -16,6 +16,7 @@ import {
   triggerHaptic,
 } from '@/lib/utils';
 import { formatQuantity } from '@/lib/quantity';
+import { calculateDealPrice, calculateDealTotals } from '@/lib/pricing';
 
 interface DealBuilderProps {
   items: InventoryItem[];
@@ -85,18 +86,7 @@ export function DealBuilder({ items, store }: DealBuilderProps) {
 
   // Financial summary
   const totals = useMemo(() => {
-    let originalTotal = 0;
-    let dealTotal = 0;
-
-    selectedItemsData.forEach((it) => {
-      const mrp = it.selling_price;
-      const discounted = Math.max(1, Math.round(mrp * (1 - discountPercent / 100)));
-      originalTotal += mrp;
-      dealTotal += discounted;
-    });
-
-    const savings = originalTotal - dealTotal;
-    return { originalTotal, dealTotal, savings };
+    return calculateDealTotals(selectedItemsData, discountPercent);
   }, [selectedItemsData, discountPercent]);
 
   // Generate WhatsApp formatted message text
@@ -116,7 +106,7 @@ export function DealBuilder({ items, store }: DealBuilderProps) {
     selectedItemsData.forEach((it, index) => {
       const days = calculateDaysUntilExpiry(it.expiry_date);
       const originalPrice = it.selling_price;
-      const dealPrice = Math.max(1, Math.round(originalPrice * (1 - discountPercent / 100)));
+      const dealPrice = calculateDealPrice(originalPrice, discountPercent);
       const expiryNote = days <= 7 ? `(Exp: ${days}d left)` : '';
 
       text += `${index + 1}. *${it.name}*\n`;

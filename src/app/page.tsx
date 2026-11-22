@@ -16,7 +16,6 @@ import {
 import { useInventory } from '@/context/InventoryContext';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { Header } from '@/components/Header';
 import { UrgentAlertsBanner } from '@/components/UrgentAlertsBanner';
 import { ItemCard } from '@/components/ItemCard';
 import { AddItemModal } from '@/components/AddItemModal';
@@ -293,8 +292,31 @@ export default function DashboardPage() {
           ) : (
             /* ═══════ FULL INVENTORY STOCK LEDGER ═══════ */
             <div className="max-w-7xl mx-auto space-y-3.5">
-              {/* Header with store details & Add Item Button */}
-              <Header store={store} onAddItemClick={handleOpenAddModal} />
+              {/* Ledger Summary Bar with Add Item Action */}
+              <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-sm">
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                    <Package className="w-5 h-5 text-emerald-600" />
+                    {store?.name || t('nav.inventory')}
+                    {store?.branch_code && (
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono">
+                        {store.branch_code}
+                      </span>
+                    )}
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {items.length} {t('inventory.totalItems')} • {urgentExpiryCount + lowStockCount} {t('dashboard.actionRequired')}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleOpenAddModal}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#14532D] hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors"
+                >
+                  <Plus className="w-4 h-4" />
+                  {t('header.addItem')}
+                </button>
+              </div>
 
               {/* Urgent Alerts Banner */}
               <UrgentAlertsBanner
@@ -480,11 +502,12 @@ function MobileBottomNav({
   urgentCount: number;
 }) {
   const router = useRouter();
+  const { t } = useLanguage();
 
   const navItems = [
     {
       id: 'dashboard' as const,
-      label: 'Overview',
+      label: t('nav.inventory') || 'Overview',
       icon: LayoutDashboard,
       action: () => onSelectTab('dashboard'),
       isActive: activeTab === 'dashboard',
@@ -492,7 +515,7 @@ function MobileBottomNav({
     },
     {
       id: 'inventory' as const,
-      label: 'Ledger',
+      label: t('dashboard.inventoryLedger') || 'Ledger',
       icon: Package,
       action: () => onSelectTab('inventory'),
       isActive: activeTab === 'inventory',
@@ -500,7 +523,7 @@ function MobileBottomNav({
     },
     {
       id: 'scan' as const,
-      label: 'Scan',
+      label: t('nav.scan') || 'Scan',
       icon: Search,
       action: () => router.push('/scan'),
       isActive: false,
@@ -508,7 +531,7 @@ function MobileBottomNav({
     },
     {
       id: 'settings' as const,
-      label: 'Settings',
+      label: t('nav.settings') || 'Settings',
       icon: Layers,
       action: () => router.push('/settings'),
       isActive: false,

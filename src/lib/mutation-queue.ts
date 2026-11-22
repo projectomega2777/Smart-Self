@@ -11,13 +11,13 @@
  * - Conflict detection via updated_at timestamps
  */
 
-import { isSupabaseConfigured, getSupabase } from './supabase';
-import { onNetworkChange, getNetworkStatus } from './capacitor-bridge';
-import { isPermanentAuthorizationError } from './authorization-errors';
+import { isSupabaseConfigured, getSupabase } from './supabase.ts';
+import { onNetworkChange, getNetworkStatus } from './capacitor-bridge.ts';
+import { isPermanentAuthorizationError } from './authorization-errors.ts';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-export type MutationType = 'INSERT' | 'UPDATE' | 'DELETE';
+export type MutationType = 'INSERT' | 'UPDATE' | 'DELETE' | 'RPC';
 
 export interface QueuedMutation {
   id: string;                    // Idempotency key
@@ -171,6 +171,19 @@ class MutationQueue {
         let error: any = null;
 
         switch (mutation.type) {
+          case 'RPC': {
+            const result = await supabase.rpc(mutation.table, mutation.data);
+            error = result.error;
+            if (!error && result.data) {
+              const resObj = typeof result.data === 'string' ? JSON.parse(result.data) : result.data;
+              if (resObj.status === 'success' || resObj.status === 'already_processed') {
+                error = null;
+              } else if (resObj.error) {
+                error = new Error(resObj.error);
+              }
+            }
+            break;
+          }
           case 'INSERT': {
             const result = await supabase.from(mutation.table).insert([mutation.data]);
             error = result.error;
@@ -207,9 +220,10 @@ class MutationQueue {
         this.updateSyncTimestamp('success');
       } catch (err: any) {
         // Authorization failures (expired JWT, RLS denial, revoked membership)
-        // are permanent for this session. Keep the mutation and the local
-        // cache intact, but stop retrying immediately.
-        const permanentAuthFailure = isPermanentAuthorizationError(err);
+        // and invariant violations (23514, 42501, 02000, 23503, 23505)
+        // are permanent. Keep the mutation marked FAILED and stop retrying.
+        const permanentDbInvariant = ['23514', '42501', '02000', '23503', '23505'].includes(err?.code);
+        const permanentAuthFailure = isPermanentAuthorizationError(err) || permanentDbInvariant;
 
         // Failure — increment retry counter
         const updatedQueue = this.getQueue().map((m) => {
@@ -232,8 +246,8 @@ class MutationQueue {
 
         if (permanentAuthFailure) {
           console.warn(
-            `Mutation ${mutation.id} is not authorized for the current session; ` +
-              'leaving local data intact and marking it FAILED.'
+            `Mutation ${mutation.id} encountered permanent rejection (${err?.code || 'auth/invariant'}); ` +
+              'marking it FAILED and terminating retries.'
           );
           continue;
         }

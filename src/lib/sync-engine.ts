@@ -1,4 +1,4 @@
-import { SyncEventPayload } from './types';
+import type { SyncEventPayload } from './types.ts';
 
 const SYNC_CHANNEL_NAME = 'kirana_assist_realtime_sync';
 type SyncCallback = (payload: SyncEventPayload) => void;

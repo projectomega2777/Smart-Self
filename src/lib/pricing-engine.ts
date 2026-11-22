@@ -215,27 +215,6 @@ export class PricingEngine {
           throw new Error(`Manual unit price must be a non-negative number`);
         }
 
-        // Cost price floor validation
-        if (policy.enforce_cost_price_floor && mo.unitPrice < costPrice && !isPrivileged) {
-          throw new Error(
-            `Selling price (₹${mo.unitPrice}) cannot be below cost price (₹${costPrice}) without manager authorization`
-          );
-        }
-
-        // Max manual discount validation
-        if (baselineUnitPrice > 0) {
-          const discountPct =
-            Math.round((((baselineUnitPrice - mo.unitPrice) / baselineUnitPrice) * 10000)) / 100;
-          if (
-            discountPct > policy.max_manual_discount_percent &&
-            !isPrivileged
-          ) {
-            throw new Error(
-              `Manual discount (${discountPct}%) exceeds permitted store limit (${policy.max_manual_discount_percent}%) without manager authorization`
-            );
-          }
-        }
-
         appliedUnitPrice = Math.round(mo.unitPrice * 100) / 100;
         appliedPriceType = 'manual_override';
         appliedTier = null;
@@ -262,11 +241,55 @@ export class PricingEngine {
     const originalTotal = Math.round(effectiveSaleQty * baseSellingPrice * 100) / 100;
     const savings = Math.max(0, Math.round((originalTotal - finalTotal) * 100) / 100);
 
-    // Margin percentage calculation
+    // 7. Realized Unit Price, Cost Floor, and Margin Integrity Across ALL Paths
+    const realizedUnitPrice = quantity > 0 ? Math.round((finalTotal / quantity) * 100) / 100 : 0;
+    const costPriceInUnit = Math.round((costPrice * (inputResolution.factorToBase / stock.factorToBase)) * 100) / 100;
+
     const marginPercent =
-      appliedUnitPrice > 0
-        ? Math.round((((appliedUnitPrice - costPrice) / appliedUnitPrice) * 10000)) / 100
+      realizedUnitPrice > 0
+        ? Math.round((((realizedUnitPrice - costPriceInUnit) / realizedUnitPrice) * 10000)) / 100
         : 0;
+
+    const effectiveDiscountPercent =
+      baselineUnitPrice > 0
+        ? Math.round((((baselineUnitPrice - realizedUnitPrice) / baselineUnitPrice) * 10000)) / 100
+        : 0;
+
+    // Guardrail validations for unprivileged cashiers
+    if (!isPrivileged) {
+      // 7.1 Discount ceiling validation
+      if (policy.max_manual_discount_percent > 0 && effectiveDiscountPercent > policy.max_manual_discount_percent) {
+        if (appliedPriceType === 'manual_override' && lineDiscount === 0) {
+          throw new Error(
+            `Manual discount (${effectiveDiscountPercent}%) exceeds permitted store limit (${policy.max_manual_discount_percent}%) without manager authorization`
+          );
+        } else {
+          throw new Error(
+            `Total effective discount (${effectiveDiscountPercent}%) exceeds permitted store limit (${policy.max_manual_discount_percent}%) without manager authorization`
+          );
+        }
+      }
+
+      // 7.2 Cost price floor validation
+      if (policy.enforce_cost_price_floor && realizedUnitPrice < costPriceInUnit) {
+        if (appliedPriceType === 'manual_override' && lineDiscount === 0) {
+          throw new Error(
+            `Selling price (₹${appliedUnitPrice}) cannot be below cost price (₹${costPriceInUnit}) without manager authorization`
+          );
+        } else {
+          throw new Error(
+            `Realized selling price (₹${realizedUnitPrice}) after discounts is below cost price (₹${costPriceInUnit}) without manager authorization`
+          );
+        }
+      }
+
+      // 7.3 Minimum margin percentage validation
+      if (policy.min_margin_percent > 0 && marginPercent < policy.min_margin_percent) {
+        throw new Error(
+          `Margin (${marginPercent}%) after discounts is below store minimum (${policy.min_margin_percent}%) without manager authorization`
+        );
+      }
+    }
 
     return {
       unitPrice: appliedUnitPrice,

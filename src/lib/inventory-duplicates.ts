@@ -1,4 +1,4 @@
-import type { InventoryItem } from './types';
+import type { InventoryItem } from './types.ts';
 
 export type DuplicateReason = 'barcode' | 'name';
 

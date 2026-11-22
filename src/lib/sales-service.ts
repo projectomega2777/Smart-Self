@@ -6,18 +6,18 @@
  * database-side atomic sale posting with offline queue resilience.
  */
 
-import { getSupabase, isSupabaseConfigured } from './supabase';
-import {
+import { getSupabase, isSupabaseConfigured } from './supabase.ts';
+import type {
   InventoryItem,
   SaleLineItem,
   SaleTransaction,
   SaleTransactionInput,
   StockMovement,
-} from './types';
-import { StorageService } from './storage';
-import { createUuid } from './uuid';
-import { mutationQueue } from './mutation-queue';
-import { normalizeQuantity } from './quantity';
+} from './types.ts';
+import { StorageService } from './storage.ts';
+import { createUuid } from './uuid.ts';
+import { mutationQueue } from './mutation-queue.ts';
+import { normalizeQuantity } from './quantity.ts';
 import {
   assertConvertible,
   convert,
@@ -25,14 +25,14 @@ import {
   resolveItemUnits,
   resolveUnit,
   toBase,
-  BaseUnit,
-} from './units';
-import { InsufficientStockError } from './stock-plan';
+  type BaseUnit,
+} from './units.ts';
+import { InsufficientStockError } from './stock-plan.ts';
 import {
   PricingEngine,
-  PricingEvaluationOptions,
-  PricingLineResult,
-} from './pricing-engine';
+  type PricingEvaluationOptions,
+  type PricingLineResult,
+} from './pricing-engine.ts';
 
 const SALES_STORAGE_KEY = 'kirana_assist_sales';
 const isClient = typeof window !== 'undefined';
@@ -469,30 +469,35 @@ export class SalesService {
       margin_percent: li.margin_percent ?? null,
     }));
 
-    if (isSupabaseConfigured) {
-      try {
-        const supabase = getSupabase();
-        if (supabase) {
-          let attempts = 0;
-          const maxAttempts = 3;
-          let rpcErr: any = null;
+    const rpcPayload = {
+      p_store_id: input.store_id,
+      p_sale_id: saleId,
+      p_sale_number: saleNumber,
+      p_payment_method: input.payment_method,
+      p_items: saleItemsPayload,
+      p_idempotency_key: idempotencyKey,
+      p_created_by: input.created_by || null,
+      p_created_at: nowIso,
+      p_offline_ticket: input.offline_ticket || null,
+    };
 
-          while (attempts < maxAttempts) {
-            attempts++;
-            const { error } = await supabase.rpc('post_sale_atomic', {
-              p_store_id: input.store_id,
-              p_sale_id: saleId,
-              p_sale_number: saleNumber,
-              p_payment_method: input.payment_method,
-              p_items: saleItemsPayload,
-              p_idempotency_key: idempotencyKey,
-              p_created_by: input.created_by || null,
-              p_created_at: nowIso,
-              p_offline_ticket: input.offline_ticket || null,
-            });
+    const supabase = getSupabase();
+    if (supabase) {
+      try {
+        let attempts = 0;
+        const maxAttempts = 3;
+        let rpcErr: any = null;
+
+        while (attempts < maxAttempts) {
+          attempts++;
+          const { data, error } = await supabase.rpc('post_sale_atomic', rpcPayload);
 
             rpcErr = error;
             if (!rpcErr) {
+              const resObj = typeof data === 'string' ? JSON.parse(data) : data;
+              if (resObj && (resObj.status === 'success' || resObj.status === 'already_processed')) {
+                return newSale;
+              }
               break;
             }
 
@@ -508,7 +513,7 @@ export class SalesService {
           }
 
           if (rpcErr) {
-            // Check for business rule errors (concurrency conflict, invariant failure, unauthorized access, or missing record)
+            // Check for permanent business rule rejections (concurrency conflict, invariant failure, unauthorized access, or missing record)
             if (
               rpcErr.code === '40001' ||
               rpcErr.code === '40P01' ||
@@ -518,7 +523,7 @@ export class SalesService {
               rpcErr.code === '23503' ||
               rpcErr.code === '23505'
             ) {
-              // Roll back local optimistic state
+              // Roll back local optimistic state immediately on permanent failure
               for (const rb of stockRollbacks) {
                 await StorageService.adjustStockBase(rb.itemId, rb.baseDelta);
               }
@@ -526,41 +531,72 @@ export class SalesService {
               throw new Error(`Sale aborted by database: ${rpcErr.message}`);
             }
 
-            console.warn('post_sale_atomic RPC failed or not installed, falling back to offline queue:', rpcErr.message);
-            // Fallback: enqueue mutations for durable sync
-            mutationQueue.enqueue('INSERT', 'sales', toDbSaleRow(newSale), newSale.id);
-            for (const item of resolvedItems) {
-              mutationQueue.enqueue('INSERT', 'sale_items', toDbSaleItemRow(item, saleId, input.store_id), item.id || createUuid());
-            }
-            for (const sm of stockMovements) {
-              mutationQueue.enqueue('INSERT', 'stock_movements', toDbMovementRow(sm), sm.id);
-            }
+            // Ambiguous network outcome or server transient failure: queue single durable atomic RPC command
+            console.warn('post_sale_atomic RPC interrupted, enqueuing single atomic sale command for offline sync:', rpcErr.message);
+            mutationQueue.enqueue('RPC', 'post_sale_atomic', rpcPayload, saleId);
           }
-        }
-      } catch (err: any) {
+        } catch (err: any) {
         if (err.message?.includes('Sale aborted by database')) {
           throw err;
         }
-        console.warn('Network issue during sale submission, enqueuing for offline sync:', err);
-        mutationQueue.enqueue('INSERT', 'sales', toDbSaleRow(newSale), newSale.id);
-        for (const item of resolvedItems) {
-          mutationQueue.enqueue('INSERT', 'sale_items', toDbSaleItemRow(item, saleId, input.store_id), item.id || createUuid());
-        }
-        for (const sm of stockMovements) {
-          mutationQueue.enqueue('INSERT', 'stock_movements', toDbMovementRow(sm), sm.id);
-        }
+        console.warn('Network issue during sale submission, enqueuing single atomic sale command for offline sync:', err);
+        mutationQueue.enqueue('RPC', 'post_sale_atomic', rpcPayload, saleId);
       }
     } else {
-      // Offline mode without remote Supabase
-      mutationQueue.enqueue('INSERT', 'sales', toDbSaleRow(newSale), newSale.id);
-      for (const item of resolvedItems) {
-        mutationQueue.enqueue('INSERT', 'sale_items', toDbSaleItemRow(item, saleId, input.store_id), item.id || createUuid());
-      }
-      for (const sm of stockMovements) {
-        mutationQueue.enqueue('INSERT', 'stock_movements', toDbMovementRow(sm), sm.id);
-      }
+      // Offline mode without remote Supabase: queue single durable atomic RPC command
+      mutationQueue.enqueue('RPC', 'post_sale_atomic', rpcPayload, saleId);
     }
 
     return newSale;
+  }
+
+  /**
+   * Request trusted server-side issuance of an offline authorization ticket
+   */
+  static async issueOfflineTicket(
+    storeId: string,
+    deviceId: string,
+    validityHours: number = 24,
+    scope: string = 'pos_offline_sale'
+  ): Promise<any> {
+    const supabase = getSupabase();
+    if (!supabase) {
+      throw new Error('Supabase client is not available');
+    }
+
+    const { data, error } = await supabase.rpc('issue_offline_authorization_ticket', {
+      p_store_id: storeId,
+      p_device_id: deviceId,
+      p_validity_hours: validityHours,
+      p_scope: scope,
+    });
+
+    if (error) {
+      throw new Error(`Failed to issue offline authorization ticket: ${error.message}`);
+    }
+
+    return typeof data === 'string' ? JSON.parse(data) : data;
+  }
+
+  /**
+   * Reconcile local optimistic stock and transaction cache if an offline sale fails permanently
+   */
+  static async reconcileFailedOfflineSale(storeId: string, saleId: string): Promise<void> {
+    const localSales = this.getLocalSales(storeId);
+    const targetSale = localSales.find((s) => s.id === saleId);
+    if (!targetSale) return;
+
+    for (const item of targetSale.items) {
+      if (item.item_id && (item.quantity_base ?? 0) > 0) {
+        try {
+          await StorageService.adjustStockBase(item.item_id, item.quantity_base!);
+        } catch (e) {
+          console.warn('Error rolling back stock for failed sale:', e);
+        }
+      }
+    }
+
+    const updated = localSales.filter((s) => s.id !== saleId);
+    this.saveLocalSales(updated);
   }
 }

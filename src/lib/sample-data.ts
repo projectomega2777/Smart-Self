@@ -1,5 +1,5 @@
-import { InventoryItem, Store } from './types';
-import { CATEGORIES } from './categories';
+import type { InventoryItem, Store } from './types.ts';
+import { CATEGORIES } from './categories.ts';
 
 export { CATEGORIES };
 

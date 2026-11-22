@@ -1,20 +1,20 @@
-import { getSupabase, isSupabaseConfigured } from './supabase';
-import {
+import { getSupabase, isSupabaseConfigured } from './supabase.ts';
+import type {
   InventoryItem,
   Store,
   DashboardActivity,
   SaleTransaction,
   ProductPriceTier,
   StorePricingPolicy,
-} from './types';
-import { INITIAL_ITEMS, INITIAL_STORE, STORE_BRANCHES } from './sample-data';
-import { syncEngine } from './sync-engine';
-import { mutationQueue } from './mutation-queue';
-import { createUuid } from './uuid';
-import { findDuplicateItem, InventoryDuplicateError, isInventoryDuplicateError } from './inventory-duplicates';
-import { normalizeCategory, normalizeUnit } from './categories';
-import { applyStockDelta, clampQuantity } from './quantity';
-import { deriveUnitFields } from './units';
+} from './types.ts';
+import { INITIAL_ITEMS, INITIAL_STORE, STORE_BRANCHES } from './sample-data.ts';
+import { syncEngine } from './sync-engine.ts';
+import { mutationQueue } from './mutation-queue.ts';
+import { createUuid } from './uuid.ts';
+import { findDuplicateItem, InventoryDuplicateError, isInventoryDuplicateError } from './inventory-duplicates.ts';
+import { normalizeCategory, normalizeUnit } from './categories.ts';
+import { applyStockDelta, clampQuantity } from './quantity.ts';
+import { deriveUnitFields } from './units.ts';
 
 const STORAGE_KEYS = {
   CURRENT_STORE_ID: 'kirana_assist_current_store_id',
