@@ -22,6 +22,7 @@ import {
   assertConvertible,
   convert,
   fromBase,
+  isPackageUnit,
   resolveItemUnits,
   resolveUnit,
   toBase,
@@ -305,7 +306,7 @@ export class SalesService {
                   userId: item.override_by ?? undefined,
                 }
               : undefined,
-            userRole: input.created_by ? 'manager' : 'cashier',
+            userRole: input.user_role || 'cashier',
           }
         );
 
@@ -342,6 +343,24 @@ export class SalesService {
         }
       } else {
         // Custom or unlinked item
+        if (isPackageUnit(unit)) {
+          throw new Error(
+            `Dimension Violation: Package unit "${unit}" requires a catalog-backed inventory item and cannot be used for unlinked custom items`
+          );
+        }
+
+        if (item.applied_price_type === 'manual_override') {
+          const trimmedReason = item.override_reason?.trim();
+          if (!trimmedReason || trimmedReason.length < 5) {
+            throw new Error('Manual price override requires a valid reason (minimum 5 characters)');
+          }
+          const userRole = input.user_role || 'cashier';
+          const isPrivileged = userRole === 'owner' || userRole === 'manager';
+          if (!isPrivileged && policy && policy.allow_cashier_override === false) {
+            throw new Error('Cashiers are not permitted to manually override prices without manager authorization');
+          }
+        }
+
         if (!quantityBase) {
           quantityBase = item.quantity;
         }
@@ -590,16 +609,37 @@ export class SalesService {
     const targetSale = localSales.find((s) => s.id === saleId);
     if (!targetSale) return;
 
+    const rollbackErrors: Error[] = [];
+
     for (const item of targetSale.items) {
       if (item.item_id && (item.quantity_base ?? 0) > 0) {
         try {
           await StorageService.adjustStockBase(item.item_id, item.quantity_base!);
-        } catch (e) {
-          console.warn('Error rolling back stock for failed sale:', e);
+        } catch (e: any) {
+          console.error('Error rolling back stock for failed sale:', e);
+          rollbackErrors.push(e instanceof Error ? e : new Error(String(e)));
         }
       }
     }
 
+    // Never delete local sale evidence if stock restoration or rollback fails
+    if (rollbackErrors.length > 0) {
+      const updated = localSales.map((s) =>
+        s.id === saleId
+          ? {
+              ...s,
+              status: 'failed' as const,
+              cancel_reason: `Reconciliation failed: ${rollbackErrors.map((e) => e.message).join('; ')}`,
+            }
+          : s
+      );
+      this.saveLocalSales(updated);
+      throw new Error(
+        `Reconciliation incomplete: failed to restore stock for sale ${saleId}: ${rollbackErrors.map((e) => e.message).join('; ')}`
+      );
+    }
+
+    // Safely remove the optimistic sale only when stock rollback succeeded completely
     const updated = localSales.filter((s) => s.id !== saleId);
     this.saveLocalSales(updated);
   }

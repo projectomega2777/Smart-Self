@@ -215,10 +215,15 @@ export class PricingEngine {
           throw new Error(`Manual unit price must be a non-negative number`);
         }
 
+        const trimmedReason = mo.reason?.trim();
+        if (!trimmedReason || trimmedReason.length < 5) {
+          throw new Error('Manual price override requires a valid reason (minimum 5 characters)');
+        }
+
         appliedUnitPrice = Math.round(mo.unitPrice * 100) / 100;
         appliedPriceType = 'manual_override';
         appliedTier = null;
-        overrideReason = mo.reason?.trim() || 'Manual price adjustment';
+        overrideReason = trimmedReason;
         overrideBy = mo.userId || null;
       }
     }
@@ -257,6 +262,13 @@ export class PricingEngine {
 
     // Guardrail validations for unprivileged cashiers
     if (!isPrivileged) {
+      // 7.0 Cashier manual override permission check
+      if (appliedPriceType === 'manual_override' && policy.allow_cashier_override === false) {
+        throw new Error(
+          'Cashiers are not permitted to manually override prices without manager authorization'
+        );
+      }
+
       // 7.1 Discount ceiling validation
       if (policy.max_manual_discount_percent > 0 && effectiveDiscountPercent > policy.max_manual_discount_percent) {
         if (appliedPriceType === 'manual_override' && lineDiscount === 0) {

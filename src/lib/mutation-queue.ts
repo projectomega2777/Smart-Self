@@ -44,15 +44,25 @@ export interface SyncStatus {
 const QUEUE_KEY = 'kirana_assist_mutation_queue';
 const SYNC_STATUS_KEY = 'kirana_assist_sync_status';
 const MAX_RETRIES = 5;
-const BASE_RETRY_DELAY_MS = 2000;
-const MAX_RETRY_DELAY_MS = 60000;
+const isTestRunner = typeof process !== 'undefined' && (
+  process.env?.NODE_ENV === 'test' ||
+  Boolean(process.env?.NODE_TEST_CONTEXT) ||
+  (process.argv && process.argv.some(arg => arg.includes('test'))) ||
+  (process.execArgv && process.execArgv.some(arg => arg.includes('test')))
+);
+const BASE_RETRY_DELAY_MS = isTestRunner ? 10 : 2000;
+const MAX_RETRY_DELAY_MS = isTestRunner ? 50 : 60000;
 
 // ─── Queue Implementation ────────────────────────────────────────────────────
 
 class MutationQueue {
-  private processing = false;
+  private currentProcessingPromise: Promise<void> | null = null;
   private statusListeners: Set<(status: SyncStatus) => void> = new Set();
   private cleanupNetworkListener: (() => void) | null = null;
+
+  get processing(): boolean {
+    return this.currentProcessingPromise !== null;
+  }
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -161,30 +171,37 @@ class MutationQueue {
     return mutation.id;
   }
 
-  /** Process all pending mutations */
+  /** Process all pending mutations with lock protection against concurrent runs */
   async processQueue(): Promise<void> {
-    if (this.processing) return;
-    if (!isSupabaseConfigured) return;
-    
+    if (this.currentProcessingPromise) {
+      return this.currentProcessingPromise;
+    }
+    this.currentProcessingPromise = this._processQueueInternal();
+    try {
+      await this.currentProcessingPromise;
+    } finally {
+      this.currentProcessingPromise = null;
+    }
+  }
+
+  private async _processQueueInternal(): Promise<void> {
+    const supabase = getSupabase();
+    if (!supabase && !isSupabaseConfigured) return;
+
     const networkState = await getNetworkStatus();
     if (!networkState.connected) return;
 
-    this.processing = true;
-    const queue = this.getQueue();
-    const pending = queue.filter((m) => m.status === 'PENDING' || m.status === 'RETRYING');
+    if (!supabase) return;
 
-    if (pending.length === 0) {
-      this.processing = false;
-      return;
-    }
+    // Process mutations dynamically, re-reading the queue after each item.
+    // This ensures newly enqueued mutations during processing cannot remain stranded.
+    while (true) {
+      const queue = this.getQueue();
+      const mutation = queue.find((m) => m.status === 'PENDING' || m.status === 'RETRYING');
+      if (!mutation) {
+        break;
+      }
 
-    const supabase = getSupabase();
-    if (!supabase) {
-      this.processing = false;
-      return;
-    }
-
-    for (const mutation of pending) {
       try {
         let error: any = null;
 
@@ -192,12 +209,20 @@ class MutationQueue {
           case 'RPC': {
             const result = await supabase.rpc(mutation.table, mutation.data);
             error = result.error;
-            if (!error && result.data) {
+            if (!error) {
+              if (result.data === null || result.data === undefined) {
+                // Missing result data where RPC contract requires authoritative status
+                throw new Error(`RPC ${mutation.table} returned no result data`);
+              }
               const resObj = typeof result.data === 'string' ? JSON.parse(result.data) : result.data;
-              if (resObj.status === 'success' || resObj.status === 'already_processed') {
+              if (resObj && (resObj.status === 'success' || resObj.status === 'already_processed')) {
                 error = null;
-              } else if (resObj.error) {
+              } else if (resObj?.error) {
                 error = new Error(resObj.error);
+              } else {
+                error = new Error(
+                  resObj?.message || `RPC ${mutation.table} returned unexpected status: ${resObj?.status || 'missing'}`
+                );
               }
             }
             break;
@@ -234,43 +259,50 @@ class MutationQueue {
         // Success — remove from queue
         const updatedQueue = this.getQueue().filter((m) => m.id !== mutation.id);
         this.setQueue(updatedQueue);
-        
         this.updateSyncTimestamp('success');
       } catch (err: any) {
         // Authorization failures (expired JWT, RLS denial, revoked membership)
         // and invariant violations (23514, 42501, 02000, 23503, 23505)
-        // are permanent. Keep the mutation marked FAILED and stop retrying.
+        // are permanent. Note: 40001 (serialization failure) and 40P01 (deadlock) are transient!
         const permanentDbInvariant = ['23514', '42501', '02000', '23503', '23505'].includes(err?.code);
         const permanentAuthFailure = isPermanentAuthorizationError(err) || permanentDbInvariant;
 
-        // Failure — increment retry counter
+        const newRetryCount = mutation.retryCount + 1;
+        const isPermanent = permanentAuthFailure || newRetryCount >= MAX_RETRIES;
+
+        // Re-read queue before updating failure state
         const updatedQueue = this.getQueue().map((m) => {
           if (m.id !== mutation.id) return m;
-          const newRetryCount = m.retryCount + 1;
           return {
             ...m,
             retryCount: newRetryCount,
             lastError: err?.message || 'Unknown error',
-            status:
-              permanentAuthFailure || newRetryCount >= MAX_RETRIES
-                ? ('FAILED' as const)
-                : ('RETRYING' as const),
+            status: isPermanent ? ('FAILED' as const) : ('RETRYING' as const),
           };
         });
         this.setQueue(updatedQueue);
         this.updateSyncTimestamp('attempt');
 
-        console.warn(`Mutation ${mutation.id} failed (attempt ${mutation.retryCount + 1}):`, err);
+        console.warn(`Mutation ${mutation.id} failed (attempt ${newRetryCount}):`, err);
 
         if (permanentAuthFailure) {
           console.warn(
-            `Mutation ${mutation.id} encountered permanent rejection (${err?.code || 'auth/invariant'}); ` +
-              'marking it FAILED and terminating retries.'
+            `Mutation ${mutation.id} encountered permanent rejection (${err?.code || 'auth/invariant'}); marking FAILED.`
           );
           continue;
         }
 
-        // Wait before next retry with exponential backoff
+        if (isPermanent) {
+          continue;
+        }
+
+        // Check if network went down during the attempt
+        const postCheck = await getNetworkStatus();
+        if (!postCheck.connected) {
+          break;
+        }
+
+        // Wait before next retry with bounded exponential backoff
         const delay = Math.min(
           BASE_RETRY_DELAY_MS * Math.pow(2, mutation.retryCount),
           MAX_RETRY_DELAY_MS
@@ -279,7 +311,6 @@ class MutationQueue {
       }
     }
 
-    this.processing = false;
     this.notifyStatusListeners();
   }
 

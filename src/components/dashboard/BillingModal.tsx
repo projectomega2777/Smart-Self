@@ -87,7 +87,7 @@ function getCompatibleUnits(item: InventoryItem): string[] {
 export function BillingModal({ isOpen, onClose }: BillingModalProps) {
   const { t, formatCurrency } = useLanguage();
   const { items, refreshItems } = useInventory();
-  const { currentStore } = useAuth();
+  const { currentStore, user } = useAuth();
   const toast = useToast();
 
   const [selectedItemId, setSelectedItemId] = useState('');
@@ -174,7 +174,7 @@ export function BillingModal({ isOpen, onClose }: BillingModalProps) {
             }
           : undefined;
 
-      const userRole = (currentStore as any)?.role || 'cashier';
+      const userRole = user?.role || 'cashier';
 
       return SalesService.calculateLineTotal(quantity, selectedUnit, selectedItem, {
         tiers,
@@ -304,6 +304,8 @@ export function BillingModal({ isOpen, onClose }: BillingModalProps) {
         })),
         total_amount: billTotal,
         payment_method: paymentMethod,
+        created_by: user?.id,
+        user_role: user?.role || 'cashier',
       });
 
       // Update inventory items in context

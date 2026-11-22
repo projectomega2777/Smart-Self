@@ -149,7 +149,7 @@ export async function getNetworkStatus(): Promise<NetworkState> {
   }
   // Web fallback
   return {
-    connected: typeof navigator !== 'undefined' ? navigator.onLine : true,
+    connected: typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean' ? navigator.onLine : true,
     connectionType: 'unknown',
   };
 }
