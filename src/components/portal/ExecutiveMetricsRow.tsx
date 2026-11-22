@@ -29,34 +29,38 @@ export function ExecutiveMetricsRow({ items }: ExecutiveMetricsRowProps) {
     let outOfStockCount = 0;
 
     items.forEach((item) => {
-      const wholesale = item.cost_price * item.current_stock;
-      const retail = item.selling_price * item.current_stock;
+      const stock = Math.max(0, Number(item.current_stock) || 0);
+      const cost = Math.max(0, Number(item.cost_price) || 0);
+      const selling = Math.max(0, Number(item.selling_price) || 0);
+      const wholesale = cost * stock;
+      const retail = selling * stock;
       totalWholesaleValuation += wholesale;
       totalRetailValuation += retail;
 
       const days = calculateDaysUntilExpiry(item.expiry_date);
-      if (days < 7 && item.current_stock > 0) {
+      if (days < 7 && stock > 0) {
         capitalAtRisk7d += wholesale;
-      } else if (days < 15 && item.current_stock > 0) {
+      } else if (days < 15 && stock > 0) {
         capitalAtRisk15d += wholesale;
       }
 
       // Items with excess stock (> 2x min threshold)
-      if (item.current_stock > item.min_stock_threshold * 2) {
+      const minThreshold = Math.max(0, Number(item.min_stock_threshold) || 0);
+      if (stock > minThreshold * 2) {
         deadStockValue += wholesale;
       }
 
-      if (item.current_stock <= 0) {
+      if (stock <= 0) {
         outOfStockCount++;
-      } else if (item.current_stock <= item.min_stock_threshold) {
+      } else if (stock <= minThreshold) {
         lowStockItemsCount++;
       }
     });
 
     const grossMargin =
-      totalWholesaleValuation > 0
+      totalRetailValuation > 0
         ? Math.round(((totalRetailValuation - totalWholesaleValuation) / totalRetailValuation) * 100)
-        : 18;
+        : 0;
 
     return {
       totalWholesaleValuation,
@@ -73,98 +77,107 @@ export function ExecutiveMetricsRow({ items }: ExecutiveMetricsRowProps) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
       {/* 1. Total Active Inventory Valuation */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs relative overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-2xs relative overflow-hidden">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+          <span className="text-xs font-semibold text-[#64748B] dark:text-slate-400 uppercase tracking-wider">
             {t('portal.valWholesale')}
           </span>
-          <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 flex items-center justify-center">
-            <IndianRupee className="w-4 h-4 stroke-[2.4px]" />
+          <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-[#14532D] dark:text-emerald-400 flex items-center justify-center">
+            <IndianRupee className="w-4 h-4 stroke-[2.2px]" />
           </div>
         </div>
 
         <div className="flex items-baseline gap-2">
-          <span className="text-2xl font-black text-slate-900 dark:text-white">
+          <span className="text-2xl font-black text-[#1E293B] dark:text-white tabular-nums font-mono">
             {formatCurrency(metrics.totalWholesaleValuation)}
           </span>
           <span className="text-xs text-emerald-700 dark:text-emerald-400 font-bold">
-            +{metrics.grossMargin}% {t('portal.valMargin')}
+            +{metrics.grossMargin}% Markup
           </span>
         </div>
 
-        <div className="text-[11px] text-slate-500 mt-1 flex items-center justify-between">
-          <span>{t('portal.valRetail')}: <strong>{formatCurrency(metrics.totalRetailValuation)}</strong></span>
+        <div className="text-[11px] text-[#64748B] dark:text-slate-400 mt-1.5 flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-slate-800">
+          <span>
+            Retail: <strong className="text-slate-800 dark:text-slate-200">{formatCurrency(metrics.totalRetailValuation)}</strong>
+          </span>
           <span>{items.length} SKUs</span>
         </div>
       </div>
 
       {/* 2. Projected Expiry Waste Risk (<7d) */}
-      <div className="bg-white dark:bg-slate-900 border border-red-200 dark:border-red-900/60 rounded-2xl p-4 shadow-xs relative overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/60 rounded-xl p-4 shadow-2xs relative overflow-hidden">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-bold text-red-950 dark:text-red-300 uppercase tracking-wider">
+          <span className="text-xs font-semibold text-rose-800 dark:text-rose-300 uppercase tracking-wider">
             {t('portal.risk7d')}
           </span>
-          <div className="w-8 h-8 rounded-lg bg-red-100 dark:bg-red-900 text-red-600 flex items-center justify-center">
-            <ShieldAlert className="w-4 h-4 stroke-[2.4px]" />
+          <div className="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+            <ShieldAlert className="w-4 h-4 stroke-[2.2px]" />
           </div>
         </div>
 
         <div className="flex items-baseline gap-2">
-          <span className="text-2xl font-black text-red-600 dark:text-red-400">
+          <span className="text-2xl font-black text-rose-600 dark:text-rose-400 tabular-nums font-mono">
             {formatCurrency(metrics.capitalAtRisk7d)}
           </span>
-          <span className="text-xs text-red-600 font-semibold">&lt;7d Critical</span>
+          <span className="text-xs text-rose-700 dark:text-rose-400 font-semibold">
+            Critical
+          </span>
         </div>
 
-        <div className="text-[11px] text-slate-500 mt-1 flex items-center justify-between">
-          <span>{t('portal.risk15d')}: <strong>{formatCurrency(metrics.capitalAtRisk15d)}</strong></span>
+        <div className="text-[11px] text-[#64748B] dark:text-slate-400 mt-1.5 flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-slate-800">
+          <span>&lt;15d Risk: <strong className="text-slate-800 dark:text-slate-200">{formatCurrency(metrics.capitalAtRisk15d)}</strong></span>
+          <span>Loss Prevention</span>
         </div>
       </div>
 
       {/* 3. Dead Stock / Capital Locked */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs relative overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-2xs relative overflow-hidden">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+          <span className="text-xs font-semibold text-[#64748B] dark:text-slate-400 uppercase tracking-wider">
             {t('portal.deadStock')}
           </span>
-          <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-950 text-amber-600 flex items-center justify-center">
-            <Boxes className="w-4 h-4 stroke-[2.4px]" />
+          <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 flex items-center justify-center">
+            <Boxes className="w-4 h-4 stroke-[2.2px]" />
           </div>
         </div>
 
         <div className="flex items-baseline gap-2">
-          <span className="text-2xl font-black text-amber-600 dark:text-amber-400">
+          <span className="text-2xl font-black text-amber-700 dark:text-amber-400 tabular-nums font-mono">
             {formatCurrency(metrics.deadStockValue)}
           </span>
-          <span className="text-xs text-slate-500 font-medium">Excess Stock</span>
+          <span className="text-xs text-[#64748B] dark:text-slate-400 font-medium">
+            Overstocked
+          </span>
         </div>
 
-        <div className="text-[11px] text-slate-500 mt-1">
-          Stock above 2x minimum threshold
+        <div className="text-[11px] text-[#64748B] dark:text-slate-400 mt-1.5 pt-1.5 border-t border-slate-100 dark:border-slate-800 truncate">
+          &gt;2× Minimum Threshold
         </div>
       </div>
 
       {/* 4. Stock Replenishment Urgency */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs relative overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-2xs relative overflow-hidden">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
-            {t('po.orderSummary')}
+          <span className="text-xs font-semibold text-[#64748B] dark:text-slate-400 uppercase tracking-wider">
+            Restock Needed
           </span>
-          <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-600 flex items-center justify-center">
-            <PackageCheck className="w-4 h-4 stroke-[2.4px]" />
+          <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-[#14532D] dark:text-emerald-400 flex items-center justify-center">
+            <PackageCheck className="w-4 h-4 stroke-[2.2px]" />
           </div>
         </div>
 
         <div className="flex items-baseline gap-2">
-          <span className="text-2xl font-black text-blue-600 dark:text-blue-400">
+          <span className="text-2xl font-black text-[#14532D] dark:text-emerald-400 tabular-nums font-mono">
             {metrics.lowStockItemsCount + metrics.outOfStockCount}
           </span>
-          <span className="text-xs text-slate-600 dark:text-slate-400 font-semibold">SKUs to Restock</span>
+          <span className="text-xs text-[#64748B] dark:text-slate-400 font-semibold">
+            SKUs Short
+          </span>
         </div>
 
-        <div className="text-[11px] text-slate-500 mt-1 flex items-center justify-between">
-          <span>{metrics.outOfStockCount} {t('portal.outOfStockSkus')}</span>
-          <span>{metrics.lowStockItemsCount} {t('portal.lowStockSkus')}</span>
+        <div className="text-[11px] text-[#64748B] dark:text-slate-400 mt-1.5 flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-slate-800">
+          <span>{metrics.outOfStockCount} Out of stock</span>
+          <span>{metrics.lowStockItemsCount} Low stock</span>
         </div>
       </div>
     </div>

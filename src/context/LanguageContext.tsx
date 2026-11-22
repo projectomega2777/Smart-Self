@@ -57,6 +57,14 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, []);
 
+  // Keep the document language in sync so screen readers, fonts and the
+  // browser's translation heuristics follow the selected UI language.
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = language;
+    }
+  }, [language]);
+
   const t = useCallback(
     (keyPath: string, params?: Record<string, string | number>): string => {
       const currentDict = dictionaries[language] || en;
@@ -75,7 +83,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       // Replace placeholders like {{count}} or {{total}}
       if (params) {
         Object.entries(params).forEach(([key, val]) => {
-          text = text!.replace(new RegExp(`{{\\s*${key}\\s*}}`, 'g'), String(val));
+          text = text!.replace(
+            new RegExp(`{{\\s*${key}\\s*}}`, 'g'),
+            String(val)
+          );
         });
       }
 
@@ -98,7 +109,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       return new Intl.NumberFormat(locale, {
         style: 'currency',
         currency: 'INR',
-        maximumFractionDigits: 0,
+        maximumFractionDigits: 2,
+        minimumFractionDigits: 2,
       }).format(value);
     },
     [language]

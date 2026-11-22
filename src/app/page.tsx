@@ -1,21 +1,46 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, Plus, PackageOpen, RefreshCw } from 'lucide-react';
+import {
+  Search,
+  Plus,
+  PackageOpen,
+  RefreshCw,
+  Receipt,
+  LayoutDashboard,
+  Package,
+  Layers,
+  Zap,
+} from 'lucide-react';
 import { useInventory } from '@/context/InventoryContext';
+import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { Header } from '@/components/Header';
 import { UrgentAlertsBanner } from '@/components/UrgentAlertsBanner';
 import { ItemCard } from '@/components/ItemCard';
 import { AddItemModal } from '@/components/AddItemModal';
-import { CATEGORIES } from '@/lib/sample-data';
+import { QuickAddStockModal } from '@/components/inventory/QuickAddStockModal';
+import { CATEGORIES, categoryTranslationKey } from '@/lib/categories';
 import { InventoryItem } from '@/lib/types';
 import { calculateDaysUntilExpiry, triggerHaptic } from '@/lib/utils';
+
+import {
+  Sidebar,
+  TopNav,
+  KpiCards,
+  SalesChart,
+  RecentActivity,
+  StockAlerts,
+  QuickActions,
+  PromoBanner,
+  BillingModal,
+} from '@/components/dashboard';
 
 export default function DashboardPage() {
   const router = useRouter();
   const { t } = useLanguage();
+  const { user, currentStore } = useAuth();
   const {
     store,
     items,
@@ -28,206 +53,507 @@ export default function DashboardPage() {
     lowStockCount,
   } = useInventory();
 
-  // Search & Filters
+  // ─── View mode: 'dashboard' (cockpit) vs 'inventory' (full ledger) ───────
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'inventory'>('dashboard');
+
+  // ─── Sidebar (mobile) ─────────────────────────────────────────────────────
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+  // ─── Modals ───────────────────────────────────────────────────────────────
+  const [isBillingOpen, setIsBillingOpen] = useState(false);
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
+
+  // ─── Inventory Tab Search / Filters ───────────────────────────────────────
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [alertFilter, setAlertFilter] = useState<'all' | 'expiring' | 'low-stock'>('all');
 
-  // Modal State
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
-
-  // Filtered and Sorted Items
+  // Filtered Items (for inventory view)
   const displayedItems = useMemo(() => {
     return items.filter((item) => {
-      // 1. Search Query filter
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchesName = item.name.toLowerCase().includes(q);
         const matchesCategory = item.category.toLowerCase().includes(q);
         const matchesBatch = item.batch_number?.toLowerCase().includes(q);
-        if (!matchesName && !matchesCategory && !matchesBatch) return false;
+        const matchesBarcode = item.barcode?.toLowerCase().includes(q);
+        if (!matchesName && !matchesCategory && !matchesBatch && !matchesBarcode)
+          return false;
       }
-
-      // 2. Category filter
       if (selectedCategory !== 'All' && item.category !== selectedCategory) {
         return false;
       }
-
-      // 3. Urgent Alert Banner filter
       if (alertFilter === 'expiring') {
         const days = calculateDaysUntilExpiry(item.expiry_date);
         return days < 7;
       }
-
       if (alertFilter === 'low-stock') {
         return item.current_stock <= item.min_stock_threshold;
       }
-
       return true;
     });
   }, [items, searchQuery, selectedCategory, alertFilter]);
 
-  const handleOpenAddModal = () => {
+  // ─── Callbacks ────────────────────────────────────────────────────────────
+  const handleOpenAddModal = useCallback(() => {
     setEditingItem(null);
-    setIsModalOpen(true);
-  };
+    setIsAddModalOpen(true);
+  }, []);
 
-  const handleOpenEditModal = (item: InventoryItem) => {
+  const handleOpenEditModal = useCallback((item: InventoryItem) => {
     setEditingItem(item);
-    setIsModalOpen(true);
-  };
+    setIsAddModalOpen(true);
+  }, []);
 
-  const handleSaveItem = async (itemData: Partial<InventoryItem>) => {
-    if (editingItem) {
-      await updateItem({ ...editingItem, ...itemData } as InventoryItem);
-    } else {
-      await addItem({
-        ...itemData,
-        store_id: store.id,
-      } as Omit<InventoryItem, 'id'>);
+  const handleSaveItem = useCallback(
+    async (itemData: Partial<InventoryItem>) => {
+      if (editingItem) {
+        await updateItem({ ...editingItem, ...itemData } as InventoryItem);
+      } else {
+        await addItem({
+          ...itemData,
+          store_id: store.id,
+        } as Omit<InventoryItem, 'id'>);
+      }
+    },
+    [editingItem, updateItem, addItem, store.id]
+  );
+
+  const handleDealRedirect = useCallback(
+    (item: InventoryItem) => {
+      router.push(`/deal-generator?preselect=${item.id}`);
+    },
+    [router]
+  );
+
+  const handleOpenScanner = useCallback(() => {
+    router.push('/scan');
+  }, [router]);
+
+  // F1 keyboard shortcut for POS billing
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'F1') {
+        e.preventDefault();
+        setIsBillingOpen(true);
+      }
     }
-  };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
-  const handleDealRedirect = (item: InventoryItem) => {
-    router.push(`/deal-generator?preselect=${item.id}`);
-  };
+  const storeHeading = currentStore.name || 'Store';
+  const branchLabel = currentStore.branch_name || currentStore.branch_code || 'Main Counter';
+  const todayFormatted = new Date().toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 
   return (
-    <div className="space-y-4 pb-20">
-      {/* Sticky Header with Online Status & Quick Add */}
-      <Header store={store} onAddItemClick={handleOpenAddModal} />
+    <div className="flex min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-[#1E293B] dark:text-slate-100">
+      {/* ── Sidebar (desktop persistent / mobile drawer) ───────── */}
+      <Sidebar
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        onOpenBilling={() => setIsBillingOpen(true)}
+        onOpenHelp={() => router.push('/settings')}
+        isOpenMobile={isSidebarOpen}
+        onCloseMobile={() => setIsSidebarOpen(false)}
+      />
 
-      <div className="px-3.5 space-y-4 max-w-md mx-auto">
-        {/* Urgent Alerts Banner */}
-        <UrgentAlertsBanner
-          expiringCount={urgentExpiryCount}
-          lowStockCount={lowStockCount}
-          activeFilter={alertFilter}
-          onFilterChange={(filter) => setAlertFilter(filter)}
+      {/* ── Main Canvas ─────────────────────────────────────────── */}
+      <div className="flex-1 min-w-0 lg:ml-64 flex flex-col min-h-screen">
+        {/* Top Header */}
+        <TopNav
+          onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+          onSearchSubmit={(q) => {
+            setSearchQuery(q);
+            setActiveTab('inventory');
+          }}
+          onOpenScanner={handleOpenScanner}
         />
 
-        {/* Search Bar - 48px touch target */}
-        <div className="relative">
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-            <Search className="w-5 h-5" />
-          </div>
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t('dashboard.searchPlaceholder')}
-            className="w-full min-h-[48px] pl-11 pr-12 rounded-xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm font-semibold placeholder:text-slate-400 outline-none focus:border-emerald-700 dark:focus:border-emerald-500 shadow-xs"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-xs font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-            >
-              {t('common.clear')}
-            </button>
-          )}
-        </div>
+        {/* Content Body */}
+        <main className="flex-1 p-3 sm:p-5 lg:p-6 pb-20 lg:pb-8 overflow-y-auto">
+          {/* Store Cockpit Bar */}
+          <div className="max-w-7xl mx-auto mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg font-semibold text-[#1E293B] dark:text-white tracking-tight">
+                  {storeHeading}
+                </h1>
+                <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[#64748B] dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                  {branchLabel}
+                </span>
+              </div>
+              <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5 flex items-center gap-2">
+                <span>{todayFormatted}</span>
+                <span>·</span>
+                <span className="inline-flex items-center gap-1 text-[#14532D] dark:text-emerald-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#14532D] dark:bg-emerald-400" />
+                  Live Sync
+                </span>
+              </p>
+            </div>
 
-        {/* Category Horizontal Pills Filter - 48px Touch Friendly */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar -mx-3.5 px-3.5">
-          {CATEGORIES.map((cat) => {
-            const isSelected = selectedCategory === cat;
-            return (
+            {/* View Switcher & Quick Bill Trigger */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic(15);
+                    setActiveTab('dashboard');
+                  }}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                    activeTab === 'dashboard'
+                      ? 'bg-white dark:bg-slate-900 text-[#14532D] dark:text-emerald-400 shadow-2xs font-semibold'
+                      : 'text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white'
+                  }`}
+                >
+                  <LayoutDashboard className="w-3.5 h-3.5 stroke-[1.5px]" />
+                  <span>Overview</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic(15);
+                    setActiveTab('inventory');
+                  }}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                    activeTab === 'inventory'
+                      ? 'bg-white dark:bg-slate-900 text-[#14532D] dark:text-emerald-400 shadow-2xs font-semibold'
+                      : 'text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5 stroke-[1.5px]" />
+                  <span>Stock Ledger</span>
+                </button>
+              </div>
+
               <button
-                key={cat}
                 type="button"
                 onClick={() => {
                   triggerHaptic(15);
-                  setSelectedCategory(cat);
+                  setIsBillingOpen(true);
                 }}
-                className={`min-h-[42px] px-3.5 rounded-full text-xs font-bold whitespace-nowrap transition-all border shrink-0 active:scale-95 ${
-                  isSelected
-                    ? 'bg-slate-900 text-white dark:bg-emerald-700 dark:text-white border-transparent shadow-xs'
-                    : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-300'
-                }`}
+                className="flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-semibold shadow-2xs transition-colors active:scale-[0.98]"
               >
-                {cat === 'All' ? t('common.all') : cat}
+                <Receipt className="w-3.5 h-3.5 stroke-[1.5px]" />
+                <span>New Bill</span>
+                <kbd className="hidden sm:inline-block ml-1 px-1 py-0.2 text-[9px] font-mono bg-[#166534] dark:bg-emerald-800 text-white rounded border border-white/20">
+                  F1
+                </kbd>
               </button>
-            );
-          })}
-        </div>
-
-        {/* Active Filter Indicators */}
-        {(selectedCategory !== 'All' || alertFilter !== 'all' || searchQuery) && (
-          <div className="flex items-center justify-between text-xs text-slate-500 font-semibold px-1">
-            <span>
-              {t('dashboard.showingItems', { count: displayedItems.length, total: items.length })}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic(15);
-                setSelectedCategory('All');
-                setAlertFilter('all');
-                setSearchQuery('');
-              }}
-              className="text-emerald-800 dark:text-emerald-400 font-bold hover:underline"
-            >
-              {t('dashboard.resetFilters')}
-            </button>
-          </div>
-        )}
-
-        {/* Item Cards List */}
-        {loading ? (
-          <div className="py-12 text-center space-y-2">
-            <RefreshCw className="w-8 h-8 text-emerald-700 animate-spin mx-auto" />
-            <p className="text-sm font-bold text-slate-600 dark:text-slate-400">
-              {t('dashboard.loadingInventory')}
-            </p>
-          </div>
-        ) : displayedItems.length === 0 ? (
-          <div className="bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-800 rounded-2xl p-8 text-center space-y-3">
-            <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto text-slate-400">
-              <PackageOpen className="w-6 h-6" />
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                {t('dashboard.noItemsFound')}
-              </h3>
-              <p className="text-xs text-slate-500 mt-1">
-                {t('dashboard.noItemsFoundDesc')}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleOpenAddModal}
-              className="min-h-[48px] px-5 bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-700 dark:hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs inline-flex items-center gap-1.5 active:scale-95"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{t('dashboard.addNewItem')}</span>
-            </button>
           </div>
-        ) : (
-          <div className="space-y-3">
-            {displayedItems.map((item) => (
-              <ItemCard
-                key={item.id}
-                item={item}
-                onAdjustStock={adjustStock}
-                onEdit={handleOpenEditModal}
-                onSelectForDeal={handleDealRedirect}
+
+          {activeTab === 'dashboard' ? (
+            /* ═══════ STORE COCKPIT OVERVIEW ═══════ */
+            <div className="max-w-7xl mx-auto space-y-4">
+              {/* Row 1: KPI Cards */}
+              <KpiCards
+                loading={loading}
+                onClickLowStock={() => {
+                  setAlertFilter('low-stock');
+                  setActiveTab('inventory');
+                }}
               />
-            ))}
-          </div>
-        )}
+
+              {/* Row 2: Sales Ledger Trend (2 cols) + Recent Activity Log (1 col) */}
+              <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+                <div className="xl:col-span-2">
+                  <SalesChart loading={loading} />
+                </div>
+                <div className="xl:col-span-1">
+                  <RecentActivity loading={loading} />
+                </div>
+              </div>
+
+              {/* Row 3: Stock Alerts + Quick Actions + Expiry Clearance Radar */}
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                <StockAlerts
+                  loading={loading}
+                  onViewAll={() => {
+                    setAlertFilter('low-stock');
+                    setActiveTab('inventory');
+                  }}
+                />
+                <QuickActions
+                  onOpenBilling={() => setIsBillingOpen(true)}
+                  onOpenAddItem={handleOpenAddModal}
+                  onOpenScanner={handleOpenScanner}
+                />
+                <PromoBanner />
+              </div>
+            </div>
+          ) : (
+            /* ═══════ FULL INVENTORY STOCK LEDGER ═══════ */
+            <div className="max-w-7xl mx-auto space-y-3.5">
+              {/* Header with store details & Add Item Button */}
+              <Header store={store} onAddItemClick={handleOpenAddModal} />
+
+              {/* Urgent Alerts Banner */}
+              <UrgentAlertsBanner
+                expiringCount={urgentExpiryCount}
+                lowStockCount={lowStockCount}
+                activeFilter={alertFilter}
+                onFilterChange={(filter) => setAlertFilter(filter)}
+              />
+
+              {/* Search + Primary Quick Add Stock Action */}
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                <div className="relative flex-1 min-w-0">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                    <Search className="w-4 h-4 stroke-[1.5px]" />
+                  </div>
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={t('dashboard.searchPlaceholder') || 'Search items by name, category, batch…'}
+                    className="w-full h-10 pl-9 pr-12 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#1E293B] dark:text-white text-xs placeholder:text-[#64748B] dark:placeholder:text-slate-500 outline-none focus:border-[#14532D] dark:focus:border-emerald-500 transition-colors"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-xs font-mono text-slate-400 hover:text-[#1E293B] dark:hover:text-white"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic(20);
+                    setIsQuickAddOpen(true);
+                  }}
+                  className="h-10 w-full sm:w-auto px-4 rounded-lg bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors shrink-0"
+                  aria-label="Open Quick Add Stock"
+                >
+                  <Zap className="w-3.5 h-3.5 fill-white stroke-none" />
+                  <span>Quick Add Stock</span>
+                </button>
+              </div>
+
+              {/* Category Pills */}
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                {CATEGORIES.map((cat) => {
+                  const isSelected = selectedCategory === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic(15);
+                        setSelectedCategory(cat);
+                      }}
+                      className={`h-7 px-3 rounded-md text-xs font-medium whitespace-nowrap transition-colors border shrink-0 ${
+                        isSelected
+                          ? 'bg-[#14532D] text-white border-[#14532D] dark:bg-emerald-700 dark:border-emerald-700 shadow-2xs'
+                          : 'bg-white dark:bg-slate-850 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+                      }`}
+                    >
+                      {cat === 'All' ? t('common.all') : t(categoryTranslationKey(cat))}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Filter Count & Reset */}
+              {(selectedCategory !== 'All' || alertFilter !== 'all' || searchQuery) && (
+                <div className="flex items-center justify-between text-xs text-[#64748B] dark:text-slate-400 font-mono px-1">
+                  <span>
+                    Showing {displayedItems.length} of {items.length} items
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic(15);
+                      setSelectedCategory('All');
+                      setAlertFilter('all');
+                      setSearchQuery('');
+                    }}
+                    className="text-[#14532D] dark:text-emerald-400 font-medium hover:underline"
+                  >
+                    Reset filters
+                  </button>
+                </div>
+              )}
+
+              {/* Item Cards List */}
+              {loading ? (
+                <div className="py-12 text-center space-y-2">
+                  <RefreshCw className="w-6 h-6 text-slate-400 animate-spin mx-auto stroke-[1.5px]" />
+                  <p className="text-xs text-slate-500 font-mono">
+                    {t('dashboard.loadingInventory')}
+                  </p>
+                </div>
+              ) : displayedItems.length === 0 ? (
+                <div className="bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl p-8 text-center space-y-2">
+                  <PackageOpen className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto stroke-[1.5px]" />
+                  <div>
+                    <h3 className="text-xs font-semibold text-[#1E293B] dark:text-white">
+                      {t('dashboard.noItemsFound')}
+                    </h3>
+                    <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-0.5">
+                      {t('dashboard.noItemsFoundDesc')}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleOpenAddModal}
+                    className="h-8 px-3 bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors active:scale-[0.98] shadow-2xs"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{t('dashboard.addNewItem')}</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {displayedItems.map((item) => (
+                    <ItemCard
+                      key={item.id}
+                      item={item}
+                      onAdjustStock={adjustStock}
+                      onEdit={handleOpenEditModal}
+                      onSelectForDeal={handleDealRedirect}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </main>
+
+        {/* ── Mobile Bottom Navigation ─────────────────────────── */}
+        <div className="lg:hidden">
+          <MobileBottomNav
+            activeTab={activeTab}
+            onSelectTab={setActiveTab}
+            urgentCount={urgentExpiryCount + lowStockCount}
+          />
+        </div>
       </div>
 
-      {/* Add / Edit Item Modal */}
+      {/* ── Modals ──────────────────────────────────────────────── */}
+      <BillingModal
+        isOpen={isBillingOpen}
+        onClose={() => setIsBillingOpen(false)}
+      />
+
       <AddItemModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        isOpen={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
         onSave={handleSaveItem}
         onDelete={deleteItem}
         initialItem={editingItem}
       />
+
+      <QuickAddStockModal
+        isOpen={isQuickAddOpen}
+        onClose={() => setIsQuickAddOpen(false)}
+        items={items}
+        store={store}
+        currentUser={user}
+        onUpdateItem={updateItem}
+        onAddItem={addItem}
+      />
     </div>
+  );
+}
+
+// ─── Mobile Bottom Navigation ─────────────────────────────────────────────
+function MobileBottomNav({
+  activeTab,
+  onSelectTab,
+  urgentCount,
+}: {
+  activeTab: 'dashboard' | 'inventory';
+  onSelectTab: (tab: 'dashboard' | 'inventory') => void;
+  urgentCount: number;
+}) {
+  const router = useRouter();
+
+  const navItems = [
+    {
+      id: 'dashboard' as const,
+      label: 'Overview',
+      icon: LayoutDashboard,
+      action: () => onSelectTab('dashboard'),
+      isActive: activeTab === 'dashboard',
+      badge: null as number | null,
+    },
+    {
+      id: 'inventory' as const,
+      label: 'Ledger',
+      icon: Package,
+      action: () => onSelectTab('inventory'),
+      isActive: activeTab === 'inventory',
+      badge: urgentCount > 0 ? urgentCount : null,
+    },
+    {
+      id: 'scan' as const,
+      label: 'Scan',
+      icon: Search,
+      action: () => router.push('/scan'),
+      isActive: false,
+      badge: null,
+    },
+    {
+      id: 'settings' as const,
+      label: 'Settings',
+      icon: Layers,
+      action: () => router.push('/settings'),
+      isActive: false,
+      badge: null,
+    },
+  ];
+
+  return (
+    <nav
+      className="fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-[env(safe-area-inset-bottom)]"
+      role="navigation"
+      aria-label="Bottom Navigation"
+    >
+      <div className="max-w-md mx-auto grid grid-cols-4 px-2 py-1">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                triggerHaptic(15);
+                item.action();
+              }}
+              className={`flex flex-col items-center justify-center min-h-[48px] rounded-lg transition-colors relative select-none ${
+                item.isActive
+                  ? 'text-[#14532D] dark:text-emerald-400 font-semibold'
+                  : 'text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300'
+              }`}
+            >
+              <div className="relative">
+                <Icon className="w-4 h-4 stroke-[1.5px]" />
+                {item.badge && (
+                  <span className="absolute -top-1 -right-2 min-w-[14px] h-[14px] bg-rose-600 text-white text-[9px] font-mono rounded-full flex items-center justify-center px-0.5">
+                    {item.badge}
+                  </span>
+                )}
+              </div>
+              <span className="text-[10px] mt-1 truncate">
+                {item.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
   );
 }

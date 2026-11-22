@@ -12,10 +12,12 @@ import {
   Trash2,
   ExternalLink,
 } from 'lucide-react';
-import { InventoryItem, PurchaseOrderItem, Store } from '@/lib/types';
+import { InventoryItem, PurchaseOrderItem, Store, Supplier } from '@/lib/types';
 import { DISTRIBUTORS } from '@/lib/sample-data';
+import { SupplierService } from '@/lib/supplier-service';
 import { useLanguage } from '@/context/LanguageContext';
 import { triggerHaptic } from '@/lib/utils';
+import { formatQuantity } from '@/lib/quantity';
 
 interface SupplierPoGeneratorModalProps {
   isOpen: boolean;
@@ -37,8 +39,37 @@ export function SupplierPoGeneratorModal({
   const [copied, setCopied] = useState(false);
   const [poItems, setPoItems] = useState<PurchaseOrderItem[]>([]);
   const [deliveryNote, setDeliveryNote] = useState('Urgent delivery requested by tomorrow 8:00 AM');
+  const [dbSuppliers, setDbSuppliers] = useState<Supplier[]>([]);
 
-  const distributor = DISTRIBUTORS[selectedDistributorIndex] || DISTRIBUTORS[0];
+  useEffect(() => {
+    if (isOpen) {
+      const cached = SupplierService.getLocalSuppliers(store.id).filter(
+        (s) => s.is_active
+      );
+      setDbSuppliers(cached);
+      SupplierService.getSuppliers(store.id)
+        .then((fetched) => {
+          setDbSuppliers(fetched.filter((s) => s.is_active));
+        })
+        .catch(() => {});
+    }
+  }, [isOpen, store.id]);
+
+  const distributorList = useMemo(() => {
+    if (dbSuppliers.length > 0) {
+      return dbSuppliers.map((s) => ({
+        name: s.name,
+        contactPerson: s.contact_person || '',
+        phone: s.phone || '',
+        categories: s.categories,
+        minOrderValue: 0,
+        deliveryDays: s.payment_terms || 'Standard Delivery',
+      }));
+    }
+    return DISTRIBUTORS;
+  }, [dbSuppliers]);
+
+  const distributor = distributorList[selectedDistributorIndex] || distributorList[0];
 
   useEffect(() => {
     if (isOpen) {
@@ -150,7 +181,7 @@ export function SupplierPoGeneratorModal({
         {/* Modal Top Header */}
         <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/80">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-[#14532D] text-white flex items-center justify-center">
               <FileText className="w-5 h-5 stroke-[2.4px]" />
             </div>
             <div>
@@ -158,7 +189,7 @@ export function SupplierPoGeneratorModal({
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">
                   {t('po.title')}
                 </h2>
-                <span className="text-xs font-mono font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 px-2 py-0.5 rounded">
+                <span className="text-xs font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 px-2 py-0.5 rounded">
                   {poNumber}
                 </span>
               </div>
@@ -201,14 +232,14 @@ export function SupplierPoGeneratorModal({
                 onChange={(e) => setSelectedDistributorIndex(parseInt(e.target.value))}
                 className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white outline-none"
               >
-                {DISTRIBUTORS.map((d, idx) => (
+                {distributorList.map((d, idx) => (
                   <option key={d.name} value={idx}>
-                    {d.name} ({d.phone})
+                    {d.name} {d.phone ? `(${d.phone})` : ''}
                   </option>
                 ))}
               </select>
               <div className="text-[11px] text-slate-500 mt-1">
-                Min Order: ₹{distributor.minOrderValue} • Delivery: {distributor.deliveryDays}
+                {distributor.minOrderValue ? `Min Order: ₹${distributor.minOrderValue} • ` : ''}Delivery: {distributor.deliveryDays}
               </div>
             </div>
 
@@ -229,7 +260,7 @@ export function SupplierPoGeneratorModal({
           <div id="printable-po" className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 bg-white dark:bg-slate-900 space-y-3">
             <div className="flex flex-col sm:flex-row justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
               <div>
-                <span className="text-[10px] font-bold text-blue-600 uppercase tracking-widest">
+                <span className="text-[10px] font-bold text-[#14532D] dark:text-emerald-400 uppercase tracking-widest">
                   PURCHASE ORDER
                 </span>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -284,7 +315,7 @@ export function SupplierPoGeneratorModal({
                           </span>
                         </td>
                         <td className="py-2.5 px-2 text-center text-slate-500 font-semibold">
-                          {item.current_stock} / {item.min_threshold} {item.unit}
+                          {formatQuantity(item.current_stock)} / {item.min_threshold} {item.unit}
                         </td>
                         <td className="py-2.5 px-2 text-center">
                           <input

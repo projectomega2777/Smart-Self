@@ -38,7 +38,24 @@ const config: Config = {
       },
       minWidth: {
         touch: '48px',
-      }
+      },
+      fontFamily: {
+        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+        display: ['Inter', 'serif'],
+      },
+      // line heights used alongside font-size utilities
+      lineHeight: {
+        display: '1.15',
+        pageTitle: '1.2',
+        sectionTitle: '1.25',
+        cardTitle: '1.3',
+        body: '1.55',
+        nav: '1.4',
+        button: '1.4',
+        label: '1.35',
+        caption: '1.45',
+        kpiValue: '1.15',
+      },
     },
   },
   plugins: [],

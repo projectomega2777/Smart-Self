@@ -28,10 +28,10 @@ export function UrgentAlertsBanner({
           <CheckCircle2 className="w-6 h-6 text-emerald-700 dark:text-emerald-400 stroke-[2.2px]" />
         </div>
         <div>
-          <h2 className="text-sm font-bold text-emerald-950 dark:text-emerald-200">
+          <h2 className="text-[14px] font-semibold leading-[1.4] text-emerald-950 dark:text-emerald-200">
             {t('alerts.allGoodTitle')}
           </h2>
-          <p className="text-xs text-emerald-800/80 dark:text-emerald-400 mt-0.5">
+          <p className="text-[13px] text-emerald-800/80 dark:text-emerald-400 mt-1">
             {t('alerts.allGoodDesc')}
           </p>
         </div>
@@ -44,11 +44,12 @@ export function UrgentAlertsBanner({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className="w-2.5 h-2.5 rounded-full bg-red-600"></span>
-          <h2 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
+          <h2 className="text-[14px] font-semibold leading-[1.4] text-slate-900 dark:text-white flex items-center gap-1.5">
             <ShieldAlert className="w-4 h-4 text-red-600 inline" />
             <span>{t('alerts.title')}</span>
           </h2>
         </div>
+
         {activeFilter !== 'all' && (
           <button
             onClick={() => {
@@ -56,7 +57,7 @@ export function UrgentAlertsBanner({
               onFilterChange('all');
             }}
             type="button"
-            className="text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 underline underline-offset-2"
+            className="text-[13px] font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 underline underline-offset-2"
           >
             {t('alerts.clearFilter')}
           </button>
@@ -92,7 +93,7 @@ export function UrgentAlertsBanner({
             <div className="min-w-0">
               <div className="flex items-baseline gap-1">
                 <span
-                  className={`text-xl font-black ${
+                  className={`text-[30px] font-semibold leading-[1.15] ${
                     activeFilter === 'expiring'
                       ? 'text-white'
                       : 'text-red-600 dark:text-red-400'
@@ -101,7 +102,7 @@ export function UrgentAlertsBanner({
                   {expiringCount}
                 </span>
                 <span
-                  className={`text-[10px] font-bold ${
+                  className={`text-[13px] font-medium ${
                     activeFilter === 'expiring'
                       ? 'text-red-100'
                       : 'text-slate-600 dark:text-slate-400'
@@ -111,7 +112,7 @@ export function UrgentAlertsBanner({
                 </span>
               </div>
               <div
-                className={`text-[11px] font-bold leading-tight truncate ${
+                className={`text-[13px] font-medium leading-[1.3] truncate ${
                   activeFilter === 'expiring'
                     ? 'text-white'
                     : 'text-red-950 dark:text-red-200'
@@ -119,7 +120,7 @@ export function UrgentAlertsBanner({
               >
                 {t('alerts.expiringBanner')}
               </div>
-              <div className="text-[9px] text-red-700/80 dark:text-red-400">
+              <div className="text-[12px] text-red-700/80 dark:text-red-400">
                 {t('alerts.expiringSub')}
               </div>
             </div>
@@ -177,7 +178,7 @@ export function UrgentAlertsBanner({
                 </span>
               </div>
               <div
-                className={`text-[11px] font-bold leading-tight truncate ${
+                className={`text-[13px] font-medium leading-[1.3] truncate ${
                   activeFilter === 'low-stock'
                     ? 'text-white'
                     : 'text-amber-950 dark:text-amber-200'

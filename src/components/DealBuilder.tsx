@@ -15,6 +15,7 @@ import {
   calculateDaysUntilExpiry,
   triggerHaptic,
 } from '@/lib/utils';
+import { formatQuantity } from '@/lib/quantity';
 
 interface DealBuilderProps {
   items: InventoryItem[];
@@ -191,21 +192,22 @@ export function DealBuilder({ items, store }: DealBuilderProps) {
           </div>
 
           {/* Filter Mode Selector */}
-          <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+          <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
             <button
               type="button"
               onClick={() => {
                 triggerHaptic(15);
                 setFilterMode('near-expiry');
               }}
-              className={`min-h-[44px] rounded-lg text-xs font-bold flex flex-col items-center justify-center transition-all ${
+              className={`h-9 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
                 filterMode === 'near-expiry'
-                  ? 'bg-red-600 text-white shadow-xs font-black'
-                  : 'text-slate-700 dark:text-slate-300 hover:bg-white/50 dark:hover:bg-slate-700'
+                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
+              <span className="w-2 h-2 rounded-full bg-rose-500" />
               <span>{t('deals.tabNearExpiry')}</span>
-              <span className="text-[10px] opacity-80">({nearExpiryItems.length})</span>
+              <span className="text-[11px] font-mono text-slate-400">({nearExpiryItems.length})</span>
             </button>
 
             <button
@@ -214,14 +216,15 @@ export function DealBuilder({ items, store }: DealBuilderProps) {
                 triggerHaptic(15);
                 setFilterMode('slow-moving');
               }}
-              className={`min-h-[44px] rounded-lg text-xs font-bold flex flex-col items-center justify-center transition-all ${
+              className={`h-9 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
                 filterMode === 'slow-moving'
-                  ? 'bg-amber-600 text-white shadow-xs font-black'
-                  : 'text-slate-700 dark:text-slate-300 hover:bg-white/50 dark:hover:bg-slate-700'
+                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
+              <span className="w-2 h-2 rounded-full bg-amber-500" />
               <span>{t('deals.tabSlowMoving')}</span>
-              <span className="text-[10px] opacity-80">({slowMovingItems.length})</span>
+              <span className="text-[11px] font-mono text-slate-400">({slowMovingItems.length})</span>
             </button>
 
             <button
@@ -230,14 +233,14 @@ export function DealBuilder({ items, store }: DealBuilderProps) {
                 triggerHaptic(15);
                 setFilterMode('all');
               }}
-              className={`min-h-[44px] rounded-lg text-xs font-bold flex flex-col items-center justify-center transition-all ${
+              className={`h-9 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
                 filterMode === 'all'
-                  ? 'bg-slate-900 text-white dark:bg-emerald-700 shadow-xs font-black'
-                  : 'text-slate-700 dark:text-slate-300 hover:bg-white/50 dark:hover:bg-slate-700'
+                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <span>{t('deals.tabAll')}</span>
-              <span className="text-[10px] opacity-80">({items.length})</span>
+              <span className="text-[11px] font-mono text-slate-400">({items.length})</span>
             </button>
           </div>
 
@@ -279,7 +282,7 @@ export function DealBuilder({ items, store }: DealBuilderProps) {
                           {item.name}
                         </div>
                         <div className="flex items-center gap-2 text-[10px] text-slate-500">
-                          <span>Stock: {item.current_stock} {item.unit}</span>
+                          <span>Stock: {formatQuantity(item.current_stock)} {item.unit}</span>
                           <span>•</span>
                           <span
                             className={`font-semibold ${

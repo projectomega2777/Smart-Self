@@ -1,19 +1,39 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { X, Check, Trash2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, Check, Trash2, AlertCircle, Package, Barcode } from 'lucide-react';
 import { InventoryItem } from '@/lib/types';
-import { CATEGORIES } from '@/lib/sample-data';
+import {
+  CATEGORIES,
+  UNIT_OPTIONS,
+  categoryTranslationKey,
+  isUnitOption,
+  normalizeCategory,
+  normalizeUnitSafe,
+  unitTranslationKey,
+} from '@/lib/categories';
 import { useLanguage } from '@/context/LanguageContext';
+import { useAuth } from '@/context/AuthContext';
 import { triggerHaptic } from '@/lib/utils';
+import { clampQuantity } from '@/lib/quantity';
+import { ConfirmDialog } from './ui/ConfirmDialog';
 
 interface AddItemModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (item: Partial<InventoryItem>) => void;
-  onDelete?: (id: string) => void;
+  onSave: (item: Partial<InventoryItem>) => void | Promise<void>;
+  onDelete?: (id: string) => void | Promise<void>;
   initialItem?: InventoryItem | null;
 }
+
+type FieldErrors = {
+  name?: string;
+  sellingPrice?: string;
+  costPrice?: string;
+  stock?: string;
+  minStock?: string;
+  unit?: string;
+};
 
 export function AddItemModal({
   isOpen,
@@ -23,319 +43,509 @@ export function AddItemModal({
   initialItem,
 }: AddItemModalProps) {
   const { t } = useLanguage();
+  const { user } = useAuth();
+
   const [name, setName] = useState('');
-  const [category, setCategory] = useState('Dairy & Bakery');
-  const [currentStock, setCurrentStock] = useState<number>(10);
-  const [minStock, setMinStock] = useState<number>(5);
+  const [category, setCategory] = useState('Other');
+  const [currentStock, setCurrentStock] = useState<string>('0');
+  const [minStock, setMinStock] = useState<number>(0);
   const [unit, setUnit] = useState('pack');
-  const [costPrice, setCostPrice] = useState<number>(20);
-  const [sellingPrice, setSellingPrice] = useState<number>(25);
+  const [costPrice, setCostPrice] = useState<number>(0);
+  const [sellingPrice, setSellingPrice] = useState<number>(0);
   const [expiryDate, setExpiryDate] = useState('');
   const [batchNumber, setBatchNumber] = useState('');
+  const [barcode, setBarcode] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [isSaving, setIsSaving] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const isOwnerOrManager =
+    !user || user.role === 'owner' || user.role === 'manager';
 
   useEffect(() => {
+    if (!isOpen) return;
+
     if (initialItem) {
       setName(initialItem.name);
-      setCategory(initialItem.category);
-      setCurrentStock(initialItem.current_stock);
+      setCategory(normalizeCategory(initialItem.category));
+      setCurrentStock(String(initialItem.current_stock));
       setMinStock(initialItem.min_stock_threshold);
-      setUnit(initialItem.unit);
+      setUnit(normalizeUnitSafe(initialItem.unit));
       setCostPrice(initialItem.cost_price);
       setSellingPrice(initialItem.selling_price);
-      setExpiryDate(initialItem.expiry_date);
+      setExpiryDate(initialItem.expiry_date || '');
       setBatchNumber(initialItem.batch_number || '');
+      setBarcode(initialItem.barcode || '');
     } else {
-      const d = new Date();
-      d.setDate(d.getDate() + 15);
-      const formatted = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       setName('');
-      setCategory('Dairy & Bakery');
-      setCurrentStock(10);
-      setMinStock(5);
+      setCategory('Other');
+      setCurrentStock('0');
+      setMinStock(0);
       setUnit('pack');
-      setCostPrice(20);
-      setSellingPrice(25);
-      setExpiryDate(formatted);
+      setCostPrice(0);
+      setSellingPrice(0);
+      setExpiryDate('');
       setBatchNumber('');
+      setBarcode('');
     }
+    setErrors({});
+    setIsSaving(false);
+    setShowDeleteConfirm(false);
   }, [initialItem, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isSaving) onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isSaving, onClose]);
 
   if (!isOpen) return null;
 
   const handleQuickExpiry = (daysOffset: number) => {
     triggerHaptic(15);
-    const d = new Date();
-    d.setDate(d.getDate() + daysOffset);
-    const formatted = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const date = new Date();
+    date.setDate(date.getDate() + daysOffset);
+    const formatted = `${date.getFullYear()}-${String(
+      date.getMonth() + 1
+    ).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
     setExpiryDate(formatted);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) return;
-
-    triggerHaptic(30);
-    onSave({
-      id: initialItem?.id,
-      name: name.trim(),
-      category,
-      current_stock: Number(currentStock),
-      min_stock_threshold: Number(minStock),
-      unit,
-      cost_price: Number(costPrice),
-      selling_price: Number(sellingPrice),
-      expiry_date: expiryDate,
-      batch_number: batchNumber.trim() || undefined,
-    });
-    onClose();
+  const validate = (): boolean => {
+    const next: FieldErrors = {};
+    if (!name.trim()) next.name = t('messages.requiredName') || 'Enter the product name';
+    if (!Number.isFinite(sellingPrice) || sellingPrice <= 0) {
+      next.sellingPrice = t('messages.requiredPrice') || 'Enter a selling price greater than ₹0';
+    }
+    if (!Number.isFinite(costPrice) || costPrice < 0) {
+      next.costPrice = t('messages.invalidCost') || 'Cost price cannot be negative';
+    }
+    if (!Number.isFinite(Number(currentStock)) || Number(currentStock) < 0) {
+      next.stock = t('messages.invalidStock') || 'Stock quantity cannot be negative';
+    }
+    if (!Number.isFinite(minStock) || minStock < 0) {
+      next.minStock = t('messages.invalidMinStock') || 'Minimum stock cannot be negative';
+    }
+    if (!isUnitOption(unit)) {
+      next.unit = 'Choose a supported unit';
+    }
+    setErrors(next);
+    return Object.keys(next).length === 0;
   };
 
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!validate() || isSaving) return;
+
+    setIsSaving(true);
+    triggerHaptic(20);
+
+    try {
+      await onSave({
+        name: name.trim(),
+        category,
+        current_stock: clampQuantity(currentStock),
+        min_stock_threshold: Math.max(0, Math.round(Number(minStock) || 0)),
+        unit,
+        cost_price: Math.max(0, Number(costPrice) || 0),
+        selling_price: Math.max(0, Number(sellingPrice) || 0),
+        expiry_date: expiryDate.trim() || undefined,
+        batch_number: batchNumber.trim() || undefined,
+        barcode: barcode.trim() || undefined,
+      });
+      onClose();
+    } catch {
+      // Error notifications are handled in context
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!initialItem || !onDelete) return;
+    setIsDeleting(true);
+    try {
+      await onDelete(initialItem.id);
+      setShowDeleteConfirm(false);
+      onClose();
+    } catch {
+      // Handled in context
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const inputClass =
+    'w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-[#1E293B] dark:text-white placeholder:text-[#64748B] dark:placeholder:text-slate-500 outline-none focus:border-[#14532D] dark:focus:border-emerald-500 transition-colors';
+
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-    >
-      <div className="bg-white dark:bg-slate-900 w-full max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[90vh] overflow-y-auto flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800">
-        {/* Header */}
-        <div className="sticky top-0 bg-white dark:bg-slate-900 z-10 p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              {initialItem ? t('addItem.titleEdit') : t('addItem.titleAdd')}
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {t('addItem.subtitle')}
-            </p>
-          </div>
-          <button
-            onClick={() => {
-              triggerHaptic(15);
-              onClose();
-            }}
-            type="button"
-            className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 transition-colors"
-            aria-label={t('common.close')}
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-4 space-y-4">
-          {/* Item Name */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-              {t('addItem.nameLabel')} *
-            </label>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={t('addItem.namePlaceholder')}
-              className="w-full min-h-[48px] px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-base font-semibold focus:border-emerald-700 dark:focus:border-emerald-500 outline-none"
-            />
-          </div>
-
-          {/* Category & Unit */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                {t('addItem.categoryLabel')}
-              </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-semibold focus:border-emerald-700 dark:focus:border-emerald-500 outline-none"
-              >
-                {CATEGORIES.filter((c) => c !== 'All').map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
+    <>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-item-modal-title"
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-fadeIn"
+      >
+        <div
+          className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden text-[#1E293B] dark:text-white"
+          onClick={(event) => event.stopPropagation()}
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-100 dark:border-emerald-800/50 flex items-center justify-center text-[#14532D] dark:text-emerald-400">
+                <Package className="w-5 h-5 stroke-[2px]" />
+              </div>
+              <div>
+                <h2
+                  id="add-item-modal-title"
+                  className="text-base font-bold text-[#1E293B] dark:text-white"
+                >
+                  {initialItem
+                    ? t('addItem.titleEdit') || 'Edit Product'
+                    : t('addItem.titleAdd') || 'Add New Product'}
+                </h2>
+                <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+                  {t('addItem.subtitle') || 'Enter product details, pricing, and stock'}
+                </p>
+              </div>
             </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                {t('addItem.unitLabel')}
-              </label>
-              <select
-                value={unit}
-                onChange={(e) => setUnit(e.target.value)}
-                className="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-semibold focus:border-emerald-700 dark:focus:border-emerald-500 outline-none"
-              >
-                <option value="pack">Pack / पैकेट</option>
-                <option value="pcs">Pcs / नग</option>
-                <option value="kg">Kg / किलो</option>
-                <option value="g">g / ग्राम</option>
-                <option value="L">L / लीटर</option>
-                <option value="ml">ml / मिली</option>
-                <option value="cup">Cup / कप</option>
-                <option value="box">Box / डिब्बा</option>
-                <option value="bag">Bag / बोरी</option>
-                <option value="pouch">Pouch / पाउच</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Current Stock & Min Threshold */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                {t('addItem.stockLabel')}
-              </label>
-              <input
-                type="number"
-                min="0"
-                required
-                value={currentStock}
-                onChange={(e) => setCurrentStock(Math.max(0, parseInt(e.target.value) || 0))}
-                className="w-full min-h-[48px] px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-base font-bold focus:border-emerald-700 dark:focus:border-emerald-500 outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                {t('addItem.minStockLabel')}
-              </label>
-              <input
-                type="number"
-                min="1"
-                required
-                value={minStock}
-                onChange={(e) => setMinStock(Math.max(1, parseInt(e.target.value) || 1))}
-                className="w-full min-h-[48px] px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-base font-bold focus:border-emerald-700 dark:focus:border-emerald-500 outline-none"
-              />
-            </div>
-          </div>
-
-          {/* Pricing: Cost Price & Selling Price */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                {t('addItem.costPriceLabel')}
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="0.5"
-                value={costPrice}
-                onChange={(e) => setCostPrice(parseFloat(e.target.value) || 0)}
-                className="w-full min-h-[48px] px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-base font-bold focus:border-emerald-700 dark:focus:border-emerald-500 outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                {t('addItem.sellingPriceLabel')} *
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="0.5"
-                required
-                value={sellingPrice}
-                onChange={(e) => setSellingPrice(parseFloat(e.target.value) || 0)}
-                className="w-full min-h-[48px] px-3.5 rounded-xl border-2 border-emerald-700 dark:border-emerald-500 bg-emerald-50/20 dark:bg-emerald-950/20 text-slate-900 dark:text-white text-base font-black focus:border-emerald-700 dark:focus:border-emerald-400 outline-none"
-              />
-            </div>
-          </div>
-
-          {/* Expiry Date with 1-Tap Quick Select Buttons */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-              {t('addItem.expiryDateLabel')} *
-            </label>
-
-            <input
-              type="date"
-              required
-              value={expiryDate}
-              onChange={(e) => setExpiryDate(e.target.value)}
-              className="w-full min-h-[48px] px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-base font-bold focus:border-emerald-700 dark:focus:border-emerald-500 outline-none mb-2"
-            />
-
-            {/* Quick Expiry Shortcuts for fast touch input */}
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[11px] font-bold text-slate-500 mr-1">
-                {t('addItem.quickExpiryHint')}
-              </span>
-              <button
-                type="button"
-                onClick={() => handleQuickExpiry(3)}
-                className="min-h-[36px] px-2.5 py-1 text-xs font-bold rounded-lg bg-red-100 hover:bg-red-200 text-red-800 border border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-900 active:scale-95"
-              >
-                +3d
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickExpiry(7)}
-                className="min-h-[36px] px-2.5 py-1 text-xs font-bold rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-900 active:scale-95"
-              >
-                +7d
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickExpiry(14)}
-                className="min-h-[36px] px-2.5 py-1 text-xs font-bold rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-900 active:scale-95"
-              >
-                +14d
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickExpiry(60)}
-                className="min-h-[36px] px-2.5 py-1 text-xs font-bold rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-900 active:scale-95"
-              >
-                +60d
-              </button>
-            </div>
-          </div>
-
-          {/* Batch Number */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-              {t('addItem.batchLabel')}
-            </label>
-            <input
-              type="text"
-              value={batchNumber}
-              onChange={(e) => setBatchNumber(e.target.value)}
-              placeholder="e.g. B-8812"
-              className="w-full min-h-[48px] px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-semibold focus:border-emerald-700 dark:focus:border-emerald-500 outline-none"
-            />
-          </div>
-
-          {/* Bottom Actions - 48px Buttons */}
-          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center gap-3">
-            {initialItem && onDelete && (
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic(30);
-                  if (confirm(t('addItem.deleteConfirm'))) {
-                    onDelete(initialItem.id);
-                    onClose();
-                  }
-                }}
-                className="min-h-[48px] px-4 rounded-xl bg-red-100 hover:bg-red-200 text-red-800 dark:bg-red-950 dark:text-red-300 font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
-                title={t('addItem.deleteItem')}
-              >
-                <Trash2 className="w-5 h-5" />
-                <span className="text-xs">{t('common.delete')}</span>
-              </button>
-            )}
 
             <button
-              type="submit"
-              className="flex-1 min-h-[48px] px-6 rounded-xl bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-700 dark:hover:bg-emerald-800 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-xs active:scale-95 transition-transform"
+              type="button"
+              onClick={onClose}
+              disabled={isSaving}
+              aria-label={t('common.close') || 'Close'}
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
-              <Check className="w-5 h-5 stroke-[3px]" />
-              <span>{initialItem ? t('addItem.confirmSave') : t('addItem.confirmAdd')}</span>
+              <X className="w-4 h-4 stroke-[2px]" />
             </button>
           </div>
-        </form>
+
+          {/* Form */}
+          <form
+            onSubmit={handleSubmit}
+            className="p-5 space-y-4 max-h-[calc(85vh-120px)] overflow-y-auto"
+          >
+            {/* Product Name */}
+            <div>
+              <label
+                htmlFor="add-item-name"
+                className="mb-1 block text-xs font-semibold text-[#1E293B] dark:text-slate-200"
+              >
+                {t('addItem.nameLabel') || 'Product Name'} *
+              </label>
+              <input
+                id="add-item-name"
+                type="text"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder={t('addItem.namePlaceholder') || 'e.g. Aashirvaad Shudh Chakki Atta 5kg'}
+                aria-invalid={!!errors.name}
+                className={inputClass}
+              />
+              {errors.name && (
+                <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                  <AlertCircle className="h-3 w-3" />
+                  {errors.name}
+                </p>
+              )}
+            </div>
+
+            {/* Category & Unit */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="add-item-category"
+                  className="mb-1 block text-xs font-semibold text-[#1E293B] dark:text-slate-200"
+                >
+                  {t('addItem.categoryLabel') || 'Category'}
+                </label>
+                <select
+                  id="add-item-category"
+                  value={category}
+                  onChange={(event) => setCategory(event.target.value)}
+                  className={inputClass}
+                >
+                  {CATEGORIES.filter((item) => item !== 'All').map((item) => (
+                    <option key={item} value={item}>
+                      {t(categoryTranslationKey(item))}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="add-item-unit"
+                  className="mb-1 block text-xs font-semibold text-[#1E293B] dark:text-slate-200"
+                >
+                  {t('addItem.unitLabel') || 'Unit'}
+                </label>
+                <select
+                  id="add-item-unit"
+                  value={unit}
+                  onChange={(event) => setUnit(event.target.value)}
+                  className={inputClass}
+                >
+                  {UNIT_OPTIONS.map((option) => (
+                    <option key={option} value={option}>
+                      {t(unitTranslationKey(option))}
+                    </option>
+                  ))}
+                </select>
+                {errors.unit && (
+                  <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                    <AlertCircle className="h-3 w-3" />
+                    {errors.unit}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Current Stock & Min Threshold */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="add-item-stock"
+                  className="mb-1 block text-xs font-semibold text-[#1E293B] dark:text-slate-200"
+                >
+                  {t('addItem.stockLabel') || 'Available Stock'} *
+                </label>
+                <input
+                  id="add-item-stock"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  inputMode="decimal"
+                  value={currentStock}
+                  onChange={(event) => setCurrentStock(event.target.value)}
+                  aria-invalid={!!errors.stock}
+                  className={inputClass}
+                />
+                {errors.stock && (
+                  <p className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                    {errors.stock}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="add-item-min-stock"
+                  className="mb-1 block text-xs font-semibold text-[#1E293B] dark:text-slate-200"
+                >
+                  {t('addItem.minStockLabel') || 'Min Threshold'}
+                </label>
+                <input
+                  id="add-item-min-stock"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={minStock}
+                  onChange={(event) => setMinStock(Number(event.target.value))}
+                  aria-invalid={!!errors.minStock}
+                  className={inputClass}
+                />
+                <p className="mt-1 text-[10px] text-[#64748B] dark:text-slate-400">
+                  {t('addItem.minStockHint') || 'Alerts when stock falls to or below this level'}
+                </p>
+                {errors.minStock && (
+                  <p className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                    {errors.minStock}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Pricing: Cost Price & Selling Price (MRP) */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="add-item-cost"
+                  className="mb-1 block text-xs font-semibold text-[#1E293B] dark:text-slate-200"
+                >
+                  {t('addItem.costPriceLabel') || 'Cost Price (₹)'}
+                </label>
+                <input
+                  id="add-item-cost"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={costPrice}
+                  onChange={(event) => setCostPrice(Number(event.target.value))}
+                  aria-invalid={!!errors.costPrice}
+                  className={inputClass}
+                />
+                {errors.costPrice && (
+                  <p className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                    {errors.costPrice}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="add-item-selling"
+                  className="mb-1 block text-xs font-semibold text-[#1E293B] dark:text-slate-200"
+                >
+                  {t('addItem.sellingPriceLabel') || 'Selling Price / MRP (₹)'} *
+                </label>
+                <input
+                  id="add-item-selling"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={sellingPrice}
+                  onChange={(event) =>
+                    setSellingPrice(Number(event.target.value))
+                  }
+                  aria-invalid={!!errors.sellingPrice}
+                  className={`${inputClass} font-semibold text-[#14532D]`}
+                />
+                {errors.sellingPrice && (
+                  <p className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                    {errors.sellingPrice}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Expiry Date & Quick Steppers */}
+            <div>
+              <label
+                htmlFor="add-item-expiry"
+                className="mb-1 block text-xs font-semibold text-[#1E293B] dark:text-slate-200"
+              >
+                {t('addItem.expiryDateLabel') || 'Expiry Date'}
+              </label>
+              <input
+                id="add-item-expiry"
+                type="date"
+                value={expiryDate}
+                onChange={(event) => setExpiryDate(event.target.value)}
+                className={`${inputClass} mb-2`}
+              />
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-[#64748B] dark:text-slate-400">
+                  Quick Expiry:
+                </span>
+                {[7, 15, 30, 90].map((days) => (
+                  <button
+                    key={days}
+                    type="button"
+                    onClick={() => handleQuickExpiry(days)}
+                    className="h-6 px-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-medium text-[#1E293B] dark:text-slate-200 transition-colors"
+                  >
+                    +{days}d
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* SKU / Batch & Barcode */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="add-item-batch"
+                  className="mb-1 block text-xs font-semibold text-[#1E293B] dark:text-slate-200"
+                >
+                  {t('addItem.batchLabel') || 'Batch / Lot Number'}
+                </label>
+                <input
+                  id="add-item-batch"
+                  type="text"
+                  value={batchNumber}
+                  onChange={(event) => setBatchNumber(event.target.value)}
+                  placeholder={t('addItem.batchPlaceholder') || 'e.g. B-2026-04'}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="add-item-barcode"
+                  className="mb-1 block text-xs font-semibold text-[#1E293B] dark:text-slate-200"
+                >
+                  {t('addItem.barcodeLabel') || 'Barcode / SKU'}
+                </label>
+                <input
+                  id="add-item-barcode"
+                  type="text"
+                  inputMode="numeric"
+                  value={barcode}
+                  onChange={(event) => setBarcode(event.target.value)}
+                  placeholder={t('addItem.barcodePlaceholder') || 'e.g. 8901030382345'}
+                  className={`${inputClass} font-mono`}
+                />
+              </div>
+            </div>
+
+            {/* Actions Footer */}
+            <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <div>
+                {initialItem && onDelete && isOwnerOrManager && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic(30);
+                      setShowDeleteConfirm(true);
+                    }}
+                    disabled={isSaving}
+                    className="h-10 px-3.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-400 text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                    title={t('addItem.deleteItem') || 'Delete product'}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>{t('common.delete') || 'Delete'}</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  disabled={isSaving}
+                  className="h-10 px-4 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[#1E293B] dark:text-slate-200 text-xs font-medium transition-colors"
+                >
+                  {t('common.cancel') || 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="h-10 px-5 rounded-lg bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Check className="w-4 h-4 stroke-[2.5px]" />
+                  <span>
+                    {isSaving
+                      ? t('common.saving') || 'Saving...'
+                      : initialItem
+                      ? t('addItem.confirmSave') || 'Save Changes'
+                      : t('addItem.confirmAdd') || 'Add to Inventory'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
       </div>
-    </div>
+
+      <ConfirmDialog
+        isOpen={showDeleteConfirm}
+        onClose={() => setShowDeleteConfirm(false)}
+        onConfirm={handleConfirmDelete}
+        title={t('addItem.deleteItem')}
+        message={t('addItem.deleteConfirm', {
+          name: initialItem?.name ?? '',
+        })}
+        confirmLabel={t('common.delete')}
+        loading={isDeleting}
+      />
+    </>
   );
 }

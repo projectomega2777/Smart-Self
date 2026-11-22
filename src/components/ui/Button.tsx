@@ -52,9 +52,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     }[variant];
 
     const sizeClasses = {
-      sm: 'min-h-[40px] px-3 py-1.5 text-xs font-bold rounded-lg',
-      md: 'min-h-[48px] px-4 py-2 text-sm font-bold rounded-xl',
-      lg: 'min-h-[54px] px-6 py-3 text-base font-black rounded-xl',
+      sm: 'min-h-[40px] px-3 py-1.5 text-[13px] font-semibold rounded-lg',
+      md: 'min-h-[48px] px-4 py-2 text-[14px] font-semibold rounded-xl',
+      lg: 'min-h-[54px] px-6 py-3 text-[15px] font-medium rounded-xl',
       icon: 'min-h-[48px] min-w-[48px] p-2.5 rounded-xl flex items-center justify-center',
     }[size];
 

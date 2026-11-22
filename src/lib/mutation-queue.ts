@@ -13,6 +13,7 @@
 
 import { isSupabaseConfigured, getSupabase } from './supabase';
 import { onNetworkChange, getNetworkStatus } from './capacitor-bridge';
+import { isPermanentAuthorizationError } from './authorization-errors';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -205,6 +206,11 @@ class MutationQueue {
         
         this.updateSyncTimestamp('success');
       } catch (err: any) {
+        // Authorization failures (expired JWT, RLS denial, revoked membership)
+        // are permanent for this session. Keep the mutation and the local
+        // cache intact, but stop retrying immediately.
+        const permanentAuthFailure = isPermanentAuthorizationError(err);
+
         // Failure — increment retry counter
         const updatedQueue = this.getQueue().map((m) => {
           if (m.id !== mutation.id) return m;
@@ -213,13 +219,24 @@ class MutationQueue {
             ...m,
             retryCount: newRetryCount,
             lastError: err?.message || 'Unknown error',
-            status: newRetryCount >= MAX_RETRIES ? 'FAILED' as const : 'RETRYING' as const,
+            status:
+              permanentAuthFailure || newRetryCount >= MAX_RETRIES
+                ? ('FAILED' as const)
+                : ('RETRYING' as const),
           };
         });
         this.setQueue(updatedQueue);
         this.updateSyncTimestamp('attempt');
 
         console.warn(`Mutation ${mutation.id} failed (attempt ${mutation.retryCount + 1}):`, err);
+
+        if (permanentAuthFailure) {
+          console.warn(
+            `Mutation ${mutation.id} is not authorized for the current session; ` +
+              'leaving local data intact and marking it FAILED.'
+          );
+          continue;
+        }
 
         // Wait before next retry with exponential backoff
         const delay = Math.min(

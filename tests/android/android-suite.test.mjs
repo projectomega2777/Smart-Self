@@ -254,7 +254,7 @@ test('11. Localization Engine: English & Hindi Dictionary Parity and Interpolati
   const { hi } = await import(hiUrl);
 
   // Check top-level namespaces
-  const expectedNamespaces = ['common', 'nav', 'dashboard', 'alerts', 'itemCard', 'addItem', 'scanner', 'deals', 'portal', 'po', 'settings', 'auth'];
+  const expectedNamespaces = ['common', 'nav', 'dashboard', 'alerts', 'itemCard', 'addItem', 'scanner', 'deals', 'portal', 'po', 'purchases', 'settings', 'auth'];
   for (const ns of expectedNamespaces) {
     assert.ok(en[ns], `English dictionary must have namespace: ${ns}`);
     assert.ok(hi[ns], `Hindi dictionary must have namespace: ${ns}`);

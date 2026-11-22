@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Include retail store configuration, preferences, and local inventory cache for disaster recovery -->
+    <include domain="database" path="." />
+    <include domain="sharedpref" path="kirana_settings.xml" />
+    <include domain="sharedpref" path="theme_mode.xml" />
+    <!-- Exclude sensitive authentication tokens, session secrets, and device keystores -->
+    <exclude domain="sharedpref" path="auth_tokens.xml" />
+    <exclude domain="sharedpref" path="CapacitorStorage.xml" />
+    <exclude domain="root" path="credentials" />
+</full-backup-content>

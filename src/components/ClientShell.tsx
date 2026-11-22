@@ -6,6 +6,7 @@ import { useInventory } from '@/context/InventoryContext';
 import { DualModeHeader } from './DualModeHeader';
 import { Navigation } from './Navigation';
 import { PwaInstallPrompt } from './PwaInstallPrompt';
+import { AuthGate } from './AuthGate';
 import { setupBackButtonHandler, onAppStateChange, isNativePlatform } from '@/lib/capacitor-bridge';
 
 export function ClientShell({ children }: { children: React.ReactNode }) {
@@ -13,7 +14,8 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   const { urgentExpiryCount, lowStockCount } = useInventory();
   const totalUrgent = urgentExpiryCount + lowStockCount;
 
-  const isPortal = pathname.startsWith('/portal');
+  const isPortal =
+    pathname.startsWith('/portal') || pathname.startsWith('/members');
 
   // Android back button & lifecycle handling
   useEffect(() => {
@@ -35,13 +37,29 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // The auth screen owns its own branding, back link and language switcher.
+  // Rendering the app chrome there is redundant and the header's controls can
+  // overflow a narrow phone, so keep the sign-in screen standalone.
+  if (pathname === '/auth' || pathname.startsWith('/auth/')) {
+    return <AuthGate>{children}</AuthGate>;
+  }
+
   if (isPortal) {
     return (
       <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex flex-col">
         <DualModeHeader />
         <div className="flex-1">
-          {children}
+          <AuthGate>{children}</AuthGate>
         </div>
+      </div>
+    );
+  }
+
+  // Main Dashboard has its dedicated high-fidelity layout with sidebar and topnav
+  if (pathname === '/') {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] text-[#1E293B]">
+        <AuthGate>{children}</AuthGate>
       </div>
     );
   }
@@ -60,7 +78,7 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
 
         {/* Page Content with bottom navigation spacing on mobile */}
         <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-5 pb-24 md:pb-12">
-          {children}
+          <AuthGate>{children}</AuthGate>
         </main>
       </div>
 

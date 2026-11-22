@@ -1,43 +1,219 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { Store, User } from '@/lib/types';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import type { Session, User as SupabaseUser } from '@supabase/supabase-js';
+import { Store, User, UserRole } from '@/lib/types';
 import { StorageService } from '@/lib/storage';
-import { STORE_BRANCHES, DEMO_USER } from '@/lib/sample-data';
+import { STORE_BRANCHES } from '@/lib/sample-data';
 import { syncEngine } from '@/lib/sync-engine';
+import { getSupabase, isGoogleOAuthEnabled } from '@/lib/supabase';
+import {
+  AuthSessionTimeoutError,
+  hasPersistedSupabaseSession,
+  isDefinitiveAuthFailure,
+  withAuthTimeout,
+} from '@/lib/auth-session';
 
 interface AuthContextType {
   user: User | null;
   currentStore: Store;
   stores: Store[];
   isAuthenticated: boolean;
-  loginWithGoogle: (email?: string, name?: string) => Promise<User>;
-  loginWithPhone: (phone: string, otp: string) => Promise<User>;
-  logout: () => void;
+  isLoading: boolean;
+  /**
+   * True when the session check was inconclusive (timeout/network) but a
+   * persisted token exists. The gate must show a retry state, not a login
+   * redirect.
+   */
+  isSessionRecoveryRequired: boolean;
+  /** True only after Supabase confirmed that the session is gone/expired. */
+  sessionExpired: boolean;
+  signInWithEmail: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: (nextPath?: string) => Promise<void>;
+  logout: () => Promise<void>;
   switchStore: (storeId: string) => void;
   updateStoreProfile: (store: Store) => void;
+  refreshSession: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const VALID_ROLES: UserRole[] = ['owner', 'manager', 'cashier', 'staff'];
+
+function readString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value : undefined;
+}
+
+function getAuthProvider(authUser: SupabaseUser): User['auth_provider'] {
+  const provider = readString(authUser.app_metadata?.provider);
+  if (provider === 'google') return 'google';
+  if (provider === 'phone') return 'phone';
+  return 'email';
+}
+
+/**
+ * The UI role is informational only. Authorization is always enforced by
+ * PostgreSQL RLS using auth.uid(); this lookup never grants permissions.
+ * It reads the user's own store_members row (or stores.owner_id) so the
+ * displayed role is derived from database state, not client input.
+ */
+async function loadAuthoritativeProfile(authUser: SupabaseUser): Promise<{
+  role: UserRole;
+  storeId?: string;
+}> {
+  const supabase = getSupabase();
+  if (!supabase) return { role: 'staff' };
+
+  // Ownership takes precedence over a membership row. A primary owner may have
+  // a legacy/missing store_members row, and a stale membership label must never
+  // downgrade the authority derived from stores.owner_id.
+  try {
+    const { data: ownedStore, error } = await supabase
+      .from('stores')
+      .select('id')
+      .eq('owner_id', authUser.id)
+      .limit(1)
+      .maybeSingle();
+
+    if (!error && ownedStore?.id) {
+      return { role: 'owner', storeId: ownedStore.id as string };
+    }
+  } catch {
+    // Ignore profile-enrichment failures; RLS still protects every request.
+  }
+
+  try {
+    const { data: membership, error } = await supabase
+      .from('store_members')
+      .select('store_id, role')
+      .eq('user_id', authUser.id)
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    if (
+      !error &&
+      membership &&
+      VALID_ROLES.includes(membership.role as UserRole)
+    ) {
+      return {
+        role: membership.role as UserRole,
+        storeId: membership.store_id as string,
+      };
+    }
+  } catch {
+    // A missing/legacy store_members table must not block authentication.
+    // Fall through to the least-privilege default.
+  }
+
+  return { role: 'staff' };
+}
+
+async function mapSupabaseUser(
+  authUser: SupabaseUser,
+  fallbackStoreId: string
+): Promise<User> {
+  const profile = await loadAuthoritativeProfile(authUser);
+  const metadata = authUser.user_metadata || {};
+  const email = authUser.email || undefined;
+  const name =
+    readString(metadata.full_name) ||
+    readString(metadata.name) ||
+    readString(metadata.display_name) ||
+    (email ? email.split('@')[0] : 'Store User');
+  const avatar =
+    readString(metadata.avatar_url) || readString(metadata.picture);
+
+  return {
+    id: authUser.id,
+    name,
+    phone: authUser.phone || '',
+    email,
+    role: profile.role,
+    avatar,
+    auth_provider: getAuthProvider(authUser),
+    store_id: profile.storeId || fallbackStoreId,
+  };
+}
+
+function toAuthErrorMessage(error: unknown): string {
+  const message =
+    error instanceof Error ? error.message : String(error ?? '');
+  const normalized = message.toLowerCase();
+
+  if (
+    normalized.includes('invalid login credentials') ||
+    normalized.includes('invalid credentials') ||
+    normalized.includes('user not found')
+  ) {
+    return 'Invalid email or password.';
+  }
+  if (normalized.includes('email not confirmed')) {
+    return 'Your email address has not been confirmed. Check your inbox before signing in.';
+  }
+  if (
+    normalized.includes('too many requests') ||
+    normalized.includes('rate limit')
+  ) {
+    return 'Too many sign-in attempts. Please wait a moment and try again.';
+  }
+  if (
+    normalized.includes('provider is not enabled') ||
+    normalized.includes('unsupported provider')
+  ) {
+    return 'Google sign-in is not enabled for this Supabase project. Ask the project administrator to enable the Google provider.';
+  }
+  if (
+    normalized.includes('failed to fetch') ||
+    normalized.includes('networkerror') ||
+    normalized.includes('network request failed')
+  ) {
+    return 'Unable to reach Supabase. Check your internet connection and try again.';
+  }
+  if (normalized.includes('signup is disabled')) {
+    return 'Account creation is disabled. Contact the store owner.';
+  }
+
+  return message.trim() || 'Authentication failed. Please try again.';
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(DEMO_USER);
+  const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [stores, setStores] = useState<Store[]>(STORE_BRANCHES);
   const [currentStore, setCurrentStore] = useState<Store>(STORE_BRANCHES[0]);
 
+  const currentStoreIdRef = useRef(currentStore.id);
+  const currentUserIdRef = useRef<string | null>(null);
+  const authRequestIdRef = useRef(0);
+  const hadAuthenticatedSessionRef = useRef(false);
+  const manualSignOutRef = useRef(false);
+  const [isSessionRecoveryRequired, setIsSessionRecoveryRequired] =
+    useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
+
   useEffect(() => {
-    // Load from storage
+    currentStoreIdRef.current = currentStore.id;
+  }, [currentStore.id]);
+
+  // Local store/branch context is intentionally independent of authentication.
+  // It is local-first UI state; authorization for cloud rows comes from RLS.
+  useEffect(() => {
     const loadedStores = StorageService.getStores();
     setStores(loadedStores);
-
-    const loadedUser = StorageService.getUser();
-    setUser(loadedUser);
 
     StorageService.getStore().then((st) => {
       setCurrentStore(st);
     });
 
-    // Listen for cross-tab store switch
     const unsubscribe = syncEngine.subscribe((payload) => {
       if (payload.type === 'STORE_SWITCHED' && payload.storeId) {
         const found = loadedStores.find((s) => s.id === payload.storeId);
@@ -48,72 +224,443 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => unsubscribe();
   }, []);
 
-  const loginWithGoogle = async (email = 'ramesh.kirana@gmail.com', name = 'Ramesh Sharma') => {
-    const newUser: User = {
-      id: `usr-${Date.now()}`,
-      name: name || 'Ramesh Sharma',
-      email: email,
-      phone: '+91 98234 56789',
-      role: 'owner',
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-      auth_provider: 'google',
-      store_id: currentStore.id,
-    };
-    setUser(newUser);
-    StorageService.setUser(newUser);
-    return newUser;
-  };
+  const applySession = useCallback(async (nextSession: Session | null) => {
+    const requestId = ++authRequestIdRef.current;
 
-  const loginWithPhone = async (phone: string, otp: string) => {
-    const newUser: User = {
-      id: `usr-${Date.now()}`,
-      name: 'Ramesh Sharma',
-      phone: phone || '+91 98234 56789',
-      role: 'owner',
-      auth_provider: 'phone',
-      store_id: currentStore.id,
-    };
-    setUser(newUser);
-    StorageService.setUser(newUser);
-    return newUser;
-  };
+    const authUser = nextSession?.user;
+    if (!authUser) {
+      currentUserIdRef.current = null;
+      setUser(null);
+      setIsLoading(false);
+      return;
+    }
 
-  const logout = () => {
+    // Avoid a full-screen loading flash on token refresh for the same user.
+    const isSameUser = currentUserIdRef.current === authUser.id;
+    if (!isSameUser) setIsLoading(true);
+
+    // A real session was returned. Clear any earlier recovery/expiry notice.
+    hadAuthenticatedSessionRef.current = true;
+    setIsSessionRecoveryRequired(false);
+    setSessionExpired(false);
+
+    try {
+      const mapped = await mapSupabaseUser(
+        authUser,
+        currentStoreIdRef.current
+      );
+      if (requestId !== authRequestIdRef.current) return;
+      currentUserIdRef.current = mapped.id;
+      setUser(mapped);
+    } catch {
+      if (requestId !== authRequestIdRef.current) return;
+      // Authentication succeeded; only profile enrichment failed. Never fall
+      // back to a demo identity. Use a least-privilege display profile instead.
+      const email = authUser.email || undefined;
+      const fallbackUser: User = {
+        id: authUser.id,
+        name: email ? email.split('@')[0] : 'Store User',
+        phone: authUser.phone || '',
+        email,
+        role: 'staff',
+        auth_provider: getAuthProvider(authUser),
+        store_id: currentStoreIdRef.current,
+      };
+      currentUserIdRef.current = fallbackUser.id;
+      setUser(fallbackUser);
+    } finally {
+      if (requestId === authRequestIdRef.current) setIsLoading(false);
+    }
+  }, []);
+
+  /**
+   * Forces a token refresh and classifies the result. A timeout/network error
+   * is "indeterminate", never a synthetic signed-out session.
+   */
+  const tryRefreshSession = useCallback(async (): Promise<{
+    session: Session | null;
+    definitive: boolean;
+    indeterminate: boolean;
+    error: unknown;
+  }> => {
+    const supabase = getSupabase();
+    if (!supabase) {
+      return {
+        session: null,
+        definitive: true,
+        indeterminate: false,
+        error: null,
+      };
+    }
+
+    try {
+      const { data, error } = await withAuthTimeout(
+        supabase.auth.refreshSession()
+      );
+
+      if (error) {
+        const definitive = isDefinitiveAuthFailure(error);
+        return {
+          session: null,
+          definitive,
+          indeterminate: !definitive,
+          error,
+        };
+      }
+
+      return {
+        session: data.session ?? null,
+        definitive: !data.session,
+        indeterminate: false,
+        error: null,
+      };
+    } catch (error) {
+      const definitive = isDefinitiveAuthFailure(error);
+      return {
+        session: null,
+        definitive,
+        indeterminate: !definitive,
+        error,
+      };
+    }
+  }, []);
+
+  useEffect(() => {
+    const supabase = getSupabase();
+    if (!supabase) {
+      setIsLoading(false);
+      setIsSessionRecoveryRequired(false);
+      return;
+    }
+
+    let active = true;
+
+    const markIndeterminate = (reason: unknown) => {
+      if (!active || currentUserIdRef.current) return;
+      // A persisted session + timeout/network failure is not proof of
+      // sign-out. Keep the gate in a retryable state instead of redirecting.
+      console.warn(
+        'Session check was inconclusive; keeping recovery available:',
+        reason
+      );
+      setIsSessionRecoveryRequired(true);
+      setIsLoading(false);
+    };
+
+    const finishWithoutSession = async (definitive: boolean) => {
+      if (!active || currentUserIdRef.current) return;
+      if (definitive) {
+        setSessionExpired(
+          hadAuthenticatedSessionRef.current ||
+            hasPersistedSupabaseSession()
+        );
+      }
+      await applySession(null);
+    };
+
+    const recoverPersistedSession = async (reason: unknown) => {
+      const refreshed = await tryRefreshSession();
+      if (!active || currentUserIdRef.current) return;
+
+      if (refreshed.session) {
+        await applySession(refreshed.session);
+        return;
+      }
+      if (refreshed.indeterminate) {
+        markIndeterminate(refreshed.error ?? reason);
+        return;
+      }
+      await finishWithoutSession(true);
+    };
+
+    const restoreSession = async () => {
+      const persisted = hasPersistedSupabaseSession();
+
+      try {
+        const result = await withAuthTimeout(supabase.auth.getSession());
+        if (!active) return;
+
+        if (!result.error && result.data.session) {
+          await applySession(result.data.session);
+          return;
+        }
+
+        if (result.error) {
+          console.warn('Unable to restore Supabase session:', result.error);
+          if (persisted) {
+            await recoverPersistedSession(result.error);
+            return;
+          }
+          await finishWithoutSession(isDefinitiveAuthFailure(result.error));
+          return;
+        }
+
+        // getSession resolved with no session. When a token is still
+        // persisted, attempt one forced refresh before treating it as a
+        // genuine sign-out (covers a transient storage/PKCE race).
+        if (persisted) {
+          await recoverPersistedSession(null);
+          return;
+        }
+
+        await finishWithoutSession(false);
+      } catch (error) {
+        if (!active) return;
+
+        console.warn('Unable to restore Supabase session:', error);
+
+        if (persisted && !isDefinitiveAuthFailure(error)) {
+          await recoverPersistedSession(error);
+          return;
+        }
+        if (persisted) {
+          await finishWithoutSession(true);
+          return;
+        }
+        if (error instanceof AuthSessionTimeoutError) {
+          // No persisted token: there is nothing to restore. Show the normal
+          // sign-in screen rather than trapping the user in a retry loop.
+          await finishWithoutSession(false);
+          return;
+        }
+        await finishWithoutSession(false);
+      }
+    };
+
+    void restoreSession();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!active) return;
+
+      if (event === 'SIGNED_OUT') {
+        const wasSignedIn =
+          hadAuthenticatedSessionRef.current ||
+          currentUserIdRef.current !== null;
+        hadAuthenticatedSessionRef.current = false;
+        setIsSessionRecoveryRequired(false);
+        if (wasSignedIn && !manualSignOutRef.current) {
+          setSessionExpired(true);
+        }
+        void applySession(null);
+        return;
+      }
+
+      // INITIAL_SESSION / SIGNED_IN / TOKEN_REFRESHED / USER_UPDATED.
+      // Do not await Supabase calls inside this callback; applySession runs
+      // asynchronously so the auth lock is released first.
+      if (nextSession) void applySession(nextSession);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [applySession, tryRefreshSession]);
+
+  const refreshSession = useCallback(async () => {
+    const supabase = getSupabase();
+    if (!supabase) {
+      setIsLoading(false);
+      setIsSessionRecoveryRequired(false);
+      return;
+    }
+
+    setIsSessionRecoveryRequired(false);
+    setIsLoading(true);
+
+    try {
+      const refreshed = await tryRefreshSession();
+
+      if (refreshed.session) {
+        await applySession(refreshed.session);
+        return;
+      }
+
+      if (refreshed.indeterminate) {
+        if (currentUserIdRef.current) {
+          // Keep the current signed-in UI; a later token refresh can recover.
+          return;
+        }
+        setIsSessionRecoveryRequired(true);
+        return;
+      }
+
+      const wasSignedIn =
+        hadAuthenticatedSessionRef.current ||
+        currentUserIdRef.current !== null;
+      hadAuthenticatedSessionRef.current = false;
+      if (wasSignedIn) setSessionExpired(true);
+      await applySession(null);
+    } catch (error) {
+      console.warn('Session refresh failed:', error);
+      if (currentUserIdRef.current) return;
+      if (!isDefinitiveAuthFailure(error)) {
+        setIsSessionRecoveryRequired(true);
+      } else {
+        await applySession(null);
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  }, [applySession, tryRefreshSession]);
+
+  // Retry automatically when connectivity returns after an indeterminate
+  // session check. The gate also exposes a manual retry button.
+  useEffect(() => {
+    if (!isSessionRecoveryRequired || typeof window === 'undefined') return;
+
+    const retry = () => {
+      void refreshSession();
+    };
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [isSessionRecoveryRequired, refreshSession]);
+
+  const signInWithEmail = useCallback(
+    async (email: string, password: string) => {
+      const supabase = getSupabase();
+      if (!supabase) {
+        throw new Error(
+          'Supabase authentication is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.'
+        );
+      }
+
+      const normalizedEmail = email.trim();
+      if (!normalizedEmail) throw new Error('Enter your email address.');
+      if (!password) throw new Error('Enter your password.');
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: normalizedEmail,
+        password,
+      });
+
+      if (error) throw new Error(toAuthErrorMessage(error));
+      if (!data.session || !data.user) {
+        throw new Error(
+          'Supabase did not return an authenticated session. Please try again.'
+        );
+      }
+
+      await applySession(data.session);
+    },
+    [applySession]
+  );
+
+  const signInWithGoogle = useCallback(async (nextPath = '/') => {
+    const supabase = getSupabase();
+    if (!supabase) {
+      throw new Error(
+        'Supabase authentication is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.'
+      );
+    }
+    if (typeof window === 'undefined') {
+      throw new Error('Google sign-in is only available in the browser.');
+    }
+
+    const safeNext =
+      nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : '/';
+    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(
+      safeNext
+    )}`;
+
+    const googleEnabled = await isGoogleOAuthEnabled();
+    if (googleEnabled === false) {
+      throw new Error(
+        'Google sign-in is not enabled for this Supabase project. Ask the project administrator to enable the Google provider.'
+      );
+    }
+
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo },
+    });
+
+    if (error) throw new Error(toAuthErrorMessage(error));
+  }, []);
+
+  const logout = useCallback(async () => {
+    const supabase = getSupabase();
+    manualSignOutRef.current = true;
+    if (supabase) {
+      try {
+        const { error } = await supabase.auth.signOut();
+        if (error) throw error;
+      } catch {
+        // If the network is unavailable, clear the local session so a stale
+        // token cannot keep the UI signed in. RLS still protects cloud data.
+        try {
+          await supabase.auth.signOut({ scope: 'local' });
+        } catch {
+          // State is cleared below regardless.
+        }
+      }
+    }
+
+    authRequestIdRef.current += 1;
+    currentUserIdRef.current = null;
+    hadAuthenticatedSessionRef.current = false;
     setUser(null);
-    StorageService.setUser(null);
-  };
+    setIsLoading(false);
+    setIsSessionRecoveryRequired(false);
+    setSessionExpired(false);
+    manualSignOutRef.current = false;
+  }, []);
 
-  const switchStore = (storeId: string) => {
-    const found = stores.find((s) => s.id === storeId);
-    if (found) {
+  const switchStore = useCallback(
+    (storeId: string) => {
+      const found = stores.find((s) => s.id === storeId);
+      if (!found) return;
+
       setCurrentStore(found);
       StorageService.setCurrentStoreId(storeId);
-    }
-  };
+      setUser((previous) =>
+        previous ? { ...previous, store_id: found.id } : previous
+      );
+    },
+    [stores]
+  );
 
-  const updateStoreProfile = (updated: Store) => {
+  const updateStoreProfile = useCallback((updated: Store) => {
     setCurrentStore(updated);
     StorageService.setLocalStore(updated);
     setStores(StorageService.getStores());
-  };
+  }, []);
 
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        currentStore,
-        stores,
-        isAuthenticated: Boolean(user),
-        loginWithGoogle,
-        loginWithPhone,
-        logout,
-        switchStore,
-        updateStoreProfile,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo<AuthContextType>(
+    () => ({
+      user,
+      currentStore,
+      stores,
+      isAuthenticated: Boolean(user),
+      isLoading,
+      isSessionRecoveryRequired,
+      sessionExpired,
+      signInWithEmail,
+      signInWithGoogle,
+      logout,
+      switchStore,
+      updateStoreProfile,
+      refreshSession,
+    }),
+    [
+      user,
+      currentStore,
+      stores,
+      isLoading,
+      isSessionRecoveryRequired,
+      sessionExpired,
+      signInWithEmail,
+      signInWithGoogle,
+      logout,
+      switchStore,
+      updateStoreProfile,
+      refreshSession,
+    ]
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

@@ -1,6 +1,6 @@
 {
   "name": "kirana-assist",
-  "version": "0.1.0",
+  "version": "1.1.1",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -8,7 +8,11 @@
     "build:android": "cross-env BUILD_TARGET=android next build && npx cap sync android",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --experimental-strip-types --test tests/android/android-suite.test.mjs",
+    "test": "node --experimental-strip-types --test tests/android/*.test.mjs",
+    "test:voice": "node --experimental-strip-types --test tests/voice/*.test.mjs",
+    "test:inventory": "node --experimental-strip-types --test tests/inventory/*.test.mjs",
+    "test:rls": "node --experimental-strip-types --test tests/android/rls-database.test.mjs tests/android/authorization-errors.test.mjs",
+    "test:rls:staging": "node tests/staging/rls-staging.mjs",
     "cap:sync": "npx cap sync android",
     "cap:open": "npx cap open android",
     "cap:run": "npx cap run android",
@@ -37,6 +41,7 @@
   "devDependencies": {
     "@capacitor/android": "^8.6.0",
     "@capacitor/cli": "^8.6.0",
+    "@electric-sql/pglite": "^0.5.16",
     "@types/node": "^20",
     "@types/react": "^18",
     "@types/react-dom": "^18",

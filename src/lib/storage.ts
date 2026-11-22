@@ -1,18 +1,93 @@
 import { getSupabase, isSupabaseConfigured } from './supabase';
-import { InventoryItem, Store, User } from './types';
-import { INITIAL_ITEMS, INITIAL_STORE, STORE_BRANCHES, DEMO_USER } from './sample-data';
+import {
+  InventoryItem,
+  Store,
+  DashboardActivity,
+  SaleTransaction,
+  ProductPriceTier,
+  StorePricingPolicy,
+} from './types';
+import { INITIAL_ITEMS, INITIAL_STORE, STORE_BRANCHES } from './sample-data';
 import { syncEngine } from './sync-engine';
 import { mutationQueue } from './mutation-queue';
+import { createUuid } from './uuid';
+import { findDuplicateItem, InventoryDuplicateError, isInventoryDuplicateError } from './inventory-duplicates';
+import { normalizeCategory, normalizeUnit } from './categories';
+import { applyStockDelta, clampQuantity } from './quantity';
+import { deriveUnitFields } from './units';
 
 const STORAGE_KEYS = {
   CURRENT_STORE_ID: 'kirana_assist_current_store_id',
   STORES: 'kirana_assist_stores',
   ITEMS: 'kirana_assist_items',
-  USER: 'kirana_assist_user',
   OFFLINE_QUEUE: 'kirana_assist_offline_queue',
 };
 
 const isClient = typeof window !== 'undefined';
+
+/**
+ * Shape written to Supabase. `data_source` is a local-only provenance marker
+ * and must never be sent to PostgREST (the column does not exist and the
+ * request would fail with PGRST204).
+ */
+function toDatabaseRow(item: InventoryItem): Record<string, unknown> {
+  return {
+    id: item.id,
+    store_id: item.store_id,
+    name: item.name,
+    category: normalizeCategory(item.category),
+    barcode: item.barcode?.trim() || null,
+    current_stock: clampQuantity(item.current_stock),
+    min_stock_threshold: Math.max(
+      0,
+      Math.round(Number(item.min_stock_threshold) || 0)
+    ),
+    unit: normalizeUnit(item.unit),
+    cost_price: Math.max(0, Number(item.cost_price) || 0),
+    selling_price: Math.max(0, Number(item.selling_price) || 0),
+    expiry_date: item.expiry_date?.trim() || null,
+    batch_number: item.batch_number?.trim() || null,
+    created_at: item.created_at,
+    updated_at: item.updated_at,
+  };
+}
+
+function sanitizeLocalItem(
+  item: Omit<InventoryItem, 'id'> & { id?: string }
+): InventoryItem {
+  const unit = normalizeUnit(item.unit);
+  const unitFields = deriveUnitFields({ ...item, unit });
+
+  return {
+    ...item,
+    id: item.id || createUuid(),
+    name: (item.name || '').trim(),
+    category: normalizeCategory(item.category),
+    unit: unitFields.unit,
+    base_unit: unitFields.base_unit,
+    stock_unit_factor: unitFields.stock_unit_factor,
+    purchase_unit: unitFields.purchase_unit,
+    purchase_unit_factor: unitFields.purchase_unit_factor,
+    sale_unit: unitFields.sale_unit,
+    sale_unit_factor: unitFields.sale_unit_factor,
+    pack_size_base: unitFields.pack_size_base ?? undefined,
+    quantity_version: item.quantity_version ?? 1,
+    current_stock: clampQuantity(item.current_stock),
+    current_stock_base:
+      typeof item.current_stock_base === 'number' && Number.isFinite(item.current_stock_base)
+        ? item.current_stock_base
+        : Math.round(clampQuantity(item.current_stock) * unitFields.stock_unit_factor * 1000) / 1000,
+    min_stock_threshold: Math.max(
+      0,
+      Math.round(Number(item.min_stock_threshold) || 0)
+    ),
+    cost_price: Math.max(0, Number(item.cost_price) || 0),
+    selling_price: Math.max(0, Number(item.selling_price) || 0),
+    expiry_date: (item.expiry_date || '').trim(),
+    barcode: item.barcode?.trim() || undefined,
+    batch_number: item.batch_number?.trim() || undefined,
+  };
+}
 
 export class StorageService {
   /**
@@ -81,51 +156,61 @@ export class StorageService {
   }
 
   /**
-   * Get logged-in user
-   */
-  static getUser(): User | null {
-    if (!isClient) return DEMO_USER;
-    try {
-      const stored = localStorage.getItem(STORAGE_KEYS.USER);
-      if (stored) {
-        return JSON.parse(stored);
-      }
-    } catch {}
-    this.setUser(DEMO_USER);
-    return DEMO_USER;
-  }
-
-  static setUser(user: User | null): void {
-    if (!isClient) return;
-    try {
-      if (user) {
-        localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
-      } else {
-        localStorage.removeItem(STORAGE_KEYS.USER);
-      }
-    } catch {}
-  }
-
-  /**
-   * Get all inventory items (optionally filtered by active store)
+   * Get all inventory items (optionally filtered by active store).
+   *
+   * Cloud is authoritative when the query succeeds. An empty cloud result is
+   * a valid answer: it must not fall back to bundled demo fixtures, otherwise
+   * a real shop sees fake products. Offline-created rows are preserved when
+   * they have not been written to the cloud yet.
    */
   static async getItems(storeId?: string): Promise<InventoryItem[]> {
     if (isSupabaseConfigured) {
       try {
         const supabase = getSupabase();
         if (supabase) {
-          let query = supabase.from('inventory_items').select('*').order('expiry_date', { ascending: true });
+          let query = supabase
+            .from('inventory_items')
+            .select('*')
+            .order('expiry_date', { ascending: true });
           if (storeId) {
             query = query.eq('store_id', storeId);
           }
           const { data, error } = await query;
-          if (!error && data && data.length > 0) {
-            this.setLocalItems(data);
-            return data;
+
+          if (!error && Array.isArray(data)) {
+            if (data.length > 0) {
+              this.setLocalItems(data as InventoryItem[]);
+              return data as InventoryItem[];
+            }
+
+            // Cloud returned zero rows. Keep only real, locally-created rows
+            // (never the demo fixtures) so unsynced offline work survives.
+            const localReal = this.getLocalItems().filter(
+              (item) => item.data_source !== 'demo'
+            );
+            if (localReal.length > 0) {
+              this.setLocalItems(localReal);
+              return storeId
+                ? localReal.filter((item) => item.store_id === storeId)
+                : localReal;
+            }
+
+            this.setLocalItems([]);
+            return [];
+          }
+
+          if (error) {
+            console.warn(
+              'Supabase fetch items failed, falling back to local cache:',
+              error.message
+            );
           }
         }
       } catch (err) {
-        console.warn('Supabase fetch items failed, falling back to local cache:', err);
+        console.warn(
+          'Supabase fetch items failed, falling back to local cache:',
+          err
+        );
       }
     }
 
@@ -142,7 +227,9 @@ export class StorageService {
       const stored = localStorage.getItem(STORAGE_KEYS.ITEMS);
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        // An explicitly stored empty array is a real state (all items
+        // deleted) and must not reseed demo fixtures.
+        if (Array.isArray(parsed)) {
           return parsed;
         }
       }
@@ -163,17 +250,29 @@ export class StorageService {
   }
 
   /**
-   * Add new item
+   * Add new item.
+   *
+   * Throws `InventoryDuplicateError` when the same barcode or the same
+   * normalized product name already exists in the store, so a scan can never
+   * silently create a second stock row for one product.
    */
-  static async addItem(item: Omit<InventoryItem, 'id'> & { id?: string }): Promise<InventoryItem> {
+  static async addItem(
+    item: Omit<InventoryItem, 'id'> & { id?: string }
+  ): Promise<InventoryItem> {
+    const sanitized = sanitizeLocalItem(item);
+    const now = new Date().toISOString();
     const newItem: InventoryItem = {
-      ...item,
-      id: item.id || `item-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      ...sanitized,
+      created_at: sanitized.created_at || now,
+      updated_at: now,
     };
 
     const currentItems = this.getLocalItems();
+    const duplicate = findDuplicateItem(currentItems, newItem);
+    if (duplicate) {
+      throw new InventoryDuplicateError(duplicate.item, duplicate.reason);
+    }
+
     const updated = [newItem, ...currentItems];
     this.setLocalItems(updated);
 
@@ -189,15 +288,27 @@ export class StorageService {
       try {
         const supabase = getSupabase();
         if (supabase) {
-          const { error } = await supabase.from('inventory_items').insert([newItem]);
+          const { error } = await supabase
+            .from('inventory_items').insert([toDatabaseRow(newItem)]);
           if (error) {
-            console.warn('Supabase insert failed, enqueuing mutation:', error);
-            mutationQueue.enqueue('INSERT', 'inventory_items', newItem, newItem.id);
+            console.warn(
+              'Supabase insert failed, enqueuing mutation:',
+              error.message
+            );
+            mutationQueue.enqueue('INSERT',
+              'inventory_items',
+              toDatabaseRow(newItem),
+              newItem.id
+            );
           }
         }
       } catch (e) {
         console.warn('Supabase insert error, enqueuing mutation:', e);
-        mutationQueue.enqueue('INSERT', 'inventory_items', newItem, newItem.id);
+        mutationQueue.enqueue('INSERT',
+          'inventory_items',
+          toDatabaseRow(newItem),
+          newItem.id
+        );
       }
     }
 
@@ -210,8 +321,10 @@ export class StorageService {
   static async updateItem(updatedItem: InventoryItem): Promise<InventoryItem> {
     const currentItems = this.getLocalItems();
     const index = currentItems.findIndex((it) => it.id === updatedItem.id);
-    const itemWithTime = {
-      ...updatedItem,
+    const itemWithTime: InventoryItem = {
+      ...sanitizeLocalItem(updatedItem),
+      id: updatedItem.id,
+      created_at: updatedItem.created_at,
       updated_at: new Date().toISOString(),
     };
 
@@ -234,15 +347,32 @@ export class StorageService {
       try {
         const supabase = getSupabase();
         if (supabase) {
-          const { error } = await supabase.from('inventory_items').update(itemWithTime).eq('id', updatedItem.id);
+          const row = toDatabaseRow(itemWithTime);
+          // Never rewrite the primary key / ownership columns on update.
+          delete row.id;
+          delete row.created_at;
+          const { error } = await supabase
+            .from('inventory_items').update(row)
+            .eq('id', updatedItem.id);
           if (error) {
-            console.warn('Supabase update failed, enqueuing mutation:', error);
-            mutationQueue.enqueue('UPDATE', 'inventory_items', itemWithTime, updatedItem.id);
+            console.warn(
+              'Supabase update failed, enqueuing mutation:',
+              error.message
+            );
+            mutationQueue.enqueue('UPDATE',
+              'inventory_items',
+              row,
+              updatedItem.id
+            );
           }
         }
       } catch (e) {
         console.warn('Supabase update error, enqueuing mutation:', e);
-        mutationQueue.enqueue('UPDATE', 'inventory_items', itemWithTime, updatedItem.id);
+        mutationQueue.enqueue('UPDATE',
+          'inventory_items',
+          toDatabaseRow(itemWithTime),
+          updatedItem.id
+        );
       }
     }
 
@@ -250,17 +380,59 @@ export class StorageService {
   }
 
   /**
-   * Quick adjust stock (+1 or -1)
+   * Quick adjust stock in stock units
    */
   static async adjustStock(itemId: string, delta: number): Promise<InventoryItem | null> {
     const items = this.getLocalItems();
     const item = items.find((it) => it.id === itemId);
     if (!item) return null;
 
-    const newStock = Math.max(0, item.current_stock + delta);
-    const updated = {
+    const factor = item.stock_unit_factor ?? (item.unit === 'kg' || item.unit === 'L' ? 1000 : 1);
+    const baseDelta = Math.round(delta * factor * 1000) / 1000;
+    const currentBase = typeof item.current_stock_base === 'number'
+      ? item.current_stock_base
+      : Math.round(item.current_stock * factor * 1000) / 1000;
+    const newBase = Math.max(0, currentBase + baseDelta);
+    const newStock = Math.round((newBase / factor) * 1000) / 1000;
+
+    const updated: InventoryItem = {
       ...item,
       current_stock: newStock,
+      current_stock_base: newBase,
+      quantity_version: (item.quantity_version ?? 1) + 1,
+      updated_at: new Date().toISOString(),
+    };
+
+    return this.updateItem(updated);
+  }
+
+  /**
+   * Adjust authoritative stock in canonical base units (g, ml, pcs)
+   */
+  static async adjustStockBase(itemId: string, baseDelta: number): Promise<InventoryItem | null> {
+    const items = this.getLocalItems();
+    const item = items.find((it) => it.id === itemId);
+    if (!item) return null;
+
+    const factor = item.stock_unit_factor ?? (item.unit === 'kg' || item.unit === 'L' ? 1000 : 1);
+    const currentBase = typeof item.current_stock_base === 'number'
+      ? item.current_stock_base
+      : Math.round(item.current_stock * factor * 1000) / 1000;
+
+    if (baseDelta < 0 && currentBase + baseDelta < -1e-9) {
+      throw new Error(
+        `Insufficient stock for item "${item.name}": available ${currentBase} base units, requested ${Math.abs(baseDelta)}`
+      );
+    }
+
+    const newBase = Math.max(0, currentBase + baseDelta);
+    const newStock = Math.round((newBase / factor) * 1000) / 1000;
+
+    const updated: InventoryItem = {
+      ...item,
+      current_stock: newStock,
+      current_stock_base: newBase,
+      quantity_version: (item.quantity_version ?? 1) + 1,
       updated_at: new Date().toISOString(),
     };
 
@@ -285,9 +457,14 @@ export class StorageService {
       try {
         const supabase = getSupabase();
         if (supabase) {
-          const { error } = await supabase.from('inventory_items').delete().eq('id', itemId);
+          const { error } = await supabase
+            .from('inventory_items').delete()
+            .eq('id', itemId);
           if (error) {
-            console.warn('Supabase delete failed, enqueuing mutation:', error);
+            console.warn(
+              'Supabase delete failed, enqueuing mutation:',
+              error.message
+            );
             mutationQueue.enqueue('DELETE', 'inventory_items', {}, itemId);
           }
         }
@@ -301,13 +478,211 @@ export class StorageService {
   }
 
   /**
-   * Reset data to default Kirana sample items
+   * Reset local data to the bundled demo fixtures.
+   *
+   * This is an explicit demo action. In cloud mode it only restores the local
+   * cache; it never deletes or overwrites the shop's cloud rows.
    */
   static resetToDefault(): InventoryItem[] {
     this.setLocalItems(INITIAL_ITEMS);
     this.setStores(STORE_BRANCHES);
     this.setCurrentStoreId(STORE_BRANCHES[0].id);
+    if (isClient) {
+      localStorage.removeItem('kirana_assist_activities');
+      localStorage.removeItem('kirana_assist_sales');
+    }
     syncEngine.broadcast({ type: 'BULK_STOCK_RESTORE' });
     return INITIAL_ITEMS;
   }
+
+  /**
+   * Recent activity records for dashboard
+   */
+  static getActivities(): DashboardActivity[] {
+    if (!isClient) return [];
+    try {
+      const stored = localStorage.getItem('kirana_assist_activities');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) {
+      console.error('Error reading activities from localStorage', e);
+    }
+    return [];
+  }
+
+  static addActivity(activity: Partial<DashboardActivity> & { title: string; subtitle: string; type: DashboardActivity['type'] }): DashboardActivity {
+    const newActivity: DashboardActivity = {
+      id: activity.id || createUuid(),
+      type: activity.type,
+      title: activity.title,
+      subtitle: activity.subtitle,
+      amount: activity.amount,
+      timestamp: activity.timestamp || 'Just now',
+      created_at: activity.created_at || Date.now(),
+    };
+
+    if (isClient) {
+      try {
+        const current = this.getActivities();
+        const updated = [newActivity, ...current].slice(0, 50);
+        localStorage.setItem('kirana_assist_activities', JSON.stringify(updated));
+      } catch (e) {
+        console.error('Error saving activity to localStorage', e);
+      }
+    }
+    return newActivity;
+  }
+
+  /**
+   * Sales transactions for POS billing & sales overview
+   */
+  static getSalesTransactions(): SaleTransaction[] {
+    if (!isClient) return [];
+    try {
+      const stored = localStorage.getItem('kirana_assist_sales');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) {
+      console.error('Error reading sales from localStorage', e);
+    }
+    return [];
+  }
+
+  static recordSale(sale: Omit<SaleTransaction, 'id' | 'created_at' | 'timestamp'> & { id?: string; created_at?: number; timestamp?: string }): SaleTransaction {
+    const timestamp = sale.timestamp || new Date().toISOString();
+    const created_at = sale.created_at || Date.now();
+    const newSale: SaleTransaction = {
+      id: sale.id || createUuid(),
+      store_id: sale.store_id,
+      timestamp,
+      created_at,
+      items: sale.items,
+      total_amount: sale.total_amount,
+      payment_method: sale.payment_method,
+    };
+
+    if (isClient) {
+      try {
+        const current = this.getSalesTransactions();
+        const updated = [newSale, ...current];
+        localStorage.setItem('kirana_assist_sales', JSON.stringify(updated));
+
+        // Also automatically add a recent activity record!
+        this.addActivity({
+          type: 'sale',
+          title: 'New Sale',
+          subtitle: `${sale.items.length} ${sale.items.length === 1 ? 'item' : 'items'} (${sale.payment_method.toUpperCase()})`,
+          amount: sale.total_amount,
+          timestamp: 'Just now',
+          created_at,
+        });
+      } catch (e) {
+        console.error('Error recording sale in localStorage', e);
+      }
+    }
+    return newSale;
+  }
+
+  /**
+   * Product Price Tiers & Policies (Phase 4)
+   */
+  static getPriceTiers(storeId?: string): ProductPriceTier[] {
+    if (!isClient) return [];
+    try {
+      const stored = localStorage.getItem('kirana_assist_price_tiers');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          return storeId ? parsed.filter((t) => t.store_id === storeId) : parsed;
+        }
+      }
+    } catch (e) {
+      console.error('Error reading price tiers from localStorage', e);
+    }
+    return [];
+  }
+
+  static savePriceTiers(tiers: ProductPriceTier[]): void {
+    if (!isClient) return;
+    try {
+      localStorage.setItem('kirana_assist_price_tiers', JSON.stringify(tiers));
+    } catch (e) {
+      console.error('Error saving price tiers to localStorage', e);
+    }
+  }
+
+  static getPricingPolicy(storeId: string): StorePricingPolicy {
+    const defaultPolicy: StorePricingPolicy = {
+      store_id: storeId,
+      max_manual_discount_percent: 20.0,
+      enforce_cost_price_floor: true,
+      min_margin_percent: 0.0,
+      allow_cashier_override: true,
+    };
+    if (!isClient || !storeId) return defaultPolicy;
+    try {
+      const stored = localStorage.getItem('kirana_assist_pricing_policies');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed && typeof parsed === 'object') {
+          return parsed[storeId] || defaultPolicy;
+        }
+      }
+    } catch (e) {
+      console.error('Error reading pricing policy from localStorage', e);
+    }
+    return defaultPolicy;
+  }
+
+  static savePricingPolicy(policy: StorePricingPolicy): void {
+    if (!isClient || !policy.store_id) return;
+    try {
+      const stored = localStorage.getItem('kirana_assist_pricing_policies');
+      const policies = stored ? JSON.parse(stored) : {};
+      policies[policy.store_id] = policy;
+      localStorage.setItem('kirana_assist_pricing_policies', JSON.stringify(policies));
+    } catch (e) {
+      console.error('Error saving pricing policy to localStorage', e);
+    }
+  }
 }
+
+const DEFAULT_ACTIVITIES: DashboardActivity[] = [
+  {
+    id: 'act-1',
+    type: 'sale',
+    title: 'New Sale',
+    subtitle: '2 min ago',
+    amount: 320,
+    timestamp: '2 min ago',
+    created_at: Date.now() - 2 * 60 * 1000,
+  },
+  {
+    id: 'act-2',
+    type: 'stock_update',
+    title: 'Stock Updated',
+    subtitle: 'Maggi Noodles - 24 pcs',
+    timestamp: '5 min ago',
+    created_at: Date.now() - 5 * 60 * 1000,
+  },
+  {
+    id: 'act-3',
+    type: 'low_stock',
+    title: 'Low Stock Alert',
+    subtitle: 'Amul Butter (2 pcs left)',
+    timestamp: '10 min ago',
+    created_at: Date.now() - 10 * 60 * 1000,
+  },
+  {
+    id: 'act-4',
+    type: 'member',
+    title: 'New Member',
+    subtitle: 'Ramesh Kumar',
+    timestamp: '15 min ago',
+    created_at: Date.now() - 15 * 60 * 1000,
+  },
+];

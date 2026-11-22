@@ -64,7 +64,7 @@ export function Navigation({ urgentCount = 0 }: NavigationProps) {
               onClick={() => triggerHaptic(15)}
               className={`flex flex-col items-center justify-center min-h-[52px] rounded-xl transition-all relative select-none active:scale-95 ${
                 isActive
-                  ? 'text-emerald-800 dark:text-emerald-400 font-bold bg-emerald-50/80 dark:bg-emerald-950/60'
+                  ? 'text-emerald-800 dark:text-emerald-400 font-medium bg-emerald-50/80 dark:bg-emerald-950/60'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium'
               }`}
             >
@@ -80,10 +80,10 @@ export function Navigation({ urgentCount = 0 }: NavigationProps) {
                   </span>
                 )}
               </div>
-              <span className="text-[11px] leading-tight mt-1 truncate max-w-[80px]">
+              <span className="text-[14px] font-medium leading-[1.4] mt-1 truncate max-w-[80px]">
                 {item.label}
               </span>
-              <span className="text-[9px] text-slate-400 dark:text-slate-500 font-normal leading-none">
+              <span className="text-[13px] text-slate-500 dark:text-slate-400 font-medium leading-[1.35]">
                 {item.sublabel}
               </span>
             </Link>

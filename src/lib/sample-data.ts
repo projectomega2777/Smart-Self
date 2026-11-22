@@ -1,4 +1,13 @@
-import { InventoryItem, Store, User } from './types';
+import { InventoryItem, Store } from './types';
+import { CATEGORIES } from './categories';
+
+export { CATEGORIES };
+
+// ─── Demo fixtures ───────────────────────────────────────────────────────────
+// These rows exist only for the local/demo experience. They are not verified
+// product data: names, barcodes and prices are illustrative and must not be
+// presented as an authoritative catalogue. Rows are tagged `data_source:
+// 'demo'` so the UI can label them.
 
 // Helper to get formatted YYYY-MM-DD relative to today
 function getRelativeDateStr(daysOffset: number): string {
@@ -41,17 +50,6 @@ export const STORE_BRANCHES: Store[] = [
 
 export const INITIAL_STORE: Store = STORE_BRANCHES[0];
 
-export const DEMO_USER: User = {
-  id: 'usr-ramesh-1',
-  name: 'Ramesh Sharma',
-  phone: '+91 98234 56789',
-  email: 'ramesh.kirana@gmail.com',
-  role: 'owner',
-  avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-  auth_provider: 'google',
-  store_id: STORE_BRANCHES[0].id,
-};
-
 export const DISTRIBUTORS = [
   {
     name: 'M/s Metro Cash & Carry Wholesale',
@@ -79,7 +77,7 @@ export const DISTRIBUTORS = [
   },
 ];
 
-export const INITIAL_ITEMS: InventoryItem[] = [
+const DEMO_ITEMS: InventoryItem[] = [
   {
     id: 'item-1',
     store_id: 'store-branch-1',
@@ -293,13 +291,7 @@ export const INITIAL_ITEMS: InventoryItem[] = [
   },
 ];
 
-export const CATEGORIES = [
-  'All',
-  'Dairy & Bakery',
-  'Snacks & Instant',
-  'Oils & Ghee',
-  'Grains & Flour',
-  'Spices & Staples',
-  'Cleaning & Household',
-  'Personal Care',
-];
+export const INITIAL_ITEMS: InventoryItem[] = DEMO_ITEMS.map((item) => ({
+  ...item,
+  data_source: 'demo',
+}));

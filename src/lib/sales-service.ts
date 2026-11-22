@@ -1,0 +1,566 @@
+/**
+ * Sales Service (Phase 3: POS & Smart Billing Unit-Aware Dispensation)
+ *
+ * Handles recording POS sales, converting sold quantities into canonical base units,
+ * preventing overselling, maintaining immutable transaction snapshots, and executing
+ * database-side atomic sale posting with offline queue resilience.
+ */
+
+import { getSupabase, isSupabaseConfigured } from './supabase';
+import {
+  InventoryItem,
+  SaleLineItem,
+  SaleTransaction,
+  SaleTransactionInput,
+  StockMovement,
+} from './types';
+import { StorageService } from './storage';
+import { createUuid } from './uuid';
+import { mutationQueue } from './mutation-queue';
+import { normalizeQuantity } from './quantity';
+import {
+  assertConvertible,
+  convert,
+  fromBase,
+  resolveItemUnits,
+  resolveUnit,
+  toBase,
+  BaseUnit,
+} from './units';
+import { InsufficientStockError } from './stock-plan';
+import {
+  PricingEngine,
+  PricingEvaluationOptions,
+  PricingLineResult,
+} from './pricing-engine';
+
+const SALES_STORAGE_KEY = 'kirana_assist_sales';
+const isClient = typeof window !== 'undefined';
+
+function toDbSaleRow(sale: SaleTransaction): Record<string, unknown> {
+  return {
+    id: sale.id,
+    store_id: sale.store_id,
+    sale_number: sale.sale_number,
+    total_amount: sale.total_amount,
+    payment_method: sale.payment_method,
+    idempotency_key: sale.idempotency_key || null,
+    created_by: sale.created_by || null,
+    created_at: sale.timestamp,
+  };
+}
+
+function toDbSaleItemRow(
+  item: SaleLineItem,
+  saleId: string,
+  storeId: string
+): Record<string, unknown> {
+  return {
+    id: item.id || createUuid(),
+    store_id: storeId,
+    sale_id: saleId,
+    inventory_item_id: item.item_id || null,
+    product_name: item.name,
+    quantity: item.quantity,
+    unit_price: item.unit_price,
+    discount: item.discount ?? 0,
+    total: item.total,
+    unit: item.unit || 'pcs',
+    unit_factor: item.unit_factor ?? 1,
+    base_unit: item.base_unit ?? 'pcs',
+    quantity_base: item.quantity_base ?? item.quantity,
+    stock_unit: item.stock_unit || 'pcs',
+    stock_unit_factor: item.stock_unit_factor ?? 1,
+    sale_unit: item.sale_unit || null,
+    sale_unit_factor: item.sale_unit_factor ?? null,
+    applied_price_type: item.applied_price_type || 'base',
+    price_tier_id: item.price_tier_id || null,
+    original_price: item.original_price ?? item.unit_price,
+    override_reason: item.override_reason || null,
+    override_by: item.override_by || null,
+    margin_percent: item.margin_percent ?? null,
+    tier_name: item.tier_name || null,
+    tier_snapshot: item.tier_snapshot || null,
+  };
+}
+
+function toDbMovementRow(m: StockMovement): Record<string, unknown> {
+  return {
+    id: m.id,
+    store_id: m.store_id,
+    inventory_item_id: m.inventory_item_id,
+    movement_type: m.movement_type,
+    quantity: normalizeQuantity(m.quantity),
+    quantity_base: m.quantity_base !== undefined ? normalizeQuantity(m.quantity_base) : null,
+    unit: m.unit || null,
+    unit_factor: m.unit_factor ?? null,
+    base_unit: m.base_unit ?? null,
+    stock_unit: m.stock_unit ?? null,
+    stock_unit_factor: m.stock_unit_factor ?? null,
+    balance_after: m.balance_after !== undefined ? normalizeQuantity(m.balance_after) : null,
+    reference_type: m.reference_type || null,
+    reference_id: m.reference_id || null,
+    notes: m.notes?.trim() || null,
+    created_by: m.created_by || null,
+    created_at: m.created_at,
+  };
+}
+
+export class SalesService {
+  /**
+   * Generate next sequential/timestamped sale number: SALE-YYYYMMDD-XXXX
+   */
+  static generateSaleNumber(existingSales: SaleTransaction[] = []): string {
+    const now = new Date();
+    const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+    const count = existingSales.filter((s) =>
+      s.sale_number?.startsWith(`SALE-${ym}`)
+    ).length;
+    const seq = String(count + 1).padStart(4, '0');
+    return `SALE-${ym}-${seq}`;
+  }
+
+  /**
+   * Local storage readers and writers
+   */
+  static getLocalSales(storeId?: string): SaleTransaction[] {
+    if (!isClient) return [];
+    try {
+      const stored = localStorage.getItem(SALES_STORAGE_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          return storeId ? parsed.filter((s) => s.store_id === storeId) : parsed;
+        }
+      }
+    } catch (e) {
+      console.warn('Error reading sales from localStorage:', e);
+    }
+    return [];
+  }
+
+  static saveLocalSales(sales: SaleTransaction[]): void {
+    if (!isClient) return;
+    try {
+      localStorage.setItem(SALES_STORAGE_KEY, JSON.stringify(sales));
+    } catch (e) {
+      console.warn('Error saving sales to localStorage:', e);
+    }
+  }
+
+  /**
+   * Get all sales for a store, with remote sync if available
+   */
+  static async getSales(storeId: string): Promise<SaleTransaction[]> {
+    if (isSupabaseConfigured) {
+      try {
+        const supabase = getSupabase();
+        if (supabase) {
+          const { data, error } = await supabase
+            .from('sales')
+            .select(`
+              *,
+              items:sale_items(*)
+            `)
+            .eq('store_id', storeId)
+            .order('created_at', { ascending: false });
+
+          if (!error && Array.isArray(data)) {
+            const mapped: SaleTransaction[] = data.map((d: any) => ({
+              id: d.id,
+              store_id: d.store_id,
+              sale_number: d.sale_number,
+              timestamp: d.created_at,
+              created_at: new Date(d.created_at).getTime(),
+              items: (d.items || []).map((it: any) => ({
+                id: it.id,
+                item_id: it.inventory_item_id,
+                name: it.product_name,
+                quantity: Number(it.quantity),
+                unit_price: Number(it.unit_price),
+                discount: Number(it.discount || 0),
+                total: Number(it.total),
+                unit: it.unit,
+                unit_factor: Number(it.unit_factor),
+                base_unit: it.base_unit as BaseUnit,
+                quantity_base: Number(it.quantity_base),
+                stock_unit: it.stock_unit,
+                stock_unit_factor: Number(it.stock_unit_factor),
+                sale_unit: it.sale_unit,
+                sale_unit_factor: Number(it.sale_unit_factor),
+                applied_price_type: it.applied_price_type || 'base',
+                price_tier_id: it.price_tier_id || null,
+                original_price: Number(it.original_price ?? it.unit_price),
+                override_reason: it.override_reason || null,
+                override_by: it.override_by || null,
+                margin_percent: it.margin_percent !== null && it.margin_percent !== undefined ? Number(it.margin_percent) : null,
+              })),
+              total_amount: Number(d.total_amount),
+              payment_method: d.payment_method,
+              idempotency_key: d.idempotency_key,
+              created_by: d.created_by,
+            }));
+
+            this.saveLocalSales(mapped);
+            return mapped;
+          }
+        }
+      } catch (err) {
+        console.warn('Supabase fetch sales error, using cache:', err);
+      }
+    }
+
+    return this.getLocalSales(storeId);
+  }
+
+  /**
+   * Calculate line total, conversion to base units, pricing tiers, and stock delta
+   * using exact scaled integer arithmetic to prevent floating-point drift.
+   */
+  static calculateLineTotal(
+    quantity: number,
+    unit: string,
+    item: InventoryItem,
+    discountOrOptions: number | PricingEvaluationOptions = 0
+  ): PricingLineResult {
+    const options: PricingEvaluationOptions =
+      typeof discountOrOptions === 'number'
+        ? { discount: discountOrOptions }
+        : discountOrOptions;
+
+    return PricingEngine.evaluateLinePrice(quantity, unit, item, options);
+  }
+
+  /**
+   * Record POS Sale:
+   * 1. Validates sufficient stock for all line items before executing.
+   * 2. Builds immutable unit and conversion snapshots for every line item.
+   * 3. Atomically commits sale header, sale items, inventory stock deduction,
+   *    and stock ledger movements via `post_sale_atomic` RPC.
+   * 4. Enqueues for offline replay if network is interrupted.
+   */
+  static async recordSale(input: SaleTransactionInput): Promise<SaleTransaction> {
+    if (!input.items || input.items.length === 0) {
+      throw new Error('Sale must contain at least one line item');
+    }
+    if (!input.store_id) {
+      throw new Error('Sale requires a valid store_id');
+    }
+
+    const saleId = input.id || createUuid();
+    const idempotencyKey = input.idempotency_key || createUuid();
+    const existingSales = this.getLocalSales(input.store_id);
+    const saleNumber = input.sale_number || this.generateSaleNumber(existingSales);
+    const nowIso = input.timestamp || new Date().toISOString();
+    const nowMs = input.created_at || Date.now();
+
+    const localItems = await StorageService.getItems(input.store_id);
+    const tiers = StorageService.getPriceTiers(input.store_id);
+    const policy = StorageService.getPricingPolicy(input.store_id);
+
+    // 1. Resolve every line item and validate stock availability upfront
+    const resolvedItems: SaleLineItem[] = [];
+
+    for (const item of input.items) {
+      const invItem = item.item_id
+        ? localItems.find((i) => i.id === item.item_id)
+        : undefined;
+
+      let unit = item.unit || invItem?.sale_unit || invItem?.unit || 'pcs';
+      let unitFactor = item.unit_factor;
+      let baseUnit = item.base_unit;
+      let quantityBase = item.quantity_base;
+      let stockUnit = item.stock_unit || invItem?.unit || unit;
+      let stockUnitFactor = item.stock_unit_factor;
+      let saleUnit = item.sale_unit || invItem?.sale_unit || unit;
+      let saleUnitFactor = item.sale_unit_factor;
+      let unitPrice = item.unit_price;
+      let total = item.total;
+      let stockDelta = 0;
+      let appliedPriceType = item.applied_price_type || 'base';
+      let priceTierId = item.price_tier_id || null;
+      let originalPrice = item.original_price ?? unitPrice;
+      let overrideReason = item.override_reason || null;
+      let overrideBy = item.override_by || null;
+      let marginPercent = item.margin_percent ?? null;
+
+      if (invItem) {
+        const lineCalc = this.calculateLineTotal(
+          item.quantity,
+          unit,
+          invItem,
+          {
+            discount: item.discount ?? 0,
+            tiers,
+            policy,
+            manualOverride: item.applied_price_type === 'manual_override'
+              ? {
+                  unitPrice: item.unit_price,
+                  discount: item.discount,
+                  reason: item.override_reason ?? undefined,
+                  userId: item.override_by ?? undefined,
+                }
+              : undefined,
+            userRole: input.created_by ? 'manager' : 'cashier',
+          }
+        );
+
+        unitFactor = lineCalc.unitFactor;
+        baseUnit = lineCalc.baseUnit;
+        quantityBase = lineCalc.quantityBase;
+        stockUnit = lineCalc.stockUnit;
+        stockUnitFactor = lineCalc.stockUnitFactor;
+        saleUnit = lineCalc.saleUnit;
+        saleUnitFactor = lineCalc.saleUnitFactor;
+        unitPrice = lineCalc.unitPrice;
+        total = lineCalc.total;
+        stockDelta = lineCalc.stockDelta;
+        appliedPriceType = item.applied_price_type || lineCalc.appliedPriceType;
+        priceTierId = item.price_tier_id || lineCalc.priceTierId;
+        originalPrice = item.original_price ?? lineCalc.originalPrice;
+        overrideReason = item.override_reason || lineCalc.overrideReason || null;
+        overrideBy = item.override_by || lineCalc.overrideBy || null;
+        marginPercent = item.margin_percent ?? lineCalc.marginPercent;
+
+        // Prevent overselling: check available stock
+        const currentStockBase =
+          typeof invItem.current_stock_base === 'number'
+            ? invItem.current_stock_base
+            : Math.round(invItem.current_stock * (invItem.stock_unit_factor || 1) * 1000) / 1000;
+
+        if (currentStockBase < quantityBase) {
+          throw new InsufficientStockError(
+            invItem.id,
+            currentStockBase,
+            quantityBase,
+            stockUnit
+          );
+        }
+      } else {
+        // Custom or unlinked item
+        if (!quantityBase) {
+          quantityBase = item.quantity;
+        }
+        if (!unitFactor) unitFactor = 1;
+        if (!baseUnit) baseUnit = 'pcs';
+        if (!stockUnitFactor) stockUnitFactor = 1;
+      }
+
+      resolvedItems.push({
+        id: item.id || createUuid(),
+        item_id: item.item_id,
+        name: item.name.trim(),
+        quantity: item.quantity,
+        unit_price: unitPrice,
+        discount: item.discount ?? 0,
+        total,
+        unit,
+        unit_factor: unitFactor,
+        base_unit: baseUnit,
+        quantity_base: quantityBase,
+        stock_unit: stockUnit,
+        stock_unit_factor: stockUnitFactor,
+        sale_unit: saleUnit,
+        sale_unit_factor: saleUnitFactor,
+        expected_version: invItem?.quantity_version,
+        applied_price_type: appliedPriceType,
+        price_tier_id: priceTierId,
+        original_price: originalPrice,
+        override_reason: overrideReason,
+        override_by: overrideBy,
+        margin_percent: marginPercent,
+      });
+    }
+
+    const totalAmount = resolvedItems.reduce((sum, li) => sum + li.total, 0);
+
+    const newSale: SaleTransaction = {
+      id: saleId,
+      store_id: input.store_id,
+      sale_number: saleNumber,
+      timestamp: nowIso,
+      created_at: nowMs,
+      items: resolvedItems,
+      total_amount: Math.round(totalAmount * 100) / 100,
+      payment_method: input.payment_method,
+      idempotency_key: idempotencyKey,
+      created_by: input.created_by,
+    };
+
+    // 2. Optimistic local stock adjustment
+    const stockMovements: StockMovement[] = [];
+    const stockRollbacks: { itemId: string; baseDelta: number }[] = [];
+
+    for (const line of resolvedItems) {
+      if (line.item_id && (line.quantity_base ?? 0) > 0) {
+        const qBase = line.quantity_base!;
+        const sFactor = line.stock_unit_factor ?? 1;
+        const sDelta = Math.round((qBase / sFactor) * 1000) / 1000;
+
+        let newBalanceAfter: number | undefined;
+        try {
+          const updated = await StorageService.adjustStockBase(line.item_id, -qBase);
+          newBalanceAfter = updated?.current_stock_base;
+          stockRollbacks.push({ itemId: line.item_id, baseDelta: qBase });
+        } catch (stockErr) {
+          console.warn('Local stock adjustment failed:', stockErr);
+        }
+
+        const movement: StockMovement = {
+          id: createUuid(),
+          store_id: input.store_id,
+          inventory_item_id: line.item_id,
+          movement_type: 'sale',
+          quantity: -sDelta,
+          quantity_base: -qBase,
+          unit: line.unit,
+          unit_factor: line.unit_factor,
+          base_unit: line.base_unit,
+          stock_unit: line.stock_unit,
+          stock_unit_factor: line.stock_unit_factor,
+          balance_after: newBalanceAfter,
+          reference_type: 'sale',
+          reference_id: saleId,
+          notes: `POS Sale ${saleNumber}`,
+          created_by: input.created_by,
+          created_at: nowIso,
+        };
+        stockMovements.push(movement);
+      }
+    }
+
+    // 3. Optimistic Local Cache Update
+    const currentSales = this.getLocalSales(input.store_id);
+    this.saveLocalSales([newSale, ...currentSales]);
+
+    // Add activity record
+    StorageService.addActivity({
+      type: 'sale',
+      title: 'New Sale',
+      subtitle: `${resolvedItems.length} ${resolvedItems.length === 1 ? 'item' : 'items'} (${input.payment_method.toUpperCase()})`,
+      amount: newSale.total_amount,
+      timestamp: 'Just now',
+      created_at: nowMs,
+    });
+
+    // 4. Atomic Server-Side RPC or queued fallback
+    const saleItemsPayload = resolvedItems.map((li) => ({
+      id: li.id,
+      inventory_item_id: li.item_id || null,
+      product_name: li.name,
+      quantity: li.quantity,
+      unit_price: li.unit_price,
+      discount: li.discount ?? 0,
+      total: li.total,
+      unit: li.unit,
+      unit_factor: li.unit_factor,
+      base_unit: li.base_unit,
+      quantity_base: li.quantity_base,
+      stock_unit: li.stock_unit,
+      stock_unit_factor: li.stock_unit_factor,
+      sale_unit: li.sale_unit,
+      sale_unit_factor: li.sale_unit_factor,
+      expected_version: li.expected_version,
+      applied_price_type: li.applied_price_type || 'base',
+      price_tier_id: li.price_tier_id || null,
+      original_price: li.original_price ?? li.unit_price,
+      override_reason: li.override_reason || null,
+      override_by: li.override_by || null,
+      margin_percent: li.margin_percent ?? null,
+    }));
+
+    if (isSupabaseConfigured) {
+      try {
+        const supabase = getSupabase();
+        if (supabase) {
+          let attempts = 0;
+          const maxAttempts = 3;
+          let rpcErr: any = null;
+
+          while (attempts < maxAttempts) {
+            attempts++;
+            const { error } = await supabase.rpc('post_sale_atomic', {
+              p_store_id: input.store_id,
+              p_sale_id: saleId,
+              p_sale_number: saleNumber,
+              p_payment_method: input.payment_method,
+              p_items: saleItemsPayload,
+              p_idempotency_key: idempotencyKey,
+              p_created_by: input.created_by || null,
+              p_created_at: nowIso,
+              p_offline_ticket: input.offline_ticket || null,
+            });
+
+            rpcErr = error;
+            if (!rpcErr) {
+              break;
+            }
+
+            // Retry on transient serialization conflict (40001) or deadlock detected (40P01)
+            if ((rpcErr.code === '40001' || rpcErr.code === '40P01') && attempts < maxAttempts) {
+              const backoffMs = 50 * Math.pow(2, attempts - 1) + Math.random() * 25;
+              console.warn(`Transient concurrency error (${rpcErr.code}), retrying attempt ${attempts + 1}/${maxAttempts} in ${backoffMs.toFixed(0)}ms`);
+              await new Promise((resolve) => setTimeout(resolve, backoffMs));
+              continue;
+            }
+
+            break;
+          }
+
+          if (rpcErr) {
+            // Check for business rule errors (concurrency conflict, invariant failure, unauthorized access, or missing record)
+            if (
+              rpcErr.code === '40001' ||
+              rpcErr.code === '40P01' ||
+              rpcErr.code === '23514' ||
+              rpcErr.code === '42501' ||
+              rpcErr.code === '02000' ||
+              rpcErr.code === '23503' ||
+              rpcErr.code === '23505'
+            ) {
+              // Roll back local optimistic state
+              for (const rb of stockRollbacks) {
+                await StorageService.adjustStockBase(rb.itemId, rb.baseDelta);
+              }
+              this.saveLocalSales(currentSales);
+              throw new Error(`Sale aborted by database: ${rpcErr.message}`);
+            }
+
+            console.warn('post_sale_atomic RPC failed or not installed, falling back to offline queue:', rpcErr.message);
+            // Fallback: enqueue mutations for durable sync
+            mutationQueue.enqueue('INSERT', 'sales', toDbSaleRow(newSale), newSale.id);
+            for (const item of resolvedItems) {
+              mutationQueue.enqueue('INSERT', 'sale_items', toDbSaleItemRow(item, saleId, input.store_id), item.id || createUuid());
+            }
+            for (const sm of stockMovements) {
+              mutationQueue.enqueue('INSERT', 'stock_movements', toDbMovementRow(sm), sm.id);
+            }
+          }
+        }
+      } catch (err: any) {
+        if (err.message?.includes('Sale aborted by database')) {
+          throw err;
+        }
+        console.warn('Network issue during sale submission, enqueuing for offline sync:', err);
+        mutationQueue.enqueue('INSERT', 'sales', toDbSaleRow(newSale), newSale.id);
+        for (const item of resolvedItems) {
+          mutationQueue.enqueue('INSERT', 'sale_items', toDbSaleItemRow(item, saleId, input.store_id), item.id || createUuid());
+        }
+        for (const sm of stockMovements) {
+          mutationQueue.enqueue('INSERT', 'stock_movements', toDbMovementRow(sm), sm.id);
+        }
+      }
+    } else {
+      // Offline mode without remote Supabase
+      mutationQueue.enqueue('INSERT', 'sales', toDbSaleRow(newSale), newSale.id);
+      for (const item of resolvedItems) {
+        mutationQueue.enqueue('INSERT', 'sale_items', toDbSaleItemRow(item, saleId, input.store_id), item.id || createUuid());
+      }
+      for (const sm of stockMovements) {
+        mutationQueue.enqueue('INSERT', 'stock_movements', toDbMovementRow(sm), sm.id);
+      }
+    }
+
+    return newSale;
+  }
+}

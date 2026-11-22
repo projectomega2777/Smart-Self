@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { LanguageProvider } from '@/context/LanguageContext';
+import { ToastProvider } from '@/context/ToastContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { InventoryProvider } from '@/context/InventoryContext';
 import { ClientShell } from '@/components/ClientShell';
@@ -38,6 +39,15 @@ const themeBootstrapScript = `
       document.documentElement.classList.remove('dark');
     }
   } catch(e) {}
+  try {
+    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(function(regs) {
+          for (var i = 0; i < regs.length; i++) { regs[i].unregister(); }
+        }).catch(function() {});
+      }
+    }
+  } catch(e) {}
 })();
 `;
 
@@ -54,11 +64,13 @@ export default function RootLayout({
       <body className="bg-slate-50 dark:bg-slate-950 min-h-screen text-slate-900 dark:text-slate-100 antialiased font-sans">
         <ThemeProvider>
           <LanguageProvider>
-            <AuthProvider>
-              <InventoryProvider>
-                <ClientShell>{children}</ClientShell>
-              </InventoryProvider>
-            </AuthProvider>
+            <ToastProvider>
+              <AuthProvider>
+                <InventoryProvider>
+                  <ClientShell>{children}</ClientShell>
+                </InventoryProvider>
+              </AuthProvider>
+            </ToastProvider>
           </LanguageProvider>
         </ThemeProvider>
       </body>

@@ -27,11 +27,38 @@ export function PwaInstallPrompt() {
 
     window.addEventListener('beforeinstallprompt', handler);
 
-    // Register service worker if supported
-    if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
-      navigator.serviceWorker.register('/sw.js').catch((err) => {
-        console.warn('SW registration failed:', err);
-      });
+    // Service worker handling: strictly disable & unregister on localhost/development
+    if ('serviceWorker' in navigator) {
+      const isLocalHost =
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1' ||
+        window.location.hostname === '[::1]' ||
+        process.env.NODE_ENV !== 'production';
+
+      if (isLocalHost) {
+        // Safely unregister any existing service worker on development host
+        navigator.serviceWorker.getRegistrations().then((registrations) => {
+          for (const registration of registrations) {
+            registration.unregister();
+          }
+        }).catch(() => {});
+
+        // Safely clear old PWA caches on development host
+        if ('caches' in window) {
+          caches.keys().then((names) => {
+            for (const name of names) {
+              if (name.startsWith('kirana-')) {
+                caches.delete(name);
+              }
+            }
+          }).catch(() => {});
+        }
+      } else {
+        // Production registration on actual deployed domain
+        navigator.serviceWorker.register('/sw.js').catch((err) => {
+          console.warn('SW registration failed:', err);
+        });
+      }
     }
 
     return () => {
