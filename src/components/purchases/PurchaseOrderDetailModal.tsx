@@ -29,6 +29,7 @@ import {
 } from '@/lib/types';
 import { useAuth } from '@/context/AuthContext';
 import { triggerHaptic } from '@/lib/utils';
+import { formatCurrency } from '@/lib/currency';
 
 interface PurchaseOrderDetailModalProps {
   order: PurchaseOrder | null;
@@ -322,13 +323,13 @@ export function PurchaseOrderDetailModal({
                           </span>
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono text-[#1E293B] dark:text-slate-200">
-                          ₹{Number(item.unit_price).toFixed(2)}
+                          {formatCurrency(Number(item.unit_price))}
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono text-slate-400">
-                          {Number(item.discount) > 0 ? `₹${Number(item.discount).toFixed(2)}` : '—'}
+                          {Number(item.discount) > 0 ? formatCurrency(Number(item.discount)) : '—'}
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono font-bold text-[#1E293B] dark:text-white">
-                          ₹{Number(item.total).toFixed(2)}
+                          {formatCurrency(Number(item.total))}
                         </td>
                       </tr>
                     );
@@ -344,14 +345,14 @@ export function PurchaseOrderDetailModal({
               <div className="flex justify-between text-[#64748B] dark:text-slate-400">
                 <span>Subtotal:</span>
                 <span className="font-mono text-[#1E293B] dark:text-white">
-                  ₹{Number(order.subtotal).toFixed(2)}
+                  {formatCurrency(Number(order.subtotal))}
                 </span>
               </div>
               {Number(order.tax_amount) > 0 && (
                 <div className="flex justify-between text-[#64748B] dark:text-slate-400">
                   <span>GST / Tax:</span>
                   <span className="font-mono text-[#1E293B] dark:text-white">
-                    +₹{Number(order.tax_amount).toFixed(2)}
+                    +{formatCurrency(Number(order.tax_amount))}
                   </span>
                 </div>
               )}
@@ -359,14 +360,14 @@ export function PurchaseOrderDetailModal({
                 <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
                   <span>Discount:</span>
                   <span className="font-mono">
-                    -₹{Number(order.discount_amount).toFixed(2)}
+                    -{formatCurrency(Number(order.discount_amount))}
                   </span>
                 </div>
               )}
               <div className="flex justify-between items-center pt-2 border-t border-slate-200 dark:border-slate-700 font-bold text-sm text-[#1E293B] dark:text-white">
                 <span>Total Amount:</span>
                 <span className="text-[#14532D] dark:text-emerald-400 font-mono text-base">
-                  ₹{Number(order.total_amount).toFixed(2)}
+                  {formatCurrency(Number(order.total_amount))}
                 </span>
               </div>
             </div>

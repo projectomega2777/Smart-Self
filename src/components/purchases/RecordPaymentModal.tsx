@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import {
   X,
   CreditCard,
-  DollarSign,
+  IndianRupee,
   Calendar,
   FileText,
   Loader2,
@@ -20,6 +20,7 @@ import {
   Supplier,
 } from '@/lib/types';
 import { triggerHaptic } from '@/lib/utils';
+import { formatCurrency } from '@/lib/currency';
 
 interface RecordPaymentModalProps {
   invoice: PurchaseInvoice | null;
@@ -171,13 +172,13 @@ export function RecordPaymentModal({
             <div className="flex items-center justify-between text-xs">
               <span className="text-[#64748B] dark:text-slate-400">Total Invoice Value</span>
               <span className="font-semibold text-[#1E293B] dark:text-white">
-                ₹{Number(invoice.total_amount).toFixed(2)}
+                {formatCurrency(Number(invoice.total_amount))}
               </span>
             </div>
             <div className="flex items-center justify-between text-xs">
               <span className="text-[#64748B] dark:text-slate-400">Already Paid</span>
               <span className="text-emerald-700 dark:text-emerald-400 font-medium">
-                ₹{Number(invoice.amount_paid || 0).toFixed(2)}
+                {formatCurrency(Number(invoice.amount_paid || 0))}
               </span>
             </div>
             <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between">
@@ -185,7 +186,7 @@ export function RecordPaymentModal({
                 Remaining Balance
               </span>
               <span className="text-sm font-bold text-[#14532D] dark:text-emerald-400">
-                ₹{remainingBalance.toFixed(2)}
+                {formatCurrency(remainingBalance)}
               </span>
             </div>
           </div>
@@ -224,7 +225,7 @@ export function RecordPaymentModal({
                       : 'bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[#1E293B] dark:text-slate-200 border-slate-200 dark:border-slate-700'
                   }`}
                 >
-                  <span>50% (₹{(remainingBalance / 2).toFixed(0)})</span>
+                  <span>50% ({formatCurrency(remainingBalance / 2)})</span>
                 </button>
 
                 <button
@@ -374,8 +375,7 @@ export function RecordPaymentModal({
                 <>
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>
-                    Record ₹
-                    {Number(amount) > 0 ? Number(amount).toFixed(2) : '0.00'}
+                    Record {formatCurrency(Number(amount) || 0)}
                   </span>
                 </>
               )}

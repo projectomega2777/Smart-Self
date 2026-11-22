@@ -19,6 +19,7 @@ import {
   Supplier,
 } from '@/lib/types';
 import { triggerHaptic } from '@/lib/utils';
+import { formatCurrency } from '@/lib/currency';
 
 interface InvoiceFormModalProps {
   isOpen: boolean;
@@ -257,7 +258,7 @@ export function InvoiceFormModal({
                 <option value="">None / Direct Invoice</option>
                 {supplierPos.map((po) => (
                   <option key={po.id} value={po.id}>
-                    {po.po_number} — ₹{Number(po.total_amount).toFixed(2)} ({po.status})
+                    {po.po_number} — {formatCurrency(Number(po.total_amount))} ({po.status})
                   </option>
                 ))}
               </select>
@@ -378,7 +379,7 @@ export function InvoiceFormModal({
                 Grand Total Invoice Amount
               </span>
               <span className="text-base font-bold text-[#14532D] dark:text-emerald-400">
-                ₹{totalAmount.toFixed(2)}
+                {formatCurrency(totalAmount)}
               </span>
             </div>
           </div>

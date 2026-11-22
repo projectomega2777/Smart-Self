@@ -13,7 +13,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Building,
-  DollarSign,
+  IndianRupee,
 } from 'lucide-react';
 import {
   InvoicePaymentStatus,
@@ -22,6 +22,7 @@ import {
 } from '@/lib/types';
 import { useAuth } from '@/context/AuthContext';
 import { triggerHaptic } from '@/lib/utils';
+import { formatCurrency } from '@/lib/currency';
 
 interface InvoiceListProps {
   invoices: PurchaseInvoice[];
@@ -146,7 +147,7 @@ export function InvoiceList({
             Total Invoiced
           </span>
           <span className="text-xl font-bold text-[#1E293B] dark:text-white mt-1 block">
-            ₹{totalInvoiced.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+            {formatCurrency(totalInvoiced)}
           </span>
           <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 block">
             Across {invoices.length} recorded bills
@@ -158,7 +159,7 @@ export function InvoiceList({
             Amount Paid
           </span>
           <span className="text-xl font-bold text-emerald-700 dark:text-emerald-400 mt-1 block">
-            ₹{totalPaid.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+            {formatCurrency(totalPaid)}
           </span>
           <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 block">
             Total settled payments
@@ -174,7 +175,7 @@ export function InvoiceList({
               totalOutstanding > 0 ? 'text-amber-700' : 'text-[#1E293B] dark:text-white'
             }`}
           >
-            ₹{totalOutstanding.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+            {formatCurrency(totalOutstanding)}
           </span>
           <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 block">
             {unpaidCount} bills with pending balance
@@ -366,14 +367,11 @@ export function InvoiceList({
                   <div className="text-left sm:text-right">
                     <div className="text-xs text-[#64748B] dark:text-slate-400">Total Bill</div>
                     <div className="text-sm font-bold text-[#1E293B] dark:text-white">
-                      ₹{total.toLocaleString('en-IN', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
+                      {formatCurrency(total)}
                     </div>
                     {balance > 0 ? (
                       <div className="text-[11px] font-semibold text-red-600 dark:text-red-400">
-                        ₹{balance.toFixed(2)} due
+                        {formatCurrency(balance)} due
                       </div>
                     ) : (
                       <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">

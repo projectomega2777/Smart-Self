@@ -23,6 +23,7 @@ import {
 } from '@/lib/types';
 import { triggerHaptic } from '@/lib/utils';
 import { formatQuantity } from '@/lib/quantity';
+import { formatCurrency } from '@/lib/currency';
 import { UNIT_OPTIONS } from '@/lib/categories';
 
 interface PurchaseOrderFormModalProps {
@@ -532,7 +533,7 @@ export function PurchaseOrderFormModal({
                             />
                           </td>
                           <td className="py-2 px-3 text-right font-mono font-bold text-[#1E293B] dark:text-white">
-                            ₹{item.total.toFixed(2)}
+                            {formatCurrency(item.total)}
                           </td>
                           <td className="py-2 px-2 text-center">
                             <button
@@ -572,7 +573,7 @@ export function PurchaseOrderFormModal({
               <div className="flex justify-between text-[#64748B] dark:text-slate-400">
                 <span>Items Subtotal:</span>
                 <span className="font-mono font-semibold text-[#1E293B] dark:text-white">
-                  ₹{subtotal.toFixed(2)}
+                  {formatCurrency(subtotal)}
                 </span>
               </div>
 
@@ -607,7 +608,7 @@ export function PurchaseOrderFormModal({
               <div className="flex justify-between items-center pt-2 border-t border-slate-200 dark:border-slate-700 font-bold text-sm text-[#1E293B] dark:text-white">
                 <span>Total Estimated Cost:</span>
                 <span className="text-[#14532D] dark:text-emerald-400 font-mono text-base">
-                  ₹{grandTotal.toFixed(2)}
+                  {formatCurrency(grandTotal)}
                 </span>
               </div>
             </div>

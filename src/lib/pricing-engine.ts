@@ -72,7 +72,7 @@ export const DEFAULT_STORE_POLICY: StorePricingPolicy = {
   max_manual_discount_percent: 20.0,
   enforce_cost_price_floor: true,
   min_margin_percent: 0.0,
-  allow_cashier_override: true,
+  allow_cashier_override: false,
 };
 
 export class PricingEngine {
@@ -262,8 +262,8 @@ export class PricingEngine {
 
     // Guardrail validations for unprivileged cashiers
     if (!isPrivileged) {
-      // 7.0 Cashier manual override permission check
-      if (appliedPriceType === 'manual_override' && policy.allow_cashier_override === false) {
+      // 7.0 Cashier manual override permission check (fail closed if policy is missing or disabled)
+      if (appliedPriceType === 'manual_override' && (!options.policy || options.policy.allow_cashier_override === false)) {
         throw new Error(
           'Cashiers are not permitted to manually override prices without manager authorization'
         );

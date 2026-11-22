@@ -138,12 +138,12 @@ export function SupplierPoGeneratorModal({
 
     poItems.forEach((it, idx) => {
       msg += `${idx + 1}. *${it.name}*\n`;
-      msg += `   • Quantity: *${it.order_qty} ${it.unit}* @ ₹${it.unit_cost}/${it.unit}\n`;
-      msg += `   • Subtotal: ₹${it.total_cost}\n`;
+      msg += `   • Quantity: *${it.order_qty} ${it.unit}* @ ${formatCurrency(it.unit_cost)}/${it.unit}\n`;
+      msg += `   • Subtotal: ${formatCurrency(it.total_cost)}\n`;
     });
 
     msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
-    msg += `💰 *${t('po.totalAmount')} ₹${totalPoAmount}*\n`;
+    msg += `💰 *${t('po.totalAmount')} ${formatCurrency(totalPoAmount)}*\n`;
     msg += `🚚 *Note:* ${deliveryNote}\n\n`;
     msg += `Please confirm receipt and expected delivery. Thank you!`;
 
@@ -239,7 +239,7 @@ export function SupplierPoGeneratorModal({
                 ))}
               </select>
               <div className="text-[11px] text-slate-500 mt-1">
-                {distributor.minOrderValue ? `Min Order: ₹${distributor.minOrderValue} • ` : ''}Delivery: {distributor.deliveryDays}
+                {distributor.minOrderValue ? `Min Order: ${formatCurrency(distributor.minOrderValue)} • ` : ''}Delivery: {distributor.deliveryDays}
               </div>
             </div>
 

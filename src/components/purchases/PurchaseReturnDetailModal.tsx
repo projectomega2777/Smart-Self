@@ -13,7 +13,7 @@ import {
   AlertCircle,
   Trash2,
   Loader2,
-  DollarSign,
+  IndianRupee,
   Truck,
 } from 'lucide-react';
 import {
@@ -25,6 +25,7 @@ import {
 } from '@/lib/types';
 import { useAuth } from '@/context/AuthContext';
 import { triggerHaptic } from '@/lib/utils';
+import { formatCurrency } from '@/lib/currency';
 
 interface PurchaseReturnDetailModalProps {
   returnRecord: PurchaseReturn | null;
@@ -242,10 +243,10 @@ export function PurchaseReturnDetailModal({
                         {item.quantity}
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono text-[#1E293B] dark:text-slate-200">
-                        ₹{Number(item.unit_price).toFixed(2)}
+                        {formatCurrency(Number(item.unit_price))}
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono font-bold text-[#1E293B] dark:text-white">
-                        ₹{(Number(item.quantity) * Number(item.unit_price)).toFixed(2)}
+                        {formatCurrency(Number(item.quantity) * Number(item.unit_price))}
                       </td>
                       <td className="py-2.5 px-3">
                         <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-750 text-[#64748B] dark:text-slate-300 border border-slate-200 dark:border-slate-600">
@@ -265,7 +266,7 @@ export function PurchaseReturnDetailModal({
               Total Return Credit Claim
             </span>
             <span className="text-base font-bold text-[#14532D] dark:text-emerald-400">
-              ₹{Number(returnRecord.total_amount).toFixed(2)}
+              {formatCurrency(Number(returnRecord.total_amount))}
             </span>
           </div>
 

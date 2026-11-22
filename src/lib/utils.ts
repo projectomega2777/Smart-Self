@@ -1,18 +1,14 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { ExpiryStatus, InventoryItem, ItemStatusInfo } from './types';
+import { formatCurrency as formatCurrencyStandard, formatINR as formatINRStandard } from './currency';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
+export const formatCurrency = formatCurrencyStandard;
+export const formatINR = formatINRStandard;
 
 export function calculateDaysUntilExpiry(expiryDateStr?: string): number {
   if (!expiryDateStr) return 999;

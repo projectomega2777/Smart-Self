@@ -17,7 +17,7 @@ import {
   CreditCard,
   PackageCheck,
   Package,
-  DollarSign,
+  IndianRupee,
   ChevronRight,
   ShieldCheck,
 } from 'lucide-react';
@@ -29,6 +29,7 @@ import {
   Supplier,
 } from '@/lib/types';
 import { triggerHaptic } from '@/lib/utils';
+import { formatCurrency } from '@/lib/currency';
 
 interface PurchasesOverviewProps {
   orders: PurchaseOrder[];
@@ -195,7 +196,7 @@ export function PurchasesOverview({
           id: `pay-${p.id}`,
           type: 'payment',
           timestamp: p.created_at || p.payment_date,
-          title: `Payment ₹${Number(p.amount).toFixed(2)}`,
+          title: `Payment ${formatCurrency(Number(p.amount))}`,
           description: `Paid via ${p.payment_method.toUpperCase()} for ${inv.invoice_number}`,
           amount: Number(p.amount),
           onClick: () => onSelectInvoice(inv),
@@ -239,7 +240,7 @@ export function PurchasesOverview({
             Total Purchases
           </span>
           <span className="text-xl font-bold text-[#1E293B] dark:text-white mt-1 block">
-            ₹{totalPurchasesVolume.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+            {formatCurrency(totalPurchasesVolume)}
           </span>
           <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 block">
             Across {orders.length} total orders
@@ -255,7 +256,7 @@ export function PurchasesOverview({
             <TrendingUp className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
           </div>
           <span className="text-xl font-bold text-[#14532D] dark:text-emerald-400 mt-1 block">
-            ₹{purchasesThisMonth.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+            {formatCurrency(purchasesThisMonth)}
           </span>
           <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 block">
             Current calendar month
@@ -295,7 +296,7 @@ export function PurchasesOverview({
               totalOutstanding > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-[#1E293B] dark:text-white'
             }`}
           >
-            ₹{totalOutstanding.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+            {formatCurrency(totalOutstanding)}
           </span>
           <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 block">
             Unpaid vendor balances
@@ -311,7 +312,7 @@ export function PurchasesOverview({
             <RotateCcw className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
           </div>
           <span className="text-xl font-bold text-[#1E293B] dark:text-white mt-1 block">
-            ₹{totalReturnsValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+            {formatCurrency(totalReturnsValue)}
           </span>
           <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 block">
             {returns.length} return claims filed
@@ -383,9 +384,7 @@ export function PurchasesOverview({
                         <span>{entry.orderCount} orders</span>
                         <span>·</span>
                         <span>
-                          ₹{entry.totalOrderVolume.toLocaleString('en-IN', {
-                            maximumFractionDigits: 0,
-                          })} vol
+                          {formatCurrency(entry.totalOrderVolume)} vol
                         </span>
                       </div>
                     </div>
@@ -400,10 +399,7 @@ export function PurchasesOverview({
                         entry.dues > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
                       }`}
                     >
-                      ₹{entry.dues.toLocaleString('en-IN', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
+                      {formatCurrency(entry.dues)}
                     </span>
                   </div>
                 </div>
@@ -581,10 +577,7 @@ export function PurchasesOverview({
 
                   {act.amount !== undefined && (
                     <div className="font-mono font-bold text-xs text-[#1E293B] dark:text-white shrink-0">
-                      ₹{act.amount.toLocaleString('en-IN', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
+                      {formatCurrency(act.amount)}
                     </div>
                   )}
                 </div>

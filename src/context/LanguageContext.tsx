@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { en, TranslationKeys } from '@/locales/en';
 import { hi } from '@/locales/hi';
+import { formatINR } from '@/lib/currency';
 
 export type LanguageCode = 'en' | 'hi';
 
@@ -105,15 +106,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   const formatCurrency = useCallback(
     (value: number): string => {
-      const locale = language === 'hi' ? 'hi-IN' : 'en-IN';
-      return new Intl.NumberFormat(locale, {
-        style: 'currency',
-        currency: 'INR',
-        maximumFractionDigits: 2,
-        minimumFractionDigits: 2,
-      }).format(value);
+      return formatINR(value);
     },
-    [language]
+    []
   );
 
   const formatDate = useCallback(

@@ -21,6 +21,7 @@ import {
 } from '@/lib/types';
 import { triggerHaptic } from '@/lib/utils';
 import { formatQuantity } from '@/lib/quantity';
+import { formatCurrency } from '@/lib/currency';
 
 interface PurchaseReturnFormModalProps {
   isOpen: boolean;
@@ -353,7 +354,7 @@ export function PurchaseReturnFormModal({
                 <option value="">None / Direct Return</option>
                 {supplierPos.map((po) => (
                   <option key={po.id} value={po.id}>
-                    {po.po_number} — ₹{Number(po.total_amount).toFixed(2)}
+                    {po.po_number} — {formatCurrency(Number(po.total_amount))}
                   </option>
                 ))}
               </select>
@@ -564,7 +565,7 @@ export function PurchaseReturnFormModal({
               Total Return Credit Value
             </span>
             <span className="text-base font-bold text-[#14532D] dark:text-emerald-400">
-              ₹{totalReturnValue.toFixed(2)}
+              {formatCurrency(totalReturnValue)}
             </span>
           </div>
 

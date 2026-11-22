@@ -26,6 +26,7 @@ import {
 } from '@/lib/types';
 import { useAuth } from '@/context/AuthContext';
 import { triggerHaptic } from '@/lib/utils';
+import { formatCurrency } from '@/lib/currency';
 
 interface InvoiceDetailModalProps {
   invoice: PurchaseInvoice | null;
@@ -261,19 +262,19 @@ export function InvoiceDetailModal({
               <div>
                 <span className="text-[10px] text-[#64748B] dark:text-slate-400 block">Total Bill</span>
                 <span className="text-xs font-bold text-[#1E293B] dark:text-white">
-                  ₹{totalAmount.toFixed(2)}
+                  {formatCurrency(totalAmount)}
                 </span>
               </div>
               <div>
                 <span className="text-[10px] text-emerald-700 dark:text-emerald-400 block">Paid So Far</span>
                 <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                  ₹{amountPaid.toFixed(2)}
+                  {formatCurrency(amountPaid)}
                 </span>
               </div>
               <div>
                 <span className="text-[10px] text-red-600 dark:text-red-400 block">Due Balance</span>
                 <span className="text-xs font-bold text-red-600 dark:text-red-400">
-                  ₹{remainingBalance.toFixed(2)}
+                  {formatCurrency(remainingBalance)}
                 </span>
               </div>
             </div>
@@ -284,19 +285,19 @@ export function InvoiceDetailModal({
             <div className="flex items-center justify-between text-xs">
               <span className="text-[#64748B] dark:text-slate-400">Subtotal (Taxable Value)</span>
               <span className="font-mono text-[#1E293B] dark:text-white">
-                ₹{Number(invoice.subtotal).toFixed(2)}
+                {formatCurrency(Number(invoice.subtotal))}
               </span>
             </div>
             <div className="flex items-center justify-between text-xs">
               <span className="text-[#64748B] dark:text-slate-400">GST / Taxes</span>
               <span className="font-mono text-[#1E293B] dark:text-white">
-                ₹{Number(invoice.tax_amount).toFixed(2)}
+                {formatCurrency(Number(invoice.tax_amount))}
               </span>
             </div>
             <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs font-bold">
               <span className="text-[#1E293B] dark:text-white">Invoice Total</span>
               <span className="text-sm font-mono text-[#14532D] dark:text-emerald-400">
-                ₹{totalAmount.toFixed(2)}
+                {formatCurrency(totalAmount)}
               </span>
             </div>
           </div>
@@ -357,7 +358,7 @@ export function InvoiceDetailModal({
                       </span>
                       <div>
                         <div className="font-semibold text-[#1E293B] dark:text-white">
-                          ₹{Number(p.amount).toFixed(2)}
+                          {formatCurrency(Number(p.amount))}
                         </div>
                         <div className="text-[10px] text-[#64748B] dark:text-slate-400">
                           {new Date(p.payment_date).toLocaleDateString('en-IN', {
@@ -486,7 +487,7 @@ export function InvoiceDetailModal({
                 className="h-8 px-3.5 rounded-lg bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-xs font-semibold text-white flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors"
               >
                 <CreditCard className="w-3.5 h-3.5" />
-                <span>Record Payment (₹{remainingBalance.toFixed(0)})</span>
+                <span>Record Payment ({formatCurrency(remainingBalance)})</span>
               </button>
             )}
           </div>

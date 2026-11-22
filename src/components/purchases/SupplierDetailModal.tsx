@@ -19,6 +19,7 @@ import {
 import { Supplier } from '@/lib/types';
 import { useAuth } from '@/context/AuthContext';
 import { triggerHaptic } from '@/lib/utils';
+import { formatCurrency } from '@/lib/currency';
 
 interface SupplierDetailModalProps {
   supplier: Supplier | null;
@@ -164,7 +165,7 @@ export function SupplierDetailModal({
                     outstandingBalance > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
                   }`}
                 >
-                  ₹{outstandingBalance.toFixed(2)}
+                  {formatCurrency(outstandingBalance)}
                 </span>
               </div>
               <div className="flex items-center gap-1.5">

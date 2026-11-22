@@ -45,6 +45,7 @@ const { mutationQueue } = await import('../../src/lib/mutation-queue.ts');
 const { StorageService } = await import('../../src/lib/storage.ts');
 const { setSupabaseInstance } = await import('../../src/lib/supabase.ts');
 const { PricingEngine } = await import('../../src/lib/pricing-engine.ts');
+const { formatINR, formatCurrency, toPaise, fromPaise, addMoney, subtractMoney, multiplyMoney, calculateLineTotalPaise, CURRENCY_CODE, CURRENCY_SYMBOL, DEFAULT_CURRENCY_LOCALE } = await import('../../src/lib/currency.ts');
 
 const MIGRATIONS = [
   '20261119_unit_aware_foundation.sql',
@@ -56,6 +57,7 @@ const MIGRATIONS = [
   '20261123_phase4_3_final_security_hardening.sql',
   '20261124_phase_4_4_security_hardening.sql',
   '20261125_phase_4_4_1_security_corrections.sql',
+  '20261126_phase_4_4_1_security_closure.sql',
 ];
 
 const STORE_A = '11111111-1111-4111-8111-111111111111';
@@ -742,6 +744,113 @@ test('Phase 4.4.1 Security Remediation & Engineering Verification Suite', async 
           /Cashiers are not permitted to manually override/i
         );
       });
+
+      await tSub.test('B5: Fail-closed pricing override denial when policy is missing or undefined', async () => {
+        // 1. In PricingEngine: undefined policy defaults to allow_cashier_override: false
+        const mockItem = {
+          id: ITEM_RICE_KG_A,
+          store_id: STORE_A,
+          name: 'Basmati Rice',
+          unit: 'kg',
+          base_unit: 'g',
+          stock_unit_factor: 1000,
+          selling_price: 100,
+          cost_price: 70,
+        };
+
+        assert.throws(
+          () => {
+            PricingEngine.evaluateLinePrice(1, 'kg', mockItem, {
+              userRole: 'cashier',
+              manualOverride: { unitPrice: 95, reason: 'Valid reason' },
+            });
+          },
+          /Cashiers are not permitted to manually override/i
+        );
+
+        // 2. In DB: Delete store pricing policy for Store A, cashier override attempt must fail-closed
+        await db.query(`DELETE FROM public.store_pricing_policies WHERE store_id = $1`, [STORE_A]);
+
+        // 2a. Catalog item override by cashier: fails closed requiring manager override authorization (23514)
+        const saleId = '00000000-0000-4000-8000-000000000105';
+        const catalogOverridePayload = [
+          {
+            product_name: 'Basmati Rice',
+            inventory_item_id: ITEM_RICE_KG_A,
+            quantity: 1,
+            unit_price: 100,
+            discount: 10,
+            total: 90,
+            unit: 'kg',
+            unit_factor: 1000,
+            base_unit: 'g',
+            stock_unit: 'kg',
+            stock_unit_factor: 1000,
+            sale_unit: 'kg',
+            sale_unit_factor: 1000,
+            applied_price_type: 'manual_override',
+            override_reason: 'Missing policy test',
+            override_by: CASHIER_USER_ID,
+          },
+        ];
+
+        await asRole(db, 'authenticated', CASHIER_USER_ID, async () => {
+          await assert.rejects(
+            async () => {
+              await db.query(
+                `SELECT public.post_sale_atomic($1::uuid, $2::uuid, 'SALE-B5-MISSING-POLICY', 'cash', $3::jsonb)`,
+                [STORE_A, saleId, JSON.stringify(catalogOverridePayload)]
+              );
+            },
+            (err) => {
+              assert.equal(err.code, '23514');
+              assert.match(err.message, /Manager override authorization required/i);
+              return true;
+            }
+          );
+        });
+
+        // 2b. Custom item override by cashier: fails closed rejecting cashier override without policy (42501)
+        const customSaleId = '00000000-0000-4000-8000-000000000106';
+        const customOverridePayload = [
+          {
+            product_name: 'Custom Loose Grain',
+            inventory_item_id: null,
+            quantity: 1,
+            unit_price: 50,
+            discount: 10,
+            total: 40,
+            unit: 'kg',
+            unit_factor: 1000,
+            base_unit: 'g',
+            applied_price_type: 'manual_override',
+            override_reason: 'Custom missing policy test',
+            override_by: CASHIER_USER_ID,
+          },
+        ];
+
+        await asRole(db, 'authenticated', CASHIER_USER_ID, async () => {
+          await assert.rejects(
+            async () => {
+              await db.query(
+                `SELECT public.post_sale_atomic($1::uuid, $2::uuid, 'SALE-B5-CUSTOM-POLICY', 'cash', $3::jsonb)`,
+                [STORE_A, customSaleId, JSON.stringify(customOverridePayload)]
+              );
+            },
+            (err) => {
+              assert.equal(err.code, '42501');
+              assert.match(err.message, /Cashiers are not permitted to manually override prices without manager authorization/i);
+              return true;
+            }
+          );
+        });
+
+        // Restore default policy for Store A
+        await db.query(`
+          INSERT INTO public.store_pricing_policies (store_id, max_manual_discount_percent, enforce_cost_price_floor, min_margin_percent, allow_cashier_override)
+          VALUES ($1, 15, true, 5, true)
+        `, [STORE_A]);
+      });
     } finally {
       await db.close();
     }
@@ -1023,6 +1132,44 @@ test('Phase 4.4.1 Security Remediation & Engineering Verification Suite', async 
           );
         });
       });
+
+      await tSub.test('E4: Verify cancellation_idempotency RLS and absence of leftover permissive policies', async () => {
+        // Verify RLS enabled and forced on private.cancellation_idempotency
+        const rlsCheck = await db.query(`
+          SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
+          FROM pg_class c
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'private' AND c.relname = 'cancellation_idempotency';
+        `);
+        assert.equal(rlsCheck.rows.length, 1);
+        assert.equal(rlsCheck.rows[0].relrowsecurity, true, 'RLS must be enabled on private.cancellation_idempotency');
+        assert.equal(rlsCheck.rows[0].relforcerowsecurity, true, 'RLS must be forced on private.cancellation_idempotency');
+
+        // Verify direct access to private.cancellation_idempotency is denied for authenticated and anon
+        await asRole(db, 'authenticated', CASHIER_USER_ID, async () => {
+          await assert.rejects(
+            async () => {
+              await db.query(`SELECT * FROM private.cancellation_idempotency`);
+            },
+            (err) => err.code === '42501' || err.message?.includes('permission denied')
+          );
+        });
+
+        // Verify absence of leftover permissive policies on sales and sale_items
+        const permissivePolicies = await db.query(`
+          SELECT policyname, tablename
+          FROM pg_policies
+          WHERE schemaname = 'public'
+            AND tablename IN ('sales', 'sale_items')
+            AND policyname IN (
+              'sales_insert_policy',
+              'sales_delete_policy',
+              'sale_items_insert_policy',
+              'sale_items_delete_policy'
+            );
+        `);
+        assert.equal(permissivePolicies.rows.length, 0, 'No leftover legacy permissive policies should exist');
+      });
     } finally {
       await db.close();
     }
@@ -1167,6 +1314,72 @@ test('Phase 4.4.1 Security Remediation & Engineering Verification Suite', async 
           }
         );
       });
+
+      await tSub.test('F6: Missing inventory record causes cancellation transaction rollback (02000)', async () => {
+        const saleIdF6 = '00000000-0000-4000-8000-000000000309';
+        const tempItemId = '00000000-0000-4000-8000-000000000399';
+
+        // Insert temporary inventory item
+        await db.query(`
+          INSERT INTO public.inventory_items (id, store_id, name, category, unit, base_unit, current_stock, current_stock_base, min_stock_threshold, cost_price, selling_price)
+          VALUES ($1, $2, 'Temp Cancel Item', 'Misc', 'pcs', 'pcs', 10, 10, 2, 10, 20)
+        `, [tempItemId, STORE_A]);
+
+        // Post sale for this item
+        await asRole(db, 'authenticated', CASHIER_USER_ID, async () => {
+          await db.query(
+            `SELECT public.post_sale_atomic($1::uuid, $2::uuid, 'SALE-F-TEMP', 'cash', $3::jsonb)`,
+            [
+              STORE_A,
+              saleIdF6,
+              JSON.stringify([
+                {
+                  product_name: 'Temp Cancel Item',
+                  inventory_item_id: tempItemId,
+                  quantity: 2,
+                  unit_price: 20,
+                  total: 40,
+                  unit: 'pcs',
+                  unit_factor: 1,
+                  base_unit: 'pcs',
+                  stock_unit: 'pcs',
+                  stock_unit_factor: 1,
+                  sale_unit: 'pcs',
+                  sale_unit_factor: 1,
+                },
+              ]),
+            ]
+          );
+        });
+
+        // Simulate corrupted reference: delete item and restore orphaned reference in sale_items
+        await db.query(`DELETE FROM public.stock_movements WHERE inventory_item_id = $1`, [tempItemId]);
+        await db.query(`ALTER TABLE public.sale_items DISABLE TRIGGER ALL`);
+        await db.query(`DELETE FROM public.inventory_items WHERE id = $1`, [tempItemId]);
+        await db.query(`UPDATE public.sale_items SET inventory_item_id = $1 WHERE sale_id = $2`, [tempItemId, saleIdF6]);
+        await db.query(`ALTER TABLE public.sale_items ENABLE TRIGGER ALL`);
+
+        // Attempt cancellation as manager
+        await asRole(db, 'authenticated', MANAGER_USER_ID, async () => {
+          await assert.rejects(
+            async () => {
+              await db.query(
+                `SELECT public.cancel_sale_atomic($1::uuid, $2::uuid, 'Attempt return missing item')`,
+                [STORE_A, saleIdF6]
+              );
+            },
+            (err) => {
+              assert.equal(err.code, '02000');
+              assert.match(err.message, /Cancellation incomplete: inventory items missing/i);
+              return true;
+            }
+          );
+        });
+
+        // Verify sale remains 'completed' due to atomic transaction rollback
+        const saleCheck = await db.query(`SELECT status FROM public.sales WHERE id = $1`, [saleIdF6]);
+        assert.equal(saleCheck.rows[0].status, 'completed', 'Sale status must remain completed after rolled back cancellation');
+      });
     } finally {
       await db.close();
     }
@@ -1298,6 +1511,62 @@ test('Phase 4.4.1 Security Remediation & Engineering Verification Suite', async 
     } finally {
       await db.close();
     }
+  });
+
+  // ==========================================================================
+  // SCOPE H: INR Currency Standardization and Integer Paise Arithmetic
+  // ==========================================================================
+  await t.test('Scope H: INR Currency Standardization and Integer Paise Arithmetic', async (tSub) => {
+    await tSub.test('H1: Acceptance example matrix for INR display formatting', () => {
+      // Canonical format: ₹1,23,456.78
+      assert.equal(formatINR(100), '₹100.00');
+      assert.equal(formatINR(1250.5), '₹1,250.50');
+      assert.equal(formatINR(125000), '₹1,25,000.00');
+      assert.equal(formatINR(1234567.89), '₹12,34,567.89');
+
+      // Edge cases
+      assert.equal(formatINR(0), '₹0.00');
+      assert.equal(formatINR(null), '₹0.00');
+      assert.equal(formatINR(undefined), '₹0.00');
+      assert.equal(formatINR(Number.NaN), '₹0.00');
+      assert.equal(formatINR(Infinity), '₹0.00');
+    });
+
+    await tSub.test('H2: Currency code, symbol, and locale constants', () => {
+      assert.equal(CURRENCY_CODE, 'INR');
+      assert.equal(CURRENCY_SYMBOL, '₹');
+      assert.equal(DEFAULT_CURRENCY_LOCALE, 'en-IN');
+    });
+
+    await tSub.test('H3: Integer paise arithmetic eliminates floating-point drift', () => {
+      // 0.1 + 0.2 in JS float is 0.30000000000000004
+      const floatSum = 0.1 + 0.2;
+      assert.notEqual(floatSum, 0.3); // IEEE 754 drift exists in raw float
+
+      // Integer paise conversion eliminates drift
+      assert.equal(toPaise(floatSum), 30);
+      assert.equal(toPaise(100.55), 10055);
+      assert.equal(toPaise(1234.56), 123456);
+      assert.equal(fromPaise(10055), 100.55);
+      assert.equal(fromPaise(30), 0.3);
+
+      // Add, subtract, multiply money
+      assert.equal(addMoney(10.25, 20.35), 30.60);
+      assert.equal(subtractMoney(50.00, 19.99), 30.01);
+      assert.equal(multiplyMoney(10.25, 3), 30.75);
+      assert.equal(multiplyMoney(15.99, 2), 31.98);
+
+      // Line total paise helper
+      assert.equal(calculateLineTotalPaise(3, 10.25, 0), 30.75);
+      assert.equal(calculateLineTotalPaise(2, 50.00, 5.00), 95.00);
+      assert.equal(calculateLineTotalPaise(1, 10.00, 15.00), 0); // Floor at 0
+    });
+
+    await tSub.test('H4: Unified formatCurrency re-export parity with formatINR', () => {
+      assert.equal(formatCurrency(100), formatINR(100));
+      assert.equal(formatCurrency(125000), formatINR(125000));
+      assert.equal(formatCurrency(null), '₹0.00');
+    });
   });
 
   try {

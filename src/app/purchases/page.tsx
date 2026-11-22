@@ -43,6 +43,7 @@ import { PurchaseReturnList } from '@/components/purchases/PurchaseReturnList';
 import { PurchaseReturnFormModal } from '@/components/purchases/PurchaseReturnFormModal';
 import { PurchaseReturnDetailModal } from '@/components/purchases/PurchaseReturnDetailModal';
 import { PurchasesOverview } from '@/components/purchases/PurchasesOverview';
+import { formatCurrency } from '@/lib/currency';
 import { SupplierPoGeneratorModal } from '@/components/portal/SupplierPoGeneratorModal';
 import { useInventory } from '@/context/InventoryContext';
 import {
@@ -237,10 +238,10 @@ function PurchasesContent() {
     msg += `\n*REQUIRED ITEMS:*\n`;
 
     (order.items || []).forEach((item, idx) => {
-      msg += `${idx + 1}. *${item.product_name}* — ${item.quantity} ${item.unit} @ ₹${item.unit_price}\n`;
+      msg += `${idx + 1}. *${item.product_name}* — ${item.quantity} ${item.unit} @ ${formatCurrency(item.unit_price)}\n`;
     });
 
-    msg += `\n💰 *Total Estimated Value:* ₹${Number(order.total_amount).toFixed(2)}\n`;
+    msg += `\n💰 *Total Estimated Value:* ${formatCurrency(Number(order.total_amount))}\n`;
     if (order.delivery_notes) {
       msg += `📝 *Instructions:* ${order.delivery_notes}\n`;
     }
