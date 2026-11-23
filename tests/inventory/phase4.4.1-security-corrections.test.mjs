@@ -45,7 +45,7 @@ const { mutationQueue } = await import('../../src/lib/mutation-queue.ts');
 const { StorageService } = await import('../../src/lib/storage.ts');
 const { setSupabaseInstance } = await import('../../src/lib/supabase.ts');
 const { PricingEngine } = await import('../../src/lib/pricing-engine.ts');
-const { formatINR, formatCurrency, toPaise, fromPaise, addMoney, subtractMoney, multiplyMoney, calculateLineTotalPaise, CURRENCY_CODE, CURRENCY_SYMBOL, DEFAULT_CURRENCY_LOCALE } = await import('../../src/lib/currency.ts');
+const { formatINR, formatCurrency, toPaise, fromPaise, addMoney, subtractMoney, multiplyMoney, calculateLineTotalPaise, calculateLineTotalRupees, CURRENCY_CODE, CURRENCY_SYMBOL, DEFAULT_CURRENCY_LOCALE } = await import('../../src/lib/currency.ts');
 
 const MIGRATIONS = [
   '20261119_unit_aware_foundation.sql',
@@ -58,6 +58,7 @@ const MIGRATIONS = [
   '20261124_phase_4_4_security_hardening.sql',
   '20261125_phase_4_4_1_security_corrections.sql',
   '20261126_phase_4_4_1_security_closure.sql',
+  '20261127_phase_4_4_1_2_security_corrections.sql',
 ];
 
 const STORE_A = '11111111-1111-4111-8111-111111111111';
@@ -1556,10 +1557,15 @@ test('Phase 4.4.1 Security Remediation & Engineering Verification Suite', async 
       assert.equal(multiplyMoney(10.25, 3), 30.75);
       assert.equal(multiplyMoney(15.99, 2), 31.98);
 
-      // Line total paise helper
-      assert.equal(calculateLineTotalPaise(3, 10.25, 0), 30.75);
-      assert.equal(calculateLineTotalPaise(2, 50.00, 5.00), 95.00);
+      // Line total paise helper (returns canonical integer paise)
+      assert.equal(calculateLineTotalPaise(3, 10.25, 0), 3075);
+      assert.equal(calculateLineTotalPaise(2, 50.00, 5.00), 9500);
       assert.equal(calculateLineTotalPaise(1, 10.00, 15.00), 0); // Floor at 0
+
+      // Line total rupees convenience helper
+      assert.equal(calculateLineTotalRupees(3, 10.25, 0), 30.75);
+      assert.equal(calculateLineTotalRupees(2, 50.00, 5.00), 95.00);
+      assert.equal(calculateLineTotalRupees(1, 10.00, 15.00), 0);
     });
 
     await tSub.test('H4: Unified formatCurrency re-export parity with formatINR', () => {
