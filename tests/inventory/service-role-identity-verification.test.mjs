@@ -43,6 +43,7 @@ const MIGRATIONS = [
   '20261125_phase_4_4_1_security_corrections.sql',
   '20261126_phase_4_4_1_security_closure.sql',
   '20261127_phase_4_4_1_2_security_corrections.sql',
+  '20261128_phase_4_4_1_3_security_remediation.sql',
 ];
 
 const STORE_A = '11111111-1111-4111-8111-111111111111';
@@ -492,6 +493,19 @@ test('Workstream C — Execution Context & Service-Role Identity Verification Su
           (err) => err.code === '42501' && /Untrusted or anonymous execution context/i.test(err.message)
         );
       });
+
+      // Unset JWT claims even as postgres superuser must fail closed (no implicit service_role fallback)
+      await asRole(db, null, null, async () => {
+        await assert.rejects(
+          async () => {
+            await db.query(
+              `SELECT public.post_sale_atomic($1::uuid, $2::uuid, 'SALE-UNREC-2', 'cash', $3::jsonb, NULL, $4::uuid)`,
+              [STORE_A, '00000000-0000-4000-8000-000000000010', standardItems, OWNER_USER_ID]
+            );
+          },
+          (err) => err.code === '42501' && /Untrusted or anonymous execution context/i.test(err.message)
+        );
+      });
     });
 
     // ------------------------------------------------------------------------
@@ -518,6 +532,56 @@ test('Workstream C — Execution Context & Service-Role Identity Verification Su
           (err) => err.code === '42501'
         );
       });
+    });
+
+    // ------------------------------------------------------------------------
+    // 6. Real SET LOCAL ROLE Execution & EXECUTE Grant Boundaries
+    // ------------------------------------------------------------------------
+    await t.test('6.1 Real SET LOCAL ROLE enforces EXECUTE grants across anon, authenticated, and service_role', async () => {
+      const saleId = '00000000-0000-4000-8000-000000000001';
+
+      // Real ROLE anon blocked by EXECUTE grant on all RPCs
+      await db.exec(`BEGIN; SET LOCAL ROLE anon;`);
+      try {
+        await assert.rejects(
+          () => db.query(`SELECT public.post_sale_atomic($1::uuid, $2::uuid, 'SALE-REAL-ANON', 'cash', $3::jsonb)`, [STORE_A, '00000000-0000-4000-8000-000000000011', standardItems]),
+          (err) => err.code === '42501' && /permission denied/i.test(err.message)
+        );
+      } finally {
+        await db.exec(`ROLLBACK;`);
+      }
+
+      // Real ROLE service_role blocked from cancel_sale_atomic & issue_offline_authorization_ticket (EXECUTE revoked)
+      await db.exec(`BEGIN; SET LOCAL ROLE service_role; SET LOCAL request.jwt.claim.role = 'service_role'; SET LOCAL request.jwt.claim.sub = '';`);
+      try {
+        await assert.rejects(
+          () => db.query(`SELECT public.cancel_sale_atomic($1::uuid, $2::uuid, 'Service role attempt')`, [STORE_A, saleId]),
+          (err) => err.code === '42501' && /permission denied/i.test(err.message)
+        );
+      } finally {
+        await db.exec(`ROLLBACK;`);
+      }
+
+      await db.exec(`BEGIN; SET LOCAL ROLE service_role; SET LOCAL request.jwt.claim.role = 'service_role'; SET LOCAL request.jwt.claim.sub = '';`);
+      try {
+        await assert.rejects(
+          () => db.query(`SELECT public.issue_offline_authorization_ticket($1::uuid, 'dev-sr')`, [STORE_A]),
+          (err) => err.code === '42501' && /permission denied/i.test(err.message)
+        );
+      } finally {
+        await db.exec(`ROLLBACK;`);
+      }
+
+      // Real ROLE authenticated owner succeeds on ticket issuance and sale cancellation
+      await db.exec(`BEGIN; SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.role = 'authenticated'; SET LOCAL request.jwt.claim.sub = '${OWNER_USER_ID}';`);
+      try {
+        const tkt = await db.query(`SELECT public.issue_offline_authorization_ticket($1::uuid, 'dev-owner') AS res`, [STORE_A]);
+        assert.ok(tkt.rows[0].res.ticket_nonce.startsWith('tkt_'));
+        const cancel = await db.query(`SELECT public.cancel_sale_atomic($1::uuid, $2::uuid, 'Owner cancel under real role') AS res`, [STORE_A, saleId]);
+        assert.equal(cancel.rows[0].res.status, 'cancelled');
+      } finally {
+        await db.exec(`ROLLBACK;`);
+      }
     });
   } finally {
     await db.close();

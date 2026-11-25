@@ -21,6 +21,7 @@ import { useToast } from '@/context/ToastContext';
 import { useAuth } from '@/context/AuthContext';
 import { triggerHaptic } from '@/lib/utils';
 import { formatQuantity } from '@/lib/quantity';
+import { sumMoney } from '@/lib/currency';
 import { SalesService } from '@/lib/sales-service';
 import { StorageService } from '@/lib/storage';
 import { createUuid } from '@/lib/uuid';
@@ -206,12 +207,12 @@ export function BillingModal({ isOpen, onClose }: BillingModalProps) {
   );
 
   const billTotal = useMemo(
-    () => lineItems.reduce((sum, li) => sum + li.total, 0),
+    () => sumMoney(lineItems.map((li) => li.total)),
     [lineItems]
   );
 
   const totalSavings = useMemo(
-    () => lineItems.reduce((sum, li) => sum + (li.savings || 0), 0),
+    () => sumMoney(lineItems.map((li) => li.savings || 0)),
     [lineItems]
   );
 

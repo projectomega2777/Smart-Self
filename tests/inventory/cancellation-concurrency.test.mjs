@@ -36,6 +36,7 @@ const MIGRATIONS = [
   '20261125_phase_4_4_1_security_corrections.sql',
   '20261126_phase_4_4_1_security_closure.sql',
   '20261127_phase_4_4_1_2_security_corrections.sql',
+  '20261128_phase_4_4_1_3_security_remediation.sql',
 ];
 
 const STORE_A = '11111111-1111-4111-8111-111111111111';

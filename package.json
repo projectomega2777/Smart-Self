@@ -13,6 +13,7 @@
     "test:inventory": "node --experimental-strip-types --test tests/inventory/*.test.mjs",
     "test:rls": "node --experimental-strip-types --test tests/android/rls-database.test.mjs tests/android/authorization-errors.test.mjs",
     "test:rls:staging": "node tests/staging/rls-staging.mjs",
+    "test:pg:concurrency": "node tests/staging/postgres-concurrency-integration.test.mjs",
     "cap:sync": "npx cap sync android",
     "cap:open": "npx cap open android",
     "cap:run": "npx cap run android",

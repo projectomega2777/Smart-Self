@@ -15,6 +15,12 @@ import {
 import { createUuid } from './uuid';
 import { mutationQueue } from './mutation-queue';
 import { resolveUnit, toBase, defaultBaseUnitFor } from './units';
+import {
+  calculateLineTotalRupees,
+  fromPaise,
+  sumMoney,
+  toPaise,
+} from './currency';
 
 const STORAGE_KEY = 'kirana_assist_purchase_orders';
 const isClient = typeof window !== 'undefined';
@@ -163,9 +169,11 @@ export class PurchaseOrderService {
 
     const lineItems: PurchaseOrderLineItem[] = itemsInput.map((it) => {
       const qty = Number(it.quantity) || 0;
-      const price = Number(it.unit_price) || 0;
-      const disc = Number(it.discount) || 0;
-      const total = it.total !== undefined ? Number(it.total) : Math.max(0, qty * price - disc);
+      const price = fromPaise(toPaise(it.unit_price ?? 0));
+      const disc = fromPaise(toPaise(it.discount ?? 0));
+      const total = it.total !== undefined
+        ? fromPaise(toPaise(it.total))
+        : calculateLineTotalRupees(qty, price, disc);
       const unit = it.unit || 'pcs';
 
       let unitFactor = it.unit_factor;
@@ -212,10 +220,10 @@ export class PurchaseOrderService {
       };
     });
 
-    const subtotal = lineItems.reduce((acc, it) => acc + it.total, 0);
-    const tax = Number(orderInput.tax_amount) || 0;
-    const discount = Number(orderInput.discount_amount) || 0;
-    const grandTotal = Math.max(0, subtotal + tax - discount);
+    const subtotal = sumMoney(lineItems.map((it) => it.total));
+    const tax = fromPaise(toPaise(orderInput.tax_amount ?? 0));
+    const discount = fromPaise(toPaise(orderInput.discount_amount ?? 0));
+    const grandTotal = Math.max(0, fromPaise(toPaise(subtotal) + toPaise(tax) - toPaise(discount)));
 
     const newOrder: PurchaseOrder = {
       ...orderInput,
@@ -289,9 +297,11 @@ export class PurchaseOrderService {
     if (updatedItems) {
       items = updatedItems.map((it) => {
         const qty = Number(it.quantity) || 0;
-        const price = Number(it.unit_price) || 0;
-        const disc = Number(it.discount) || 0;
-        const total = it.total !== undefined ? Number(it.total) : Math.max(0, qty * price - disc);
+        const price = fromPaise(toPaise(it.unit_price ?? 0));
+        const disc = fromPaise(toPaise(it.discount ?? 0));
+        const total = it.total !== undefined
+          ? fromPaise(toPaise(it.total))
+          : calculateLineTotalRupees(qty, price, disc);
         const unit = it.unit || 'pcs';
 
         let unitFactor = it.unit_factor;
@@ -339,10 +349,10 @@ export class PurchaseOrderService {
       });
     }
 
-    const subtotal = items.reduce((acc, it) => acc + it.total, 0);
-    const tax = Number(order.tax_amount) || 0;
-    const discount = Number(order.discount_amount) || 0;
-    const totalAmount = Math.max(0, subtotal + tax - discount);
+    const subtotal = sumMoney(items.map((it) => it.total));
+    const tax = fromPaise(toPaise(order.tax_amount ?? 0));
+    const discount = fromPaise(toPaise(order.discount_amount ?? 0));
+    const totalAmount = Math.max(0, fromPaise(toPaise(subtotal) + toPaise(tax) - toPaise(discount)));
 
     const savedOrder: PurchaseOrder = {
       ...order,

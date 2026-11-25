@@ -30,6 +30,12 @@ import {
 } from './units.ts';
 import { InsufficientStockError } from './stock-plan.ts';
 import {
+  calculateLineTotalRupees,
+  fromPaise,
+  sumMoney,
+  toPaise,
+} from './currency.ts';
+import {
   PricingEngine,
   type PricingEvaluationOptions,
   type PricingLineResult,
@@ -288,6 +294,7 @@ export class SalesService {
       let overrideReason = item.override_reason || null;
       let overrideBy = item.override_by || null;
       let marginPercent = item.margin_percent ?? null;
+      let lineDiscount = fromPaise(toPaise(item.discount ?? 0));
 
       if (invItem) {
         const lineCalc = this.calculateLineTotal(
@@ -295,7 +302,7 @@ export class SalesService {
           unit,
           invItem,
           {
-            discount: item.discount ?? 0,
+            discount: lineDiscount,
             tiers,
             policy,
             manualOverride: item.applied_price_type === 'manual_override'
@@ -318,6 +325,7 @@ export class SalesService {
         saleUnit = lineCalc.saleUnit;
         saleUnitFactor = lineCalc.saleUnitFactor;
         unitPrice = lineCalc.unitPrice;
+        lineDiscount = lineCalc.discount;
         total = lineCalc.total;
         stockDelta = lineCalc.stockDelta;
         appliedPriceType = item.applied_price_type || lineCalc.appliedPriceType;
@@ -361,6 +369,12 @@ export class SalesService {
           }
         }
 
+        unitPrice = fromPaise(toPaise(item.unit_price ?? 0));
+        total = item.total !== undefined
+          ? fromPaise(toPaise(item.total))
+          : calculateLineTotalRupees(item.quantity, unitPrice, lineDiscount);
+        originalPrice = item.original_price !== undefined ? fromPaise(toPaise(item.original_price)) : unitPrice;
+
         if (!quantityBase) {
           quantityBase = item.quantity;
         }
@@ -375,7 +389,7 @@ export class SalesService {
         name: item.name.trim(),
         quantity: item.quantity,
         unit_price: unitPrice,
-        discount: item.discount ?? 0,
+        discount: lineDiscount,
         total,
         unit,
         unit_factor: unitFactor,
@@ -395,7 +409,7 @@ export class SalesService {
       });
     }
 
-    const totalAmount = resolvedItems.reduce((sum, li) => sum + li.total, 0);
+    const totalAmount = sumMoney(resolvedItems.map((li) => li.total));
 
     const newSale: SaleTransaction = {
       id: saleId,
@@ -404,7 +418,7 @@ export class SalesService {
       timestamp: nowIso,
       created_at: nowMs,
       items: resolvedItems,
-      total_amount: Math.round(totalAmount * 100) / 100,
+      total_amount: totalAmount,
       payment_method: input.payment_method,
       idempotency_key: idempotencyKey,
       created_by: input.created_by,

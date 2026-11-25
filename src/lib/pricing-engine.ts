@@ -26,6 +26,12 @@ import {
   toBase,
   type BaseUnit,
 } from './units.ts';
+import {
+  calculateLineTotalPaise,
+  fromPaise,
+  scalePaiseByRatio,
+  toPaise,
+} from './currency.ts';
 
 export interface ManualOverrideInput {
   unitPrice?: number;
@@ -103,9 +109,10 @@ export class PricingEngine {
     const quantityBase = toBase(quantity, unit, context, { decimals: 3 });
     const stockDelta = fromBase(quantityBase, stock.unit, context, { decimals: 3 });
 
-    // 2. Base pricing per configured sale unit
-    const baseSellingPrice = Number(item.selling_price) || 0;
-    const costPrice = Number(item.cost_price) || 0;
+    // 2. Base pricing per configured sale unit (canonical integer paise)
+    const baseSellingPricePaise = toPaise(item.selling_price ?? 0);
+    const baseSellingPrice = fromPaise(baseSellingPricePaise);
+    const costPricePaise = toPaise(item.cost_price ?? 0);
     const policy = options.policy || DEFAULT_STORE_POLICY;
     const userRole = (options.userRole || 'cashier').toLowerCase();
     const isPrivileged = userRole === 'owner' || userRole === 'manager';
@@ -122,12 +129,11 @@ export class PricingEngine {
     // Baseline unit price for the requested unit
     // If selling in the exact sale unit, it's baseSellingPrice.
     // If selling in a convertible unit (e.g. g where sale is kg), unit price scales by factor.
-    const baselineUnitPrice =
+    const baselineUnitPricePaise =
       unit === sale.unit
-        ? baseSellingPrice
-        : Math.round(
-            (baseSellingPrice * (inputResolution.factorToBase / sale.factorToBase)) * 100
-          ) / 100;
+        ? baseSellingPricePaise
+        : scalePaiseByRatio(baseSellingPricePaise, inputResolution.factorToBase, sale.factorToBase);
+    const baselineUnitPrice = fromPaise(baselineUnitPricePaise);
 
     const currentTime = options.now ? new Date(options.now).getTime() : Date.now();
     const tiers = options.tiers || [];
@@ -185,21 +191,23 @@ export class PricingEngine {
 
     if (bestPromo && bestVolumeTier) {
       // Both promo and volume tier qualify: customer receives best (lowest) price
-      if (bestPromo.price <= bestVolumeTier.price) {
-        appliedUnitPrice = bestPromo.price;
+      const promoPaise = toPaise(bestPromo.price);
+      const tierPaise = toPaise(bestVolumeTier.price);
+      if (promoPaise <= tierPaise) {
+        appliedUnitPrice = fromPaise(promoPaise);
         appliedPriceType = 'promo';
         appliedTier = bestPromo;
       } else {
-        appliedUnitPrice = bestVolumeTier.price;
+        appliedUnitPrice = fromPaise(tierPaise);
         appliedPriceType = 'tier';
         appliedTier = bestVolumeTier;
       }
     } else if (bestPromo) {
-      appliedUnitPrice = bestPromo.price;
+      appliedUnitPrice = fromPaise(toPaise(bestPromo.price));
       appliedPriceType = 'promo';
       appliedTier = bestPromo;
     } else if (bestVolumeTier) {
-      appliedUnitPrice = bestVolumeTier.price;
+      appliedUnitPrice = fromPaise(toPaise(bestVolumeTier.price));
       appliedPriceType = 'tier';
       appliedTier = bestVolumeTier;
     }
@@ -211,7 +219,7 @@ export class PricingEngine {
     if (options.manualOverride) {
       const mo = options.manualOverride;
       if (mo.unitPrice !== undefined) {
-        if (!Number.isFinite(mo.unitPrice) || mo.unitPrice < 0) {
+        if (typeof mo.unitPrice !== 'number' || !Number.isFinite(mo.unitPrice) || mo.unitPrice < 0) {
           throw new Error(`Manual unit price must be a non-negative number`);
         }
 
@@ -220,7 +228,7 @@ export class PricingEngine {
           throw new Error('Manual price override requires a valid reason (minimum 5 characters)');
         }
 
-        appliedUnitPrice = Math.round(mo.unitPrice * 100) / 100;
+        appliedUnitPrice = fromPaise(toPaise(mo.unitPrice));
         appliedPriceType = 'manual_override';
         appliedTier = null;
         overrideReason = trimmedReason;
@@ -231,33 +239,57 @@ export class PricingEngine {
     // 6. Calculate Line Total with Exact Integer Paise Arithmetic
     // Note: When tier price is defined, it is already the price per input unit (e.g. ₹75/kg or ₹380/pack)
     // If base price was scaled, effectiveSaleQty * baseSellingPrice == quantity * baselineUnitPrice
-    const isDirectUnitTier = appliedTier !== null || appliedPriceType === 'manual_override';
-    const rawTotal = isDirectUnitTier
-      ? Math.round(quantity * appliedUnitPrice * 100) / 100
-      : Math.round(effectiveSaleQty * baseSellingPrice * 100) / 100;
+    const rawDiscount = options.discount ?? options.manualOverride?.discount ?? 0;
+    const lineDiscountPaise = toPaise(rawDiscount);
+    if (lineDiscountPaise < 0) {
+      throw new RangeError(`Line discount cannot be negative: ${rawDiscount}`);
+    }
 
-    const lineDiscount = Math.max(
-      0,
-      Math.round(((options.discount || options.manualOverride?.discount || 0)) * 100) / 100
-    );
-    const finalTotal = Math.max(0, Math.round((rawTotal - lineDiscount) * 100) / 100);
+    const isDirectUnitTier = appliedTier !== null || appliedPriceType === 'manual_override';
+    const rawTotalPaise = isDirectUnitTier
+      ? calculateLineTotalPaise(quantity, appliedUnitPrice, 0)
+      : calculateLineTotalPaise(effectiveSaleQty, baseSellingPrice, 0);
+
+    const finalTotalPaise = Math.max(0, rawTotalPaise - lineDiscountPaise);
 
     // Compute original baseline total (without discounts/tiers)
-    const originalTotal = Math.round(effectiveSaleQty * baseSellingPrice * 100) / 100;
-    const savings = Math.max(0, Math.round((originalTotal - finalTotal) * 100) / 100);
+    const originalTotalPaise = calculateLineTotalPaise(effectiveSaleQty, baseSellingPrice, 0);
+    const savingsPaise = Math.max(0, originalTotalPaise - finalTotalPaise);
+
+    const lineDiscount = fromPaise(lineDiscountPaise);
+    const finalTotal = fromPaise(finalTotalPaise);
+    const savings = fromPaise(savingsPaise);
 
     // 7. Realized Unit Price, Cost Floor, and Margin Integrity Across ALL Paths
-    const realizedUnitPrice = quantity > 0 ? Math.round((finalTotal / quantity) * 100) / 100 : 0;
-    const costPriceInUnit = Math.round((costPrice * (inputResolution.factorToBase / stock.factorToBase)) * 100) / 100;
+    const realizedUnitPricePaise = quantity > 0 ? scalePaiseByRatio(finalTotalPaise, 1, quantity) : 0;
+    const realizedUnitPrice = fromPaise(realizedUnitPricePaise);
+    const costPriceInUnitPaise = scalePaiseByRatio(
+      costPricePaise,
+      inputResolution.factorToBase,
+      stock.factorToBase
+    );
+    const costPriceInUnit = fromPaise(costPriceInUnitPaise);
 
     const marginPercent =
-      realizedUnitPrice > 0
-        ? Math.round((((realizedUnitPrice - costPriceInUnit) / realizedUnitPrice) * 10000)) / 100
+      realizedUnitPricePaise > 0
+        ? fromPaise(
+            scalePaiseByRatio(
+              realizedUnitPricePaise - costPriceInUnitPaise,
+              10000,
+              realizedUnitPricePaise
+            )
+          )
         : 0;
 
     const effectiveDiscountPercent =
-      baselineUnitPrice > 0
-        ? Math.round((((baselineUnitPrice - realizedUnitPrice) / baselineUnitPrice) * 10000)) / 100
+      baselineUnitPricePaise > 0
+        ? fromPaise(
+            scalePaiseByRatio(
+              baselineUnitPricePaise - realizedUnitPricePaise,
+              10000,
+              baselineUnitPricePaise
+            )
+          )
         : 0;
 
     // Guardrail validations for unprivileged cashiers

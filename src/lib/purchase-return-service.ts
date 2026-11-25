@@ -12,6 +12,12 @@ import { createUuid } from './uuid';
 import { mutationQueue } from './mutation-queue';
 import { normalizeQuantity } from './quantity';
 import { resolveUnit } from './units';
+import {
+  calculateLineTotalRupees,
+  fromPaise,
+  sumMoney,
+  toPaise,
+} from './currency';
 
 function toDbMovementRow(m: StockMovement): Record<string, unknown> {
   return {
@@ -156,7 +162,7 @@ export class PurchaseReturnService {
         inventory_item_id: item.inventory_item_id || undefined,
         product_name: item.product_name.trim(),
         quantity: qty,
-        unit_price: Number(item.unit_price) || 0,
+        unit_price: fromPaise(toPaise(item.unit_price ?? 0)),
         reason: item.reason || 'damaged',
         unit,
         unit_factor: unitFactor,
@@ -167,9 +173,8 @@ export class PurchaseReturnService {
       };
     });
 
-    const totalAmount = returnItems.reduce(
-      (sum, item) => sum + item.quantity * item.unit_price,
-      0
+    const totalAmount = sumMoney(
+      returnItems.map((item) => calculateLineTotalRupees(item.quantity, item.unit_price, 0))
     );
 
     const newReturn: PurchaseReturn = {
