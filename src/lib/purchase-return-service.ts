@@ -1,23 +1,64 @@
-import { getSupabase, isSupabaseConfigured } from './supabase';
-import {
+import { getSupabase, isSupabaseConfigured } from './supabase.ts';
+import type {
   PurchaseReturn,
   PurchaseReturnInput,
   PurchaseReturnLineItem,
   PurchaseReturnLineItemInput,
   PurchaseReturnStatus,
   StockMovement,
-} from './types';
-import { StorageService } from './storage';
-import { createUuid } from './uuid';
-import { mutationQueue } from './mutation-queue';
-import { normalizeQuantity } from './quantity';
-import { resolveUnit } from './units';
+} from './types.ts';
+import { StorageService } from './storage.ts';
+import { createUuid } from './uuid.ts';
+import { mutationQueue } from './mutation-queue.ts';
+import { isPermanentAuthorizationError } from './authorization-errors.ts';
+import { normalizeQuantity } from './quantity.ts';
+import { resolveUnit } from './units.ts';
 import {
   calculateLineTotalRupees,
   fromPaise,
   sumMoney,
   toPaise,
-} from './currency';
+} from './currency.ts';
+
+const PERMANENT_RPC_CODES = new Set([
+  '42501',
+  '23514',
+  '02000',
+  '23503',
+  '23505',
+  '40001',
+  '40P01',
+  'P0001',
+  '42883',
+  '42P01',
+]);
+
+function isPermanentReturnRpcError(err: any): boolean {
+  if (!err || typeof err !== 'object') return false;
+  if (isPermanentAuthorizationError(err)) return true;
+  const code = typeof err.code === 'string' ? err.code : '';
+  if (PERMANENT_RPC_CODES.has(code)) return true;
+  const status = Number(err.status);
+  return Number.isFinite(status) && status >= 400 && status < 500;
+}
+
+function sanitizeDbError(error: any, fallback: string): string {
+  const code = typeof error?.code === 'string' ? error.code : '';
+  const msg = typeof error?.message === 'string' ? error.message : '';
+  if (code === '42501' || msg.includes('Security Violation')) {
+    return 'You do not have permission to perform this action.';
+  }
+  if (code === '40001' || code === '40P01') {
+    return 'A concurrent update occurred. Please try again.';
+  }
+  if (code === '02000' || msg.includes('not found')) {
+    return 'Referenced supplier, purchase order, or inventory item was not found.';
+  }
+  if (msg.includes('Insufficient stock')) {
+    return msg;
+  }
+  return fallback;
+}
 
 function toDbMovementRow(m: StockMovement): Record<string, unknown> {
   return {
@@ -264,98 +305,69 @@ export class PurchaseReturnService {
     this.saveLocalReturns(input.store_id, [newReturn, ...cached]);
 
     // 5. Remote Supabase Persistence (Atomic RPC with Fallback)
-    const returnRow = {
-      id: newReturn.id,
-      store_id: newReturn.store_id,
-      supplier_id: newReturn.supplier_id,
-      po_id: newReturn.po_id || null,
-      return_number: newReturn.return_number,
-      status: newReturn.status,
-      total_amount: newReturn.total_amount,
-      notes: newReturn.notes || null,
-      created_by: newReturn.created_by || null,
+    const returnItemsPayload = returnItems.map((ri) => {
+      const invItem = localItems.find((i) => i.id === ri.inventory_item_id);
+      return {
+        id: ri.id,
+        inventory_item_id: ri.inventory_item_id,
+        product_name: ri.product_name,
+        quantity: ri.quantity,
+        unit_price: ri.unit_price,
+        reason: ri.reason,
+        unit: ri.unit,
+        unit_factor: ri.unit_factor,
+        base_unit: ri.base_unit,
+        quantity_base: ri.quantity_base,
+        stock_unit: ri.stock_unit,
+        stock_unit_factor: ri.stock_unit_factor,
+        expected_version: invItem?.quantity_version,
+      };
+    });
+
+    const rpcPayload = {
+      p_store_id: input.store_id,
+      p_return_id: returnId,
+      p_supplier_id: input.supplier_id,
+      p_po_id: input.po_id || null,
+      p_return_number: newReturn.return_number,
+      p_created_by: input.created_by || null,
+      p_notes: input.notes?.trim() || null,
+      p_items: returnItemsPayload,
+      p_idempotency_key: returnId,
     };
 
-    const itemsRows = returnItems.map((item) => ({
-      id: item.id,
-      store_id: item.store_id,
-      return_id: item.return_id,
-      inventory_item_id: item.inventory_item_id || null,
-      product_name: item.product_name,
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      reason: item.reason || null,
-      unit: item.unit || null,
-      unit_factor: item.unit_factor ?? null,
-      base_unit: item.base_unit ?? null,
-      quantity_base: item.quantity_base ?? null,
-      stock_unit: item.stock_unit ?? null,
-      stock_unit_factor: item.stock_unit_factor ?? null,
-    }));
-
     if (isSupabaseConfigured) {
-      try {
-        const supabase = getSupabase();
-        if (supabase) {
-          const returnItemsPayload = returnItems.map((ri) => {
-            const invItem = localItems.find((i) => i.id === ri.inventory_item_id);
-            return {
-              id: ri.id,
-              inventory_item_id: ri.inventory_item_id,
-              product_name: ri.product_name,
-              quantity: ri.quantity,
-              unit_price: ri.unit_price,
-              reason: ri.reason,
-              unit: ri.unit,
-              unit_factor: ri.unit_factor,
-              base_unit: ri.base_unit,
-              quantity_base: ri.quantity_base,
-              stock_unit: ri.stock_unit,
-              stock_unit_factor: ri.stock_unit_factor,
-              expected_version: invItem?.quantity_version,
-            };
-          });
-
-          const { error: rpcErr } = await supabase.rpc('post_purchase_return_atomic', {
-            p_store_id: input.store_id,
-            p_return_id: returnId,
-            p_supplier_id: input.supplier_id,
-            p_po_id: input.po_id || null,
-            p_return_number: newReturn.return_number,
-            p_created_by: input.created_by || null,
-            p_notes: input.notes?.trim() || null,
-            p_items: returnItemsPayload,
-          });
-
-          if (rpcErr) {
-            console.warn('post_purchase_return_atomic RPC failed or not installed, falling back:', rpcErr.message);
-            await supabase.from('purchase_returns').insert(returnRow);
-            if (itemsRows.length > 0) {
-              await supabase.from('purchase_return_items').insert(itemsRows);
-            }
-            if (stockMovements.length > 0) {
-              await supabase.from('stock_movements').insert(stockMovements.map(toDbMovementRow));
-            }
+      const supabase = getSupabase();
+      if (supabase) {
+        let rpcErr: any = null;
+        try {
+          const res = await supabase.rpc('post_purchase_return_atomic', rpcPayload);
+          rpcErr = res.error;
+        } catch (transportErr: any) {
+          if (isPermanentReturnRpcError(transportErr)) {
+            throw new Error(
+              sanitizeDbError(transportErr, 'Purchase return rejected by server authorization or validation rules.')
+            );
           }
+          console.warn('Network/transport error creating purchase return in Supabase, enqueuing atomic RPC:', transportErr);
+          mutationQueue.enqueue('RPC', 'post_purchase_return_atomic', rpcPayload, newReturn.id);
+          return newReturn;
         }
-      } catch (err) {
-        console.warn('Network issue creating purchase return in Supabase, enqueuing:', err);
-        mutationQueue.enqueue('INSERT', 'purchase_returns', returnRow, newReturn.id);
-        for (const itmRow of itemsRows) {
-          mutationQueue.enqueue('INSERT', 'purchase_return_items', itmRow, itmRow.id);
+
+        if (rpcErr) {
+          if (isPermanentReturnRpcError(rpcErr)) {
+            throw new Error(
+              sanitizeDbError(rpcErr, 'Purchase return rejected by server authorization or validation rules.')
+            );
+          }
+          console.warn('post_purchase_return_atomic RPC transient failure, enqueuing atomic RPC for offline sync:', rpcErr.message);
+          mutationQueue.enqueue('RPC', 'post_purchase_return_atomic', rpcPayload, newReturn.id);
         }
-        for (const sm of stockMovements) {
-          mutationQueue.enqueue('INSERT', 'stock_movements', toDbMovementRow(sm), sm.id);
-        }
+      } else {
+        mutationQueue.enqueue('RPC', 'post_purchase_return_atomic', rpcPayload, newReturn.id);
       }
     } else {
-      mutationQueue.enqueue('INSERT', 'purchase_returns', returnRow, newReturn.id);
-      for (const itmRow of itemsRows) {
-        mutationQueue.enqueue('INSERT', 'purchase_return_items', itmRow, itmRow.id);
-      }
-      for (const sm of stockMovements) {
-        mutationQueue.enqueue('INSERT', 'stock_movements', toDbMovementRow(sm), sm.id);
-      }
+      mutationQueue.enqueue('RPC', 'post_purchase_return_atomic', rpcPayload, newReturn.id);
     }
 
     return newReturn;

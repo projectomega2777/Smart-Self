@@ -5,7 +5,21 @@ import { SAMPLE_OCR_PAYLOADS } from '@/lib/ocr-samples';
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { image, sampleType, textOverride } = body;
+    const { image, sampleType, textOverride } = body ?? {};
+
+    if (typeof textOverride === 'string' && textOverride.length > 50_000) {
+      return NextResponse.json(
+        { success: false, error: 'Text payload exceeds maximum allowed size.' },
+        { status: 413 }
+      );
+    }
+
+    if (typeof image === 'string' && image.length > 7_000_000) {
+      return NextResponse.json(
+        { success: false, error: 'Image payload exceeds maximum allowed size (5MB).' },
+        { status: 413 }
+      );
+    }
 
     // 1. Check if direct text override or sample requested
     if (sampleType && SAMPLE_OCR_PAYLOADS[sampleType]) {
@@ -25,10 +39,8 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 2. Google Cloud Vision API Integration
-    const visionApiKey =
-      process.env.GOOGLE_CLOUD_VISION_API_KEY ||
-      process.env.NEXT_PUBLIC_GOOGLE_CLOUD_VISION_API_KEY;
+    // 2. Google Cloud Vision API Integration (server-only key; never read NEXT_PUBLIC_* secret)
+    const visionApiKey = process.env.GOOGLE_CLOUD_VISION_API_KEY;
 
     if (visionApiKey && image) {
       try {
@@ -88,7 +100,7 @@ export async function POST(request: NextRequest) {
     if (!visionApiKey) {
       return NextResponse.json({
         success: false,
-        error: 'Google Cloud Vision API key is not configured in .env.local. You can use the QR & Barcode Scanner for instant camera scanning or enter details manually.',
+        error: 'Cloud OCR service is not configured. You can use the QR & Barcode Scanner or enter details manually.',
         apiKeyMissing: true,
       });
     }
@@ -102,7 +114,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: error.message || 'Failed to process image scan',
+        error: 'Failed to process image scan.',
       },
       { status: 500 }
     );

@@ -398,12 +398,23 @@ async function setupSchemaAndSeed(admin) {
     $$;
   `);
 
-  const schemaSql = fs.readFileSync(path.join(process.cwd(), 'supabase', 'schema.sql'), 'utf8');
-  await admin.exec(schemaSql);
+  const schemaExists = (await admin.query(
+    `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'stores') AS ok`
+  )).rows[0].ok;
 
-  const migDir = path.join(process.cwd(), 'supabase', 'migrations');
-  for (const f of fs.readdirSync(migDir).filter((x) => x.endsWith('.sql')).sort()) {
-    await admin.exec(fs.readFileSync(path.join(migDir, f), 'utf8'));
+  if (!schemaExists) {
+    const schemaSql = fs.readFileSync(path.join(process.cwd(), 'supabase', 'schema.sql'), 'utf8');
+    await admin.exec(schemaSql);
+
+    const migDir = path.join(process.cwd(), 'supabase', 'migrations');
+    for (const f of fs.readdirSync(migDir).filter((x) => x.endsWith('.sql')).sort()) {
+      await admin.exec(fs.readFileSync(path.join(migDir, f), 'utf8'));
+    }
+  } else {
+    const latestMig = path.join(process.cwd(), 'supabase', 'migrations', '20261201_phase_4_5_security_remediation.sql');
+    if (fs.existsSync(latestMig)) {
+      await admin.exec(fs.readFileSync(latestMig, 'utf8'));
+    }
   }
 
   await admin.exec(`
@@ -485,8 +496,8 @@ async function runSuite() {
 
     // Scenario 1 & 7: Simultaneous same key, same sale + real lock contention wait
     {
-      const saleId = '00000000-0000-4000-9000-000000000001';
-      const idemKey = '11111111-0000-4000-9000-000000000001';
+      const saleId = crypto.randomUUID();
+      const idemKey = crypto.randomUUID();
       await postSale(conn1, {
         saleId,
         items: [{ product_name: 'Rice A1', inventory_item_id: ITEM_A1, quantity: 5, unit_price: 100, total: 500, unit: 'kg', unit_factor: 1000, base_unit: 'g', stock_unit: 'kg', stock_unit_factor: 1000, sale_unit: 'kg', sale_unit_factor: 1000 }],
@@ -526,9 +537,9 @@ async function runSuite() {
 
     // Scenario 2: Same key, different sales concurrently
     {
-      const saleA = '00000000-0000-4000-9000-000000000002';
-      const saleB = '00000000-0000-4000-9000-000000000003';
-      const sharedKey = '11111111-0000-4000-9000-000000000002';
+      const saleA = crypto.randomUUID();
+      const saleB = crypto.randomUUID();
+      const sharedKey = crypto.randomUUID();
       const itemPayload = [{ product_name: 'Rice A1', inventory_item_id: ITEM_A1, quantity: 2, unit_price: 100, total: 200, unit: 'kg', unit_factor: 1000, base_unit: 'g', stock_unit: 'kg', stock_unit_factor: 1000, sale_unit: 'kg', sale_unit_factor: 1000 }];
       await postSale(conn1, { saleId: saleA, items: itemPayload });
       await postSale(conn1, { saleId: saleB, items: itemPayload });
@@ -554,9 +565,9 @@ async function runSuite() {
 
     // Scenario 3: Different keys, same sale concurrently
     {
-      const saleId = '00000000-0000-4000-9000-000000000004';
-      const key1 = '11111111-0000-4000-9000-000000000004';
-      const key2 = '11111111-0000-4000-9000-000000000005';
+      const saleId = crypto.randomUUID();
+      const key1 = crypto.randomUUID();
+      const key2 = crypto.randomUUID();
       await postSale(conn1, {
         saleId,
         items: [{ product_name: 'Rice A1', inventory_item_id: ITEM_A1, quantity: 3, unit_price: 100, total: 300, unit: 'kg', unit_factor: 1000, base_unit: 'g', stock_unit: 'kg', stock_unit_factor: 1000, sale_unit: 'kg', sale_unit_factor: 1000 }],
@@ -569,7 +580,7 @@ async function runSuite() {
 
       await conn2.exec('BEGIN');
       await setAuthSession(conn2, MANAGER_A_ID);
-      const p2 = conn2.query(`SELECT public.cancel_sale_atomic($1::uuid, $2::uuid, 'Key 2', $3::uuid)`, [STORE_A, saleId, key2]);
+      const p2 = conn2.query(`SELECT public.cancel_sale_atomic($1::uuid, $2::uuid, 'Key 2', $3::uuid) AS res`, [STORE_A, saleId, key2]);
 
       await new Promise((r) => setTimeout(r, 100));
       await conn1.exec('COMMIT');
@@ -585,8 +596,8 @@ async function runSuite() {
 
     // Scenario 4 & 8: Shared inventory in opposite item orders (deterministic ASC order prevents deadlock) + genuine deadlock 40P01 test
     {
-      const sale1 = '00000000-0000-4000-9000-000000000006';
-      const sale2 = '00000000-0000-4000-9000-000000000007';
+      const sale1 = crypto.randomUUID();
+      const sale2 = crypto.randomUUID();
       const itemsOrder1 = [
         { product_name: 'Rice A1', inventory_item_id: ITEM_A1, quantity: 1, unit_price: 100, total: 100, unit: 'kg', unit_factor: 1000, base_unit: 'g', stock_unit: 'kg', stock_unit_factor: 1000, sale_unit: 'kg', sale_unit_factor: 1000 },
         { product_name: 'Sugar A2', inventory_item_id: ITEM_A2, quantity: 1, unit_price: 50, total: 50, unit: 'kg', unit_factor: 1000, base_unit: 'g', stock_unit: 'kg', stock_unit_factor: 1000, sale_unit: 'kg', sale_unit_factor: 1000 },
@@ -617,8 +628,8 @@ async function runSuite() {
     // Scenario 5: Optimistic concurrency conflict (40001) on conflicting inventory updates
     {
       const verA1 = (await observer.query(`SELECT quantity_version FROM public.inventory_items WHERE id = $1`, [ITEM_A1])).rows[0].quantity_version;
-      const saleOk = '00000000-0000-4000-9000-000000000008';
-      const saleConflict = '00000000-0000-4000-9000-000000000009';
+      const saleOk = crypto.randomUUID();
+      const saleConflict = crypto.randomUUID();
       const itemWithVer = [{ product_name: 'Rice A1', inventory_item_id: ITEM_A1, quantity: 1, unit_price: 100, total: 100, unit: 'kg', unit_factor: 1000, base_unit: 'g', stock_unit: 'kg', stock_unit_factor: 1000, sale_unit: 'kg', sale_unit_factor: 1000, expected_version: verA1 }];
 
       const [r1, r2] = await Promise.allSettled([
@@ -634,8 +645,8 @@ async function runSuite() {
 
     // Scenario 6: Rollback after reservation unblocks waiter
     {
-      const saleId = '00000000-0000-4000-9000-000000000010';
-      const key = '11111111-0000-4000-9000-000000000010';
+      const saleId = crypto.randomUUID();
+      const key = crypto.randomUUID();
       await postSale(conn1, {
         saleId,
         items: [{ product_name: 'Rice A1', inventory_item_id: ITEM_A1, quantity: 1, unit_price: 100, total: 100, unit: 'kg', unit_factor: 1000, base_unit: 'g', stock_unit: 'kg', stock_unit_factor: 1000, sale_unit: 'kg', sale_unit_factor: 1000 }],
@@ -660,8 +671,8 @@ async function runSuite() {
 
     // Scenario 9: REPEATABLE READ & SERIALIZABLE concurrent snapshot invisibility -> 40001 + deterministic retry
     {
-      const saleId = '00000000-0000-4000-9000-000000000011';
-      const key = '11111111-0000-4000-9000-000000000011';
+      const saleId = crypto.randomUUID();
+      const key = crypto.randomUUID();
       await postSale(conn1, {
         saleId,
         items: [{ product_name: 'Rice A1', inventory_item_id: ITEM_A1, quantity: 1, unit_price: 100, total: 100, unit: 'kg', unit_factor: 1000, base_unit: 'g', stock_unit: 'kg', stock_unit_factor: 1000, sale_unit: 'kg', sale_unit_factor: 1000 }],
@@ -696,9 +707,9 @@ async function runSuite() {
 
     // Scenario 10: Cross-store tenant isolation under concurrency
     {
-      const saleA = '00000000-0000-4000-9000-000000000012';
-      const saleB = '00000000-0000-4000-9000-000000000013';
-      const sharedKey = '11111111-0000-4000-9000-000000000012';
+      const saleA = crypto.randomUUID();
+      const saleB = crypto.randomUUID();
+      const sharedKey = crypto.randomUUID();
       await postSale(conn1, {
         storeId: STORE_A,
         saleId: saleA,
@@ -728,7 +739,65 @@ async function runSuite() {
       console.log('PASS Scenario 10: Cross-store key reuse under concurrency rejected with 42501');
     }
 
-    console.log('ALL 10 GENUINE POSTGRESQL CONCURRENCY SCENARIOS PASSED.');
+    // Scenario 11: Concurrent Offline Ticket Redemption (FOR UPDATE serialization prevents double-spend)
+    {
+      await conn1.exec('BEGIN');
+      await setAuthSession(conn1, OWNER_A_ID);
+      const tktRes = await conn1.query(
+        `SELECT public.issue_offline_authorization_ticket($1::uuid, 'pg-conc-dev', 24, 'pos_offline_sale') AS tkt`,
+        [STORE_A]
+      );
+      await conn1.exec('COMMIT');
+      const ticketJson = JSON.stringify(tktRes.rows[0].tkt);
+
+      const saleT1 = crypto.randomUUID();
+      const saleT2 = crypto.randomUUID();
+      const keyT1 = crypto.randomUUID();
+      const keyT2 = crypto.randomUUID();
+      const tktItems = JSON.stringify([{
+        product_name: 'Rice A1',
+        inventory_item_id: ITEM_A1,
+        quantity: 1,
+        unit_price: 100,
+        total: 100,
+        unit: 'kg',
+        unit_factor: 1000,
+        base_unit: 'g',
+        stock_unit: 'kg',
+        stock_unit_factor: 1000,
+        sale_unit: 'kg',
+        sale_unit_factor: 1000,
+      }]);
+
+      await conn1.exec('BEGIN');
+      await setAuthSession(conn1, OWNER_A_ID);
+      await conn1.query(
+        `SELECT public.post_sale_atomic($1::uuid, $2::uuid, $3, 'cash', $4::jsonb, $5::uuid, $6::uuid, now(), $7::jsonb)`,
+        [STORE_A, saleT1, `S-TKT-${saleT1.slice(0, 8)}`, tktItems, keyT1, OWNER_A_ID, ticketJson]
+      );
+
+      await conn2.exec('BEGIN');
+      await setAuthSession(conn2, OWNER_A_ID);
+      const pT2 = conn2.query(
+        `SELECT public.post_sale_atomic($1::uuid, $2::uuid, $3, 'cash', $4::jsonb, $5::uuid, $6::uuid, now(), $7::jsonb)`,
+        [STORE_A, saleT2, `S-TKT-${saleT2.slice(0, 8)}`, tktItems, keyT2, OWNER_A_ID, ticketJson]
+      );
+
+      await new Promise((r) => setTimeout(r, 100));
+      await conn1.exec('COMMIT');
+
+      await assert.rejects(pT2, (err) => err.code === '23514' && /already been consumed|concurrently consumed/i.test(err.message));
+      await conn2.exec('ROLLBACK');
+
+      const salesCount = Number((await observer.query(
+        `SELECT count(*) AS cnt FROM public.sales WHERE id IN ($1, $2)`,
+        [saleT1, saleT2]
+      )).rows[0].cnt);
+      assert.equal(salesCount, 1);
+      console.log('PASS Scenario 11: Concurrent offline ticket redemption serialized; second caller rejected');
+    }
+
+    console.log('ALL 11 GENUINE POSTGRESQL CONCURRENCY SCENARIOS PASSED.');
   } finally {
     await Promise.allSettled([conn1.close(), conn2.close(), observer.close()]);
   }

@@ -25,6 +25,8 @@ export interface QueuedMutation {
   table: string;
   data: Record<string, any>;
   itemId?: string;               // For UPDATE/DELETE
+  userId?: string;               // Bound auth user ID to prevent cross-user replay
+  storeId?: string;              // Bound store ID for tenant isolation
   createdAt: number;             // Timestamp
   retryCount: number;
   lastError?: string;
@@ -59,9 +61,33 @@ class MutationQueue {
   private currentProcessingPromise: Promise<void> | null = null;
   private statusListeners: Set<(status: SyncStatus) => void> = new Set();
   private cleanupNetworkListener: (() => void) | null = null;
+  private activeUserId: string | null = null;
+  private activeStoreId: string | null = null;
 
   get processing(): boolean {
     return this.currentProcessingPromise !== null;
+  }
+
+  /** Bind the currently authenticated user ID to prevent cross-user mutation replay */
+  setActiveUser(userId: string | null): void {
+    this.activeUserId = userId;
+  }
+
+  /** Bind the currently active store ID to prevent cross-store mutation replay */
+  setActiveStore(storeId: string | null): void {
+    this.activeStoreId = storeId;
+  }
+
+  /** Clear all queued mutations (e.g. on user sign-out) */
+  clearQueue(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.removeItem(QUEUE_KEY);
+      localStorage.removeItem(SYNC_STATUS_KEY);
+    } catch (e) {
+      console.error('Failed to clear mutation queue:', e);
+    }
+    this.notifyStatusListeners();
   }
 
   constructor() {
@@ -155,6 +181,15 @@ class MutationQueue {
       table,
       data,
       itemId,
+      userId:
+        this.activeUserId ??
+        (typeof data?.p_created_by === 'string' ? data.p_created_by : undefined),
+      storeId:
+        typeof data?.p_store_id === 'string'
+          ? data.p_store_id
+          : typeof data?.store_id === 'string'
+            ? data.store_id
+            : undefined,
       createdAt: Date.now(),
       retryCount: 0,
       status: 'PENDING',
@@ -203,6 +238,33 @@ class MutationQueue {
       }
 
       try {
+        // Cross-user replay protection: never flush a mutation bound to a different user session
+        let currentSessionUserId: string | null = this.activeUserId;
+        if (typeof (supabase as any)?.auth?.getSession === 'function') {
+          try {
+            const { data: sessionData } = await supabase.auth.getSession();
+            if (sessionData?.session?.user?.id) {
+              currentSessionUserId = sessionData.session.user.id;
+            }
+          } catch {
+            // Fall back to activeUserId
+          }
+        }
+        if (mutation.userId && (!currentSessionUserId || mutation.userId !== currentSessionUserId)) {
+          const mismatchErr: any = new Error(
+            'Security Violation: Queued mutation belongs to a different or unauthenticated user session'
+          );
+          mismatchErr.code = '42501';
+          throw mismatchErr;
+        }
+        if (this.activeStoreId && mutation.storeId && mutation.storeId !== this.activeStoreId) {
+          const storeMismatchErr: any = new Error(
+            'Security Violation: Queued mutation belongs to a different store'
+          );
+          storeMismatchErr.code = '42501';
+          throw storeMismatchErr;
+        }
+
         let error: any = null;
 
         switch (mutation.type) {
@@ -234,19 +296,27 @@ class MutationQueue {
           }
           case 'UPDATE': {
             if (!mutation.itemId) throw new Error('UPDATE requires itemId');
-            const result = await supabase
+            let query: any = supabase
               .from(mutation.table)
               .update(mutation.data)
               .eq('id', mutation.itemId);
+            if (mutation.storeId && typeof query.eq === 'function') {
+              query = query.eq('store_id', mutation.storeId);
+            }
+            const result = await query;
             error = result.error;
             break;
           }
           case 'DELETE': {
             if (!mutation.itemId) throw new Error('DELETE requires itemId');
-            const result = await supabase
+            let query: any = supabase
               .from(mutation.table)
               .delete()
               .eq('id', mutation.itemId);
+            if (mutation.storeId && typeof query.eq === 'function') {
+              query = query.eq('store_id', mutation.storeId);
+            }
+            const result = await query;
             error = result.error;
             break;
           }

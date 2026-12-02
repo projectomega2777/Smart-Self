@@ -6,8 +6,8 @@
  * traceable stock movement audit records.
  */
 
-import { getSupabase, isSupabaseConfigured } from './supabase';
-import {
+import { getSupabase, isSupabaseConfigured } from './supabase.ts';
+import type {
   GoodsReceivedNote,
   GRNLineItem,
   GRNLineItemInput,
@@ -15,13 +15,54 @@ import {
   PurchaseOrder,
   PurchaseOrderLineItem,
   StockMovement,
-} from './types';
-import { createUuid } from './uuid';
-import { mutationQueue } from './mutation-queue';
-import { StorageService } from './storage';
-import { PurchaseOrderService } from './purchase-order-service';
-import { healthyQuantity, normalizeQuantity, clampQuantity } from './quantity';
-import { resolveUnit, toBase, fromBase } from './units';
+} from './types.ts';
+import { createUuid } from './uuid.ts';
+import { mutationQueue } from './mutation-queue.ts';
+import { isPermanentAuthorizationError } from './authorization-errors.ts';
+import { StorageService } from './storage.ts';
+import { PurchaseOrderService } from './purchase-order-service.ts';
+import { healthyQuantity, normalizeQuantity, clampQuantity } from './quantity.ts';
+import { resolveUnit, toBase, fromBase } from './units.ts';
+
+const PERMANENT_RPC_CODES = new Set([
+  '42501',
+  '23514',
+  '02000',
+  '23503',
+  '23505',
+  '40001',
+  '40P01',
+  'P0001',
+  '42883',
+  '42P01',
+]);
+
+function isPermanentGrnRpcError(err: any): boolean {
+  if (!err || typeof err !== 'object') return false;
+  if (isPermanentAuthorizationError(err)) return true;
+  const code = typeof err.code === 'string' ? err.code : '';
+  if (PERMANENT_RPC_CODES.has(code)) return true;
+  const status = Number(err.status);
+  return Number.isFinite(status) && status >= 400 && status < 500;
+}
+
+function sanitizeDbError(error: any, fallback: string): string {
+  const code = typeof error?.code === 'string' ? error.code : '';
+  const msg = typeof error?.message === 'string' ? error.message : '';
+  if (code === '42501' || msg.includes('Security Violation')) {
+    return 'You do not have permission to perform this action.';
+  }
+  if (code === '40001' || code === '40P01') {
+    return 'A concurrent update occurred. Please try again.';
+  }
+  if (code === '02000' || msg.includes('not found')) {
+    return 'Referenced purchase order or inventory item was not found.';
+  }
+  if (msg.includes('Insufficient stock')) {
+    return msg;
+  }
+  return fallback;
+}
 
 const GRN_STORAGE_KEY = 'kirana_assist_grns';
 const MOVEMENTS_STORAGE_KEY = 'kirana_assist_stock_movements';
@@ -411,62 +452,65 @@ export class GrnService {
     const currentMovements = getLocalMovements();
     setLocalMovements([...stockMovements, ...currentMovements]);
 
-    // 7. Atomic Server RPC or queued fallback
+    // 7. Atomic Server RPC or queued RPC fallback (never direct stock_movements INSERT)
+    const grnItemsPayload = grnItems.map((gi) => {
+      const invItem = localItems.find((i) => i.id === gi.inventory_item_id);
+      return {
+        id: gi.id,
+        po_item_id: gi.po_item_id,
+        inventory_item_id: gi.inventory_item_id,
+        received_qty: gi.received_qty,
+        damaged_qty: gi.damaged_qty,
+        unit: gi.unit,
+        unit_factor: gi.unit_factor,
+        base_unit: gi.base_unit,
+        quantity_base: gi.quantity_base,
+        stock_unit: gi.stock_unit,
+        stock_unit_factor: gi.stock_unit_factor,
+        expected_version: invItem?.quantity_version,
+        notes: gi.notes,
+      };
+    });
+
+    const rpcPayload = {
+      p_store_id: storeId,
+      p_grn_id: grnId,
+      p_po_id: po.id,
+      p_grn_number: grnNumber,
+      p_received_by: receivedBy || null,
+      p_notes: notes?.trim() || null,
+      p_items: grnItemsPayload,
+      p_idempotency_key: grnId,
+    };
+
     if (isSupabaseConfigured) {
-      try {
-        const supabase = getSupabase();
-        if (supabase) {
-          const grnItemsPayload = grnItems.map((gi) => {
-            const invItem = localItems.find((i) => i.id === gi.inventory_item_id);
-            return {
-              id: gi.id,
-              po_item_id: gi.po_item_id,
-              inventory_item_id: gi.inventory_item_id,
-              received_qty: gi.received_qty,
-              damaged_qty: gi.damaged_qty,
-              unit: gi.unit,
-              unit_factor: gi.unit_factor,
-              base_unit: gi.base_unit,
-              quantity_base: gi.quantity_base,
-              stock_unit: gi.stock_unit,
-              stock_unit_factor: gi.stock_unit_factor,
-              expected_version: invItem?.quantity_version,
-              notes: gi.notes,
-            };
-          });
-
-          const { error: rpcErr } = await supabase.rpc('post_grn_receipt_atomic', {
-            p_store_id: storeId,
-            p_grn_id: grnId,
-            p_po_id: po.id,
-            p_grn_number: grnNumber,
-            p_received_by: receivedBy || null,
-            p_notes: notes?.trim() || null,
-            p_items: grnItemsPayload,
-          });
-
-          if (rpcErr) {
-            console.warn('post_grn_receipt_atomic RPC failed or not installed, falling back:', rpcErr.message);
-            // Fallback to table inserts
-            await supabase.from('goods_received_notes').insert([toDbGrnRow(newGrn)]);
-            if (grnItems.length > 0) {
-              await supabase.from('grn_items').insert(grnItems.map(toDbGrnItemRow));
-            }
-            if (stockMovements.length > 0) {
-              await supabase.from('stock_movements').insert(stockMovements.map(toDbMovementRow));
-            }
+      const supabase = getSupabase();
+      if (supabase) {
+        let rpcErr: any = null;
+        try {
+          const res = await supabase.rpc('post_grn_receipt_atomic', rpcPayload);
+          rpcErr = res.error;
+        } catch (transportErr: any) {
+          if (isPermanentGrnRpcError(transportErr)) {
+            throw new Error(sanitizeDbError(transportErr, 'GRN receipt rejected by server authorization or validation rules.'));
           }
+          console.warn('Network/transport error during GRN RPC, enqueuing atomic RPC for offline sync:', transportErr);
+          mutationQueue.enqueue('RPC', 'post_grn_receipt_atomic', rpcPayload, newGrn.id);
+          return { grn: newGrn, updatedPo };
         }
-      } catch (err) {
-        console.warn('Network issue during GRN submission, enqueuing for offline sync:', err);
-        mutationQueue.enqueue('INSERT', 'goods_received_notes', toDbGrnRow(newGrn), newGrn.id);
-        for (const gi of grnItems) {
-          mutationQueue.enqueue('INSERT', 'grn_items', toDbGrnItemRow(gi), gi.id);
+
+        if (rpcErr) {
+          if (isPermanentGrnRpcError(rpcErr)) {
+            throw new Error(sanitizeDbError(rpcErr, 'GRN receipt rejected by server authorization or validation rules.'));
+          }
+          console.warn('post_grn_receipt_atomic RPC transient failure, enqueuing atomic RPC for offline sync:', rpcErr.message);
+          mutationQueue.enqueue('RPC', 'post_grn_receipt_atomic', rpcPayload, newGrn.id);
         }
-        for (const sm of stockMovements) {
-          mutationQueue.enqueue('INSERT', 'stock_movements', toDbMovementRow(sm), sm.id);
-        }
+      } else {
+        mutationQueue.enqueue('RPC', 'post_grn_receipt_atomic', rpcPayload, newGrn.id);
       }
+    } else {
+      mutationQueue.enqueue('RPC', 'post_grn_receipt_atomic', rpcPayload, newGrn.id);
     }
 
     return { grn: newGrn, updatedPo };
@@ -509,7 +553,9 @@ export class GrnService {
   }
 
   /**
-   * Record a single manual stock movement (e.g. from Quick Add Stock).
+   * Record a single manual stock movement in local cache only.
+   * Direct client INSERTs into public.stock_movements are revoked server-side;
+   * authoritative ledger entries must be created by SECURITY DEFINER RPCs.
    */
   static async recordManualStockMovement(
     storeId: string,
@@ -532,23 +578,6 @@ export class GrnService {
 
     const local = getLocalMovements();
     setLocalMovements([movement, ...local]);
-
-    if (isSupabaseConfigured) {
-      try {
-        const supabase = getSupabase();
-        if (supabase) {
-          const row = toDbMovementRow(movement);
-          const { error } = await supabase.from('stock_movements').insert([row]);
-          if (error) {
-            console.warn('Supabase stock movement insert error, enqueuing:', error.message);
-            mutationQueue.enqueue('INSERT', 'stock_movements', row, movement.id);
-          }
-        }
-      } catch (err) {
-        console.warn('Supabase stock movement sync error, enqueuing:', err);
-        mutationQueue.enqueue('INSERT', 'stock_movements', toDbMovementRow(movement), movement.id);
-      }
-    }
 
     return movement;
   }

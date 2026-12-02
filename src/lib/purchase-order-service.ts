@@ -5,22 +5,22 @@
  * with Supabase persistence and local offline caching.
  */
 
-import { getSupabase, isSupabaseConfigured } from './supabase';
-import {
+import { getSupabase, isSupabaseConfigured } from './supabase.ts';
+import type {
   PurchaseOrder,
   PurchaseOrderLineItem,
   PurchaseOrderLineItemInput,
   PurchaseOrderStatus,
-} from './types';
-import { createUuid } from './uuid';
-import { mutationQueue } from './mutation-queue';
-import { resolveUnit, toBase, defaultBaseUnitFor } from './units';
+} from './types.ts';
+import { createUuid } from './uuid.ts';
+import { mutationQueue } from './mutation-queue.ts';
+import { resolveUnit, toBase, defaultBaseUnitFor } from './units.ts';
 import {
   calculateLineTotalRupees,
   fromPaise,
   sumMoney,
   toPaise,
-} from './currency';
+} from './currency.ts';
 
 const STORAGE_KEY = 'kirana_assist_purchase_orders';
 const isClient = typeof window !== 'undefined';

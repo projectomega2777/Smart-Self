@@ -42,7 +42,30 @@ import {
 } from './pricing-engine.ts';
 
 const SALES_STORAGE_KEY = 'kirana_assist_sales';
+const DEVICE_ID_STORAGE_KEY = 'kirana_assist_device_id';
+const OFFLINE_TICKET_STORAGE_KEY = 'kirana_assist_offline_ticket';
 const isClient = typeof window !== 'undefined';
+
+function sanitizeDbError(error: any, fallback: string): string {
+  const code = typeof error?.code === 'string' ? error.code : '';
+  const msg = typeof error?.message === 'string' ? error.message : '';
+  if (code === '42501' || msg.includes('Security Violation')) {
+    return 'You do not have permission to perform this action.';
+  }
+  if (code === '40001' || code === '40P01') {
+    return 'A concurrent update occurred. Please try again.';
+  }
+  if (msg.includes('Insufficient stock')) {
+    return msg;
+  }
+  if (msg.includes('Offline Ticket Violation')) {
+    return 'Offline authorization ticket is invalid, expired, or already used.';
+  }
+  if (msg.includes('Pricing Violation') || msg.includes('Math Violation')) {
+    return msg;
+  }
+  return fallback;
+}
 
 function toDbSaleRow(sale: SaleTransaction): Record<string, unknown> {
   return {
@@ -506,6 +529,9 @@ export class SalesService {
       margin_percent: li.margin_percent ?? null,
     }));
 
+    const effectiveTicket =
+      input.offline_ticket ?? this.getCachedOfflineTicket(input.store_id);
+
     const rpcPayload = {
       p_store_id: input.store_id,
       p_sale_id: saleId,
@@ -515,7 +541,7 @@ export class SalesService {
       p_idempotency_key: idempotencyKey,
       p_created_by: input.created_by || null,
       p_created_at: nowIso,
-      p_offline_ticket: input.offline_ticket || null,
+      p_offline_ticket: effectiveTicket || null,
     };
 
     const supabase = getSupabase();
@@ -565,7 +591,9 @@ export class SalesService {
                 await StorageService.adjustStockBase(rb.itemId, rb.baseDelta);
               }
               this.saveLocalSales(currentSales);
-              throw new Error(`Sale aborted by database: ${rpcErr.message}`);
+              throw new Error(
+                `Sale aborted by database: ${sanitizeDbError(rpcErr, 'Unable to record sale.')}`
+              );
             }
 
             // Ambiguous network outcome or server transient failure: queue single durable atomic RPC command
@@ -588,11 +616,55 @@ export class SalesService {
   }
 
   /**
+   * Stable per-device identifier for offline authorization ticket binding
+   */
+  static getOrCreateDeviceId(): string {
+    if (!isClient) return 'server-device';
+    try {
+      const existing = localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+      if (existing && existing.trim().length > 0) return existing;
+      const generated = `dev_${createUuid()}`;
+      localStorage.setItem(DEVICE_ID_STORAGE_KEY, generated);
+      return generated;
+    } catch {
+      return `dev_${createUuid()}`;
+    }
+  }
+
+  /**
+   * Retrieve a locally cached, non-expired offline authorization ticket for the store & device
+   */
+  static getCachedOfflineTicket(storeId: string): Record<string, any> | null {
+    if (!isClient) return null;
+    try {
+      const raw = localStorage.getItem(OFFLINE_TICKET_STORAGE_KEY);
+      if (!raw) return null;
+      const ticket = JSON.parse(raw);
+      if (
+        !ticket ||
+        ticket.store_id !== storeId ||
+        ticket.device_id !== this.getOrCreateDeviceId() ||
+        !ticket.ticket_nonce ||
+        !ticket.signature
+      ) {
+        return null;
+      }
+      if (ticket.valid_until && new Date(ticket.valid_until).getTime() <= Date.now()) {
+        localStorage.removeItem(OFFLINE_TICKET_STORAGE_KEY);
+        return null;
+      }
+      return ticket;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * Request trusted server-side issuance of an offline authorization ticket
    */
   static async issueOfflineTicket(
     storeId: string,
-    deviceId: string,
+    deviceId: string = this.getOrCreateDeviceId(),
     validityHours: number = 24,
     scope: string = 'pos_offline_sale'
   ): Promise<any> {
@@ -609,10 +681,18 @@ export class SalesService {
     });
 
     if (error) {
-      throw new Error(`Failed to issue offline authorization ticket: ${error.message}`);
+      throw new Error(sanitizeDbError(error, 'Failed to issue offline authorization ticket.'));
     }
 
-    return typeof data === 'string' ? JSON.parse(data) : data;
+    const ticket = typeof data === 'string' ? JSON.parse(data) : data;
+    if (isClient && ticket && ticket.ticket_nonce && ticket.signature) {
+      try {
+        localStorage.setItem(OFFLINE_TICKET_STORAGE_KEY, JSON.stringify(ticket));
+      } catch {
+        // Ignore storage quota failures
+      }
+    }
+    return ticket;
   }
 
   /**
@@ -685,7 +765,7 @@ export class SalesService {
     });
 
     if (error) {
-      throw new Error(`Cancellation failed: ${error.message}`);
+      throw new Error(sanitizeDbError(error, 'Cancellation failed.'));
     }
 
     const resObj = typeof data === 'string' ? JSON.parse(data) : data;

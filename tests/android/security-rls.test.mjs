@@ -4,18 +4,42 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 test('Security Audit - Verify No Service-Role Keys in Client Bundle', () => {
-  const envContent = fs.readFileSync(path.resolve('.env.local'), 'utf-8');
-  assert.equal(
-    /SUPABASE_SERVICE_ROLE_KEY|service_role/i.test(envContent),
-    false,
-    'Client environment must never contain service_role keys'
-  );
+  const envFiles = ['.env.local', '.env.example'];
+  for (const envFile of envFiles) {
+    const envPath = path.resolve(envFile);
+    if (fs.existsSync(envPath)) {
+      const envAssignments = fs
+        .readFileSync(envPath, 'utf-8')
+        .split(/\r?\n/)
+        .filter((line) => line.trim() && !line.trim().startsWith('#'))
+        .join('\n');
+      assert.equal(
+        /SUPABASE_SERVICE_ROLE_KEY|service_role/i.test(envAssignments),
+        false,
+        `Client environment file (${envFile}) must never contain service_role keys`
+      );
+    }
+  }
+
+  for (const [key, val] of Object.entries(process.env)) {
+    if (/^(NEXT_PUBLIC_|VITE_)/i.test(key)) {
+      assert.equal(
+        /SERVICE_ROLE/i.test(key) || /service_role/i.test(String(val ?? '')),
+        false,
+        `Client-exposed environment variable (${key}) must never contain service_role`
+      );
+    }
+  }
 
   const supabaseLib = fs.readFileSync(path.resolve('src/lib/supabase.ts'), 'utf-8');
   assert.equal(
-    /service_role/i.test(supabaseLib),
+    /service_role|SUPABASE_SERVICE_ROLE_KEY/i.test(supabaseLib),
     false,
     'src/lib/supabase.ts must only utilize anon key'
+  );
+  assert.ok(
+    supabaseLib.includes('NEXT_PUBLIC_SUPABASE_ANON_KEY'),
+    'src/lib/supabase.ts must reference NEXT_PUBLIC_SUPABASE_ANON_KEY'
   );
 });
 

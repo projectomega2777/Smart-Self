@@ -75,7 +75,7 @@ export function isStoreOwner(
 ): boolean {
   if (!user || !store) return false;
   if (user.role !== 'owner') return false;
-  if (store.owner_id && store.owner_id !== user.id) return false;
+  if (!store.owner_id || store.owner_id !== user.id) return false;
   return true;
 }
 

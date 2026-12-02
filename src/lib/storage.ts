@@ -250,6 +250,61 @@ export class StorageService {
   }
 
   /**
+   * Clear all user/store-scoped offline caches on logout or account switch so data
+   * never leaks across user sessions on a shared device. Preserves device_id.
+   */
+  static clearSessionCaches(): void {
+    if (!isClient) return;
+    const keysToClear = [
+      STORAGE_KEYS.CURRENT_STORE_ID,
+      STORAGE_KEYS.STORES,
+      STORAGE_KEYS.ITEMS,
+      STORAGE_KEYS.OFFLINE_QUEUE,
+      'kirana_assist_activities',
+      'kirana_assist_sales',
+      'kirana_assist_price_tiers',
+      'kirana_assist_pricing_policies',
+      'kirana_assist_offline_ticket',
+      'kirana_assist_grns',
+      'kirana_assist_stock_movements',
+      'kirana_assist_purchase_orders',
+      'kirana_assist_suppliers',
+      'kirana_assist_sync_event',
+    ];
+    for (const key of keysToClear) {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        // Ignore storage errors during sign-out cleanup
+      }
+    }
+
+    // Clear per-store prefixed caches (returns, invoices, payments) while preserving device_id
+    const dynamicPrefixes = [
+      'kirana_returns_',
+      'kirana_invoices_',
+      'kirana_payments_',
+      'kirana_assist_purchase_returns_',
+      'kirana_assist_purchase_invoices_',
+      'kirana_assist_purchase_payments_',
+    ];
+    try {
+      const dynamicKeys: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && dynamicPrefixes.some((p) => key.startsWith(p))) {
+          dynamicKeys.push(key);
+        }
+      }
+      for (const key of dynamicKeys) {
+        localStorage.removeItem(key);
+      }
+    } catch {
+      // Ignore storage iteration errors
+    }
+  }
+
+  /**
    * Add new item.
    *
    * Throws `InventoryDuplicateError` when the same barcode or the same
@@ -368,9 +423,12 @@ export class StorageService {
         }
       } catch (e) {
         console.warn('Supabase update error, enqueuing mutation:', e);
+        const fallbackRow = toDatabaseRow(itemWithTime);
+        delete fallbackRow.id;
+        delete fallbackRow.created_at;
         mutationQueue.enqueue('UPDATE',
           'inventory_items',
-          toDatabaseRow(itemWithTime),
+          fallbackRow,
           updatedItem.id
         );
       }

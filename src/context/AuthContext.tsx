@@ -14,6 +14,7 @@ import { Store, User, UserRole } from '@/lib/types';
 import { StorageService } from '@/lib/storage';
 import { STORE_BRANCHES } from '@/lib/sample-data';
 import { syncEngine } from '@/lib/sync-engine';
+import { mutationQueue } from '@/lib/mutation-queue';
 import { getSupabase, isGoogleOAuthEnabled } from '@/lib/supabase';
 import {
   AuthSessionTimeoutError,
@@ -230,10 +231,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const authUser = nextSession?.user;
     if (!authUser) {
       currentUserIdRef.current = null;
+      mutationQueue.setActiveUser(null);
+      mutationQueue.setActiveStore(null);
       setUser(null);
       setIsLoading(false);
       return;
     }
+
+    // Clear tenant caches & queue if an implicit account switch occurs without explicit logout
+    if (currentUserIdRef.current && currentUserIdRef.current !== authUser.id) {
+      mutationQueue.clearQueue();
+      StorageService.clearSessionCaches();
+    }
+    mutationQueue.setActiveUser(authUser.id);
 
     // Avoid a full-screen loading flash on token refresh for the same user.
     const isSameUser = currentUserIdRef.current === authUser.id;
@@ -251,6 +261,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       );
       if (requestId !== authRequestIdRef.current) return;
       currentUserIdRef.current = mapped.id;
+      mutationQueue.setActiveStore(mapped.store_id || null);
       setUser(mapped);
     } catch {
       if (requestId !== authRequestIdRef.current) return;
@@ -267,6 +278,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         store_id: currentStoreIdRef.current,
       };
       currentUserIdRef.current = fallbackUser.id;
+      mutationQueue.setActiveStore(fallbackUser.store_id || null);
       setUser(fallbackUser);
     } finally {
       if (requestId === authRequestIdRef.current) setIsLoading(false);
@@ -601,6 +613,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     authRequestIdRef.current += 1;
     currentUserIdRef.current = null;
     hadAuthenticatedSessionRef.current = false;
+    mutationQueue.setActiveUser(null);
+    mutationQueue.setActiveStore(null);
+    mutationQueue.clearQueue();
+    StorageService.clearSessionCaches();
     setUser(null);
     setIsLoading(false);
     setIsSessionRecoveryRequired(false);
@@ -609,17 +625,51 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const switchStore = useCallback(
-    (storeId: string) => {
+    async (storeId: string) => {
       const found = stores.find((s) => s.id === storeId);
       if (!found) return;
 
+      // Verify store membership and derive authoritative role for target store when online
+      let resolvedRole: UserRole | undefined;
+      const supabase = getSupabase();
+      if (supabase && user?.id) {
+        if (found.owner_id && found.owner_id === user.id) {
+          resolvedRole = 'owner';
+        } else {
+          try {
+            const { data: membership, error } = await supabase
+              .from('store_members')
+              .select('role, status')
+              .eq('store_id', storeId)
+              .eq('user_id', user.id)
+              .eq('status', 'active')
+              .maybeSingle();
+            if (error || !membership || !VALID_ROLES.includes(membership.role as UserRole)) {
+              // Fail closed: do not switch to an unauthorized store
+              return;
+            }
+            resolvedRole = membership.role as UserRole;
+          } catch {
+            // Network unavailable: allow switch only if user already holds this store
+            if (user.store_id !== storeId) return;
+          }
+        }
+      }
+
       setCurrentStore(found);
       StorageService.setCurrentStoreId(storeId);
+      mutationQueue.setActiveStore(found.id);
       setUser((previous) =>
-        previous ? { ...previous, store_id: found.id } : previous
+        previous
+          ? {
+              ...previous,
+              store_id: found.id,
+              role: resolvedRole ?? previous.role,
+            }
+          : previous
       );
     },
-    [stores]
+    [stores, user?.id, user?.store_id]
   );
 
   const updateStoreProfile = useCallback((updated: Store) => {
