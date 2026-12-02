@@ -263,6 +263,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       currentUserIdRef.current = mapped.id;
       mutationQueue.setActiveStore(mapped.store_id || null);
       setUser(mapped);
+
+      // Sync cloud store metadata so currentStore uses the real Supabase UUID and owner_id
+      // instead of local demo fixtures (e.g. 'store-branch-1').
+      const supabase = getSupabase();
+      if (supabase && mapped.store_id) {
+        try {
+          const { data: cloudStores, error: storesErr } = await supabase
+            .from('stores')
+            .select('id, name, owner_name, phone, owner_id, gstin, address, created_at')
+            .order('created_at', { ascending: true });
+          if (!storesErr && Array.isArray(cloudStores) && cloudStores.length > 0) {
+            const typedStores: Store[] = cloudStores.map((row: Record<string, unknown>) => ({
+              id: String(row.id),
+              name: String(row.name ?? 'My Store'),
+              owner_name: String(row.owner_name ?? mapped.name),
+              phone: String(row.phone ?? ''),
+              owner_id: typeof row.owner_id === 'string' ? row.owner_id : undefined,
+              gstin: typeof row.gstin === 'string' ? row.gstin : undefined,
+              address: typeof row.address === 'string' ? row.address : undefined,
+              branch_code: typeof row.branch_code === 'string' ? row.branch_code : '',
+              branch_name: typeof row.branch_name === 'string' ? row.branch_name : '',
+              created_at: typeof row.created_at === 'string' ? row.created_at : undefined,
+            }));
+            setStores(typedStores);
+            StorageService.setStores(typedStores);
+            const activeValid = typedStores.find((s) => s.id === currentStoreIdRef.current);
+            const preferred =
+              activeValid ||
+              typedStores.find((s) => s.id === mapped.store_id) ||
+              typedStores[0];
+            if (preferred) {
+              setCurrentStore(preferred);
+              StorageService.setCurrentStoreId(preferred.id);
+              mutationQueue.setActiveStore(preferred.id);
+            }
+          }
+        } catch {
+          // Offline or transient error: keep existing local store state.
+        }
+      }
     } catch {
       if (requestId !== authRequestIdRef.current) return;
       // Authentication succeeded; only profile enrichment failed. Never fall

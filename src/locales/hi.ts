@@ -260,6 +260,8 @@ export const hi = {
     owner: 'मालिक',
     inventoryView: 'इन्वेंट्री प्रबंधन',
     dashboardView: 'स्टोर डैशबोर्ड',
+    inventoryLedger: 'इन्वेंट्री लेजर',
+    actionRequired: 'कार्रवाई आवश्यक',
   },
   alerts: {
     title: 'दुकान की जरूरी चेतावनियां',
@@ -882,5 +884,8 @@ export const hi = {
     discountLimitError: 'छूट अनुमत सीमा ({{max}}%) से अधिक है',
     managerAuthRequired: 'मैनेजर की अनुमति आवश्यक है',
     appliedTierBadge: 'टियर: {{name}}',
+  },
+  inventory: {
+    totalItems: 'कुल सामान',
   },
 };

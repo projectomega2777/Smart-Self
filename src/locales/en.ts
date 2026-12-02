@@ -261,6 +261,8 @@ export const en = {
     owner: 'Owner',
     inventoryView: 'Inventory Management',
     dashboardView: 'Store Dashboard',
+    inventoryLedger: 'Inventory Ledger',
+    actionRequired: 'action required',
   },
   alerts: {
     title: 'Urgent Store Alerts',
@@ -890,6 +892,9 @@ export const en = {
     discountLimitError: 'Discount exceeds allowed store limit ({{max}}%)',
     managerAuthRequired: 'Manager authorization required',
     appliedTierBadge: 'Tier: {{name}}',
+  },
+  inventory: {
+    totalItems: 'total items',
   },
 };
 
