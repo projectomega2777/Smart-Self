@@ -271,7 +271,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           const { data: cloudStores, error: storesErr } = await supabase
             .from('stores')
-            .select('id, name, owner_name, phone, owner_id, gstin, address, created_at')
+            .select('id, name, owner_name, phone, owner_id, address, created_at')
             .order('created_at', { ascending: true });
           if (!storesErr && Array.isArray(cloudStores) && cloudStores.length > 0) {
             const typedStores: Store[] = cloudStores.map((row: Record<string, unknown>) => ({
