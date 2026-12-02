@@ -23,5 +23,5 @@ KiranaAssist has completed Phase 4.4.1.3 and Phase 4.5 security remediation, plu
 |---|---|---|
 | **Code & Static Analysis** | Full `src/`, `supabase/`, `next.config.mjs` (`ignoreBuildErrors: false`, `ignoreDuringBuilds: false`), `tsc --noEmit`, `npm run lint` | **PASS** (0 TS errors, 0 lint errors) |
 | **PGlite v0.5.16** | `npm run test:rls`, `npm run test:inventory`, `supabase/audit_rls_and_grants.sql` | **PASS** (all assertions & suites) |
-| **Live PostgreSQL 19.0 (`127.0.0.1:5433/kirana_test`)** | `supabase/audit_rls_and_grants.sql` (7/7 catalog assertions) & `postgres-concurrency-integration.test.mjs` (Scenarios 1–11) on `7553319` | **PASS** (note: newly added Scenarios 12–13 for GRN/Return multi-PID TCP concurrency are pending live re-run) |
+| **Live PostgreSQL 19.0 (`127.0.0.1:5433/kirana_test`)** | `supabase/audit_rls_and_grants.sql` (7/7 catalog assertions) & `postgres-concurrency-integration.test.mjs` (Scenarios 1–13, PIDs `9328`, `7136`) | **PASS** (13/13 concurrency + 7/7 catalog assertions) |
 | **Remote Supabase Staging (`npm run test:rls:staging`)** | Not executed | **NOT RUN** (requires Smart Self staging project credentials) |

@@ -29,7 +29,7 @@
   1. Remote Supabase staging (`upnyfzqdrbshmewceuyj`) migration rollout & `npm run test:rls:staging` verification not yet executed.
   2. Production hosting target (Vercel project / domain) and Supabase production project ref + backup confirmation require owner confirmation before Part 16 deployment.
 - **MEDIUM:**
-  1. Newly added live multi-PID TCP Scenarios 12–13 (`post_grn_receipt_atomic` and `post_purchase_return_atomic`) in `tests/staging/postgres-concurrency-integration.test.mjs` have passed `node --check` and PGlite equivalents, and await execution against a live PostgreSQL instance with `TEST_DATABASE_URL`.
+  1. None (live multi-PID TCP Scenarios 1–13 in `tests/staging/postgres-concurrency-integration.test.mjs` all passed `13/13` on PostgreSQL 19.0 `kirana_test`).
 - **LOW:**
   1. `AuthContext.tsx` React hook mount tests (currently covered by code inspection + `MutationQueue`/`StorageService` unit tests).
   2. One `@next/next/no-img-element` ESLint warning in `src/components/CameraScanner.tsx:904` (intentional for Capacitor static export).

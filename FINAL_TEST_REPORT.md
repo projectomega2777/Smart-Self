@@ -25,6 +25,5 @@
 | Check | Target | Status | Notes |
 |---|---|---|---|
 | `supabase/audit_rls_and_grants.sql` | Live PostgreSQL 19.0 (`127.0.0.1:5433/kirana_test`) | **7 / 7 PASS** (on `7553319`) | Verified 21 tables, 58 policies, 20 `SECURITY DEFINER` functions (`search_path=""`), 17 routines |
-| `tests/staging/postgres-concurrency-integration.test.mjs` (Scenarios 1–11) | Live PostgreSQL 19.0 (`127.0.0.1:5433/kirana_test`) | **11 / 11 PASS** (on `7553319`) | Multi-PID TCP (`5740`, `20356`) sales, cancel, `pg_locks`, `REPEATABLE READ`, offline ticket replay |
-| `tests/staging/postgres-concurrency-integration.test.mjs` (Scenarios 12–13) | Live PostgreSQL | **NOT RUN** | Newly added GRN & Purchase Return multi-PID TCP scenarios passed `node --check` and PGlite (`256/256`); await live `TEST_DATABASE_URL` run |
+| `tests/staging/postgres-concurrency-integration.test.mjs` (Scenarios 1–13) | Live PostgreSQL 19.0 (`127.0.0.1:5433/kirana_test`) | **13 / 13 PASS** | Multi-PID TCP (`9328`, `7136`): all 13 scenarios passed, including Scenario 12 (GRN) and Scenario 13 (Purchase Return) |
 | `npm run test:rls:staging` | Remote Supabase Staging | **NOT RUN** | Smart Self staging project (`upnyfzqdrbshmewceuyj`) not connected in current `supabase_mcp` session |

@@ -8,14 +8,15 @@
 ## 1. Evidence Summary (PGlite vs. Live PostgreSQL)
 
 > [!IMPORTANT]
-> PGlite runs single-process WASM PostgreSQL and proves SQL/DDL compatibility, RLS policy enforcement, `SECURITY DEFINER` privilege boundaries, and functional RPC behavior. **PGlite does NOT prove true multi-PID TCP lock contention or live PostgreSQL 17.12 / 19.0 server behavior.** Live multi-session concurrency remains **NOT EXECUTED / BLOCKED** until run against a dedicated non-production PostgreSQL server.
+> PGlite runs single-process WASM PostgreSQL and proves SQL/DDL compatibility, RLS policy enforcement, `SECURITY DEFINER` privilege boundaries, and functional RPC behavior. True multi-PID TCP lock contention and server behavior were verified directly against live **PostgreSQL 19.0** (`127.0.0.1:5433/kirana_test`, Session PIDs `9328`, `7136`) with **13/13 scenarios passing**.
 
 | Verification Suite | Engine / Environment | Status | Observed Result |
 |---|---|---|---|
 | `npm run test:rls` | PGlite (embedded WASM) | **PASSED** | `37/37` passed, `0` failed, exit code `0` (`171.0s`) |
 | `npm run test:inventory` | PGlite (embedded WASM) | **PASSED** | `256/256` passed, `0` failed, exit code `0` (`395.2s`) |
 | `node --check tests/staging/postgres-concurrency-integration.test.mjs` | Node.js syntax check | **PASSED** | Exit code `0` |
-| `tests/staging/postgres-concurrency-integration.test.mjs` (Scenarios 1–13) | Live PostgreSQL (`17.12` / `19.0`) | **NOT EXECUTED (BLOCKED)** | `TEST_DATABASE_URL` / `DATABASE_URL` not configured in this environment |
+| `tests/staging/postgres-concurrency-integration.test.mjs` (Scenarios 1–13) | Live PostgreSQL `19.0` (`127.0.0.1:5433/kirana_test`, PIDs `9328`, `7136`) | **PASSED** | `13/13` scenarios passed (`ALL 13 GENUINE POSTGRESQL CONCURRENCY SCENARIOS PASSED.`), including Scenarios 12 & 13 (`post_grn_receipt_atomic` & `post_purchase_return_atomic`) |
+| `supabase/audit_rls_and_grants.sql` | Live PostgreSQL `19.0` (`127.0.0.1:5433/kirana_test`) | **PASSED** | `7/7` `ASSERTION PASS` notices (21 tables, 58 policies, 20 `SECURITY DEFINER` functions, 17 routines) |
 
 ---
 
