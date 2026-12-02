@@ -251,7 +251,7 @@ function PurchasesContent() {
     const url = phone
       ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
       : `https://wa.me/?text=${encodeURIComponent(msg)}`;
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   // ─── Goods Received (GRN) Handlers ────────────────────────────────────────

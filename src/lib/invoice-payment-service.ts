@@ -9,6 +9,7 @@ import {
 } from './types';
 import { createUuid } from './uuid';
 import { mutationQueue } from './mutation-queue';
+import { fromPaise, sumMoney, toPaise } from './currency';
 
 export class InvoicePaymentService {
   private static getInvoiceKey(storeId: string): string {
@@ -103,9 +104,12 @@ export class InvoicePaymentService {
   ): Promise<PurchaseInvoice> {
     const id = input.id || createUuid();
     const now = new Date().toISOString();
-    const subtotal = Number(input.subtotal) || 0;
-    const tax_amount = Number(input.tax_amount) || 0;
-    const total_amount = Number(input.total_amount) || subtotal + tax_amount;
+    const subtotal = fromPaise(toPaise(Number(input.subtotal) || 0));
+    const tax_amount = fromPaise(toPaise(Number(input.tax_amount) || 0));
+    const total_amount =
+      input.total_amount !== undefined && input.total_amount !== null
+        ? fromPaise(toPaise(Number(input.total_amount) || 0))
+        : sumMoney([subtotal, tax_amount]);
 
     const newInvoice: PurchaseInvoice = {
       id,
@@ -281,24 +285,29 @@ export class InvoicePaymentService {
   ): Promise<{ payment: PurchasePayment; updatedInvoice: PurchaseInvoice }> {
     const paymentId = input.id || createUuid();
     const now = new Date().toISOString();
-    const amount = Number(input.amount);
+    const rawAmount = Number(input.amount);
 
-    if (amount <= 0) {
+    if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
       throw new Error('Payment amount must be greater than zero');
     }
 
-    // Validate remaining balance to prevent overpayment / duplicate payment
+    const amountPaise = toPaise(rawAmount);
+    const amount = fromPaise(amountPaise);
+
+    // Validate remaining balance in integer paise to prevent float drift & overpayment
     const cachedInvoices = this.getLocalInvoices(input.store_id);
     const invoiceIndex = cachedInvoices.findIndex((i) => i.id === input.invoice_id);
 
     if (invoiceIndex !== -1) {
       const existingInv = cachedInvoices[invoiceIndex];
-      const remainingBalance = Math.max(
+      const remainingBalancePaise = Math.max(
         0,
-        Number(existingInv.total_amount || 0) - Number(existingInv.amount_paid || 0)
+        toPaise(Number(existingInv.total_amount || 0)) -
+          toPaise(Number(existingInv.amount_paid || 0))
       );
 
-      if (amount > remainingBalance) {
+      if (amountPaise > remainingBalancePaise) {
+        const remainingBalance = fromPaise(remainingBalancePaise);
         throw new Error(
           `Payment amount (₹${amount.toFixed(2)}) exceeds remaining invoice balance (₹${remainingBalance.toFixed(2)})`
         );
@@ -327,13 +336,15 @@ export class InvoicePaymentService {
 
     if (invoiceIndex !== -1) {
       const inv = cachedInvoices[invoiceIndex];
-      const newAmountPaid = Number(inv.amount_paid || 0) + amount;
-      const totalAmount = Number(inv.total_amount);
+      const newAmountPaidPaise =
+        toPaise(Number(inv.amount_paid || 0)) + amountPaise;
+      const newAmountPaid = fromPaise(newAmountPaidPaise);
+      const totalAmountPaise = toPaise(Number(inv.total_amount || 0));
 
       let newStatus: InvoicePaymentStatus = 'unpaid';
-      if (newAmountPaid >= totalAmount) {
+      if (newAmountPaidPaise >= totalAmountPaise) {
         newStatus = 'paid';
-      } else if (newAmountPaid > 0) {
+      } else if (newAmountPaidPaise > 0) {
         newStatus = 'partially_paid';
       }
 
@@ -461,10 +472,10 @@ export class InvoicePaymentService {
     const invoicePayments = remainingPayments.filter(
       (p) => p.invoice_id === invoiceId
     );
-    const newAmountPaid = invoicePayments.reduce(
-      (sum, p) => sum + Number(p.amount),
-      0
+    const newAmountPaid = sumMoney(
+      invoicePayments.map((p) => Number(p.amount) || 0)
     );
+    const newAmountPaidPaise = toPaise(newAmountPaid);
 
     const cachedInvoices = this.getLocalInvoices(storeId);
     const invoiceIndex = cachedInvoices.findIndex((i) => i.id === invoiceId);
@@ -474,12 +485,12 @@ export class InvoicePaymentService {
     }
 
     const inv = cachedInvoices[invoiceIndex];
-    const totalAmount = Number(inv.total_amount);
+    const totalAmountPaise = toPaise(Number(inv.total_amount || 0));
 
     let newStatus: InvoicePaymentStatus = 'unpaid';
-    if (newAmountPaid >= totalAmount) {
+    if (newAmountPaidPaise >= totalAmountPaise) {
       newStatus = 'paid';
-    } else if (newAmountPaid > 0) {
+    } else if (newAmountPaidPaise > 0) {
       newStatus = 'partially_paid';
     }
 

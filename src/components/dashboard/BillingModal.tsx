@@ -195,7 +195,7 @@ export function BillingModal({ isOpen, onClose }: BillingModalProps) {
     overrideReason,
     tiers,
     policy,
-    currentStore,
+    user?.role,
   ]);
 
   // Validation

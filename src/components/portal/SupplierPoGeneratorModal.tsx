@@ -148,7 +148,7 @@ export function SupplierPoGeneratorModal({
     msg += `Please confirm receipt and expected delivery. Thank you!`;
 
     return msg;
-  }, [t, poNumber, store, distributor, poDate, poItems, totalPoAmount, deliveryNote]);
+  }, [t, poNumber, store, distributor, poDate, poItems, totalPoAmount, deliveryNote, formatCurrency]);
 
   const whatsappLink = useMemo(() => {
     const cleanPhone = distributor.phone.replace(/[^0-9]/g, '');

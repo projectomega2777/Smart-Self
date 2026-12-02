@@ -3,8 +3,10 @@
 import React, { useState, useEffect } from 'react';
 import { Download, X, Smartphone, WifiOff } from 'lucide-react';
 import { triggerHaptic } from '@/lib/utils';
+import { useToast } from '@/context/ToastContext';
 
 export function PwaInstallPrompt() {
+  const toast = useToast();
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [showPrompt, setShowPrompt] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
@@ -69,7 +71,9 @@ export function PwaInstallPrompt() {
   const handleInstall = async () => {
     triggerHaptic(30);
     if (!deferredPrompt) {
-      alert('To install KiranaAssist: Open your browser menu (⋮) and tap "Install App" or "Add to Home Screen".');
+      toast.info(
+        'To install KiranaAssist: Open your browser menu (⋮) and tap "Install App" or "Add to Home Screen".'
+      );
       return;
     }
 

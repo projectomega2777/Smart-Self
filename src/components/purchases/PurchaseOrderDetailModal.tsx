@@ -99,7 +99,7 @@ export function PurchaseOrderDetailModal({
     const text = generateWhatsAppMessage();
     const phone = activeSupplier?.phone?.replace(/[^0-9]/g, '');
     const url = phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   const handlePrint = () => {

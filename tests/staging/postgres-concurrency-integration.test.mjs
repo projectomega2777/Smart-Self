@@ -22,6 +22,9 @@
  *   8. Deadlock detection (40P01) vs deterministic ordering safety
  *   9. REPEATABLE READ / SERIALIZABLE concurrent snapshot invisibility -> 40001 + deterministic retry
  *  10. Tenant isolation under concurrency (cross-store key & inventory isolation)
+ *  11. Concurrent Offline Ticket Redemption (FOR UPDATE serialization prevents double-spend)
+ *  12. Concurrent post_grn_receipt_atomic (idempotency + stock integrity + cross-store PO rejection)
+ *  13. Concurrent post_purchase_return_atomic (idempotency + stock integrity + p_po_id ownership)
  */
 
 import assert from 'node:assert/strict';
@@ -360,6 +363,12 @@ const OWNER_B_ID = '66666666-6666-4666-8666-666666666666';
 const ITEM_A1 = 'aaaaaaaa-1111-4111-8111-111111111111';
 const ITEM_A2 = 'aaaaaaaa-2222-4222-8222-222222222222';
 const ITEM_B1 = 'bbbbbbbb-1111-4111-8111-111111111111';
+const SUPPLIER_A = 'cccccccc-1111-4111-8111-111111111111';
+const SUPPLIER_B = 'cccccccc-2222-4222-8222-222222222222';
+const PO_A = 'dddddddd-1111-4111-8111-111111111111';
+const PO_B = 'dddddddd-2222-4222-8222-222222222222';
+const PO_ITEM_A = 'eeeeeeee-1111-4111-8111-111111111111';
+const PO_ITEM_B = 'eeeeeeee-2222-4222-8222-222222222222';
 
 async function newClient() {
   const c = new PgTcpClient(DB_URL);
@@ -444,6 +453,25 @@ async function setupSchemaAndSeed(admin) {
       ('${ITEM_A2}', '${STORE_A}', 'Sugar A2', 'Grains', 'kg', 'g', 100, 100000, 1000, 5, 35, 50),
       ('${ITEM_B1}', '${STORE_B}', 'Oil B1', 'Oils', 'L', 'ml', 100, 100000, 1000, 5, 110, 150)
     ON CONFLICT (id) DO UPDATE SET current_stock_base = 100000, quantity_version = 1;
+
+    INSERT INTO public.suppliers (id, store_id, name, phone) VALUES
+      ('${SUPPLIER_A}', '${STORE_A}', 'Concurrency Supplier A', '9000000091'),
+      ('${SUPPLIER_B}', '${STORE_B}', 'Concurrency Supplier B', '9000000092')
+    ON CONFLICT DO NOTHING;
+
+    INSERT INTO public.purchase_orders (id, store_id, supplier_id, po_number, status, total_amount) VALUES
+      ('${PO_A}', '${STORE_A}', '${SUPPLIER_A}', 'PO-CONC-A1', 'submitted', 12000),
+      ('${PO_B}', '${STORE_B}', '${SUPPLIER_B}', 'PO-CONC-B1', 'submitted', 11000)
+    ON CONFLICT DO NOTHING;
+
+    INSERT INTO public.purchase_order_items (
+      id, store_id, po_id, inventory_item_id, product_name,
+      quantity, received_qty, unit_price, total, unit, unit_factor, base_unit,
+      quantity_base, stock_unit, stock_unit_factor
+    ) VALUES
+      ('${PO_ITEM_A}', '${STORE_A}', '${PO_A}', '${ITEM_A1}', 'Rice A1', 200, 0, 60, 12000, 'kg', 1000, 'g', 200000, 'kg', 1000),
+      ('${PO_ITEM_B}', '${STORE_B}', '${PO_B}', '${ITEM_B1}', 'Oil B1', 100, 0, 110, 11000, 'L', 1000, 'ml', 100000, 'L', 1000)
+    ON CONFLICT DO NOTHING;
   `);
 }
 
@@ -797,7 +825,136 @@ async function runSuite() {
       console.log('PASS Scenario 11: Concurrent offline ticket redemption serialized; second caller rejected');
     }
 
-    console.log('ALL 11 GENUINE POSTGRESQL CONCURRENCY SCENARIOS PASSED.');
+    // Scenario 12: Concurrent post_grn_receipt_atomic (idempotency + stock integrity + cross-store PO rejection)
+    {
+      const grnId = crypto.randomUUID();
+      const idemKey = crypto.randomUUID();
+      const grnNumber = `GRN-CONC-${grnId.slice(0, 8)}`;
+      const grnItems = JSON.stringify([{
+        po_item_id: PO_ITEM_A,
+        inventory_item_id: ITEM_A1,
+        received_qty: 5,
+        damaged_qty: 0,
+        unit: 'kg',
+        unit_factor: 1000,
+        base_unit: 'g',
+        stock_unit: 'kg',
+        stock_unit_factor: 1000,
+      }]);
+
+      const stockPre = Number((await observer.query(`SELECT current_stock_base FROM public.inventory_items WHERE id = $1`, [ITEM_A1])).rows[0].current_stock_base);
+
+      await conn1.exec('BEGIN');
+      await setAuthSession(conn1, MANAGER_A_ID);
+      const res1 = (await conn1.query(
+        `SELECT public.post_grn_receipt_atomic($1::uuid, $2::uuid, $3::uuid, $4::text, $5::uuid, 'Concurrent GRN', $6::jsonb, $7::uuid) AS res`,
+        [STORE_A, grnId, PO_A, grnNumber, MANAGER_A_ID, grnItems, idemKey]
+      )).rows[0].res;
+      assert.equal(res1.status, 'success');
+
+      await conn2.exec('BEGIN');
+      await setAuthSession(conn2, MANAGER_A_ID);
+      let conn2Settled = false;
+      const pGrn2 = conn2.query(
+        `SELECT public.post_grn_receipt_atomic($1::uuid, $2::uuid, $3::uuid, $4::text, $5::uuid, 'Concurrent GRN', $6::jsonb, $7::uuid) AS res`,
+        [STORE_A, grnId, PO_A, grnNumber, MANAGER_A_ID, grnItems, idemKey]
+      ).then((q) => { conn2Settled = true; return q.rows[0].res; });
+
+      await new Promise((r) => setTimeout(r, 150));
+      assert.equal(conn2Settled, false, 'Conn 2 MUST block on GRN PK/idempotency lock while Conn 1 is uncommitted');
+
+      const waits = (await observer.query(`SELECT wait_event_type FROM pg_stat_activity WHERE pid = $1`, [pid2])).rows;
+      assert.equal(waits[0].wait_event_type, 'Lock', 'Conn 2 must be waiting on PostgreSQL Lock for GRN');
+
+      await conn1.exec('COMMIT');
+      const res2 = await pGrn2;
+      await conn2.exec('COMMIT');
+      assert.equal(res2.status, 'already_processed');
+
+      const stockPost = Number((await observer.query(`SELECT current_stock_base FROM public.inventory_items WHERE id = $1`, [ITEM_A1])).rows[0].current_stock_base);
+      assert.equal(stockPost, stockPre + 5000, 'GRN stock must be incremented exactly ONCE');
+
+      // Cross-store PO rejection
+      const crossGrnId = crypto.randomUUID();
+      await conn1.exec('BEGIN');
+      await setAuthSession(conn1, OWNER_A_ID);
+      await assert.rejects(
+        () => conn1.query(
+          `SELECT public.post_grn_receipt_atomic($1::uuid, $2::uuid, $3::uuid, $4::text, $5::uuid, 'Cross-store PO', $6::jsonb, $7::uuid)`,
+          [STORE_A, crossGrnId, PO_B, `GRN-CROSS-${crossGrnId.slice(0, 8)}`, OWNER_A_ID, grnItems, crypto.randomUUID()]
+        ),
+        (err) => err.code === '42501' && /store_id mismatch on purchase order/i.test(err.message)
+      );
+      await conn1.exec('ROLLBACK');
+      console.log('PASS Scenario 12: Concurrent post_grn_receipt_atomic idempotency, stock integrity & cross-store PO rejection');
+    }
+
+    // Scenario 13: Concurrent post_purchase_return_atomic (idempotency + stock integrity + p_po_id ownership)
+    {
+      const retId = crypto.randomUUID();
+      const idemKey = crypto.randomUUID();
+      const retNumber = `RET-CONC-${retId.slice(0, 8)}`;
+      const retItems = JSON.stringify([{
+        inventory_item_id: ITEM_A1,
+        product_name: 'Rice A1',
+        quantity: 2,
+        unit_price: 60,
+        reason: 'damaged',
+        unit: 'kg',
+        unit_factor: 1000,
+        base_unit: 'g',
+        stock_unit: 'kg',
+        stock_unit_factor: 1000,
+      }]);
+
+      const stockPre = Number((await observer.query(`SELECT current_stock_base FROM public.inventory_items WHERE id = $1`, [ITEM_A1])).rows[0].current_stock_base);
+
+      await conn1.exec('BEGIN');
+      await setAuthSession(conn1, MANAGER_A_ID);
+      const res1 = (await conn1.query(
+        `SELECT public.post_purchase_return_atomic($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::text, $6::uuid, 'Concurrent Return', $7::jsonb, $8::uuid) AS res`,
+        [STORE_A, retId, SUPPLIER_A, PO_A, retNumber, MANAGER_A_ID, retItems, idemKey]
+      )).rows[0].res;
+      assert.equal(res1.status, 'success');
+
+      await conn2.exec('BEGIN');
+      await setAuthSession(conn2, MANAGER_A_ID);
+      let conn2Settled = false;
+      const pRet2 = conn2.query(
+        `SELECT public.post_purchase_return_atomic($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::text, $6::uuid, 'Concurrent Return', $7::jsonb, $8::uuid) AS res`,
+        [STORE_A, retId, SUPPLIER_A, PO_A, retNumber, MANAGER_A_ID, retItems, idemKey]
+      ).then((q) => { conn2Settled = true; return q.rows[0].res; });
+
+      await new Promise((r) => setTimeout(r, 150));
+      assert.equal(conn2Settled, false, 'Conn 2 MUST block on Purchase Return PK/idempotency lock while Conn 1 is uncommitted');
+
+      const waits = (await observer.query(`SELECT wait_event_type FROM pg_stat_activity WHERE pid = $1`, [pid2])).rows;
+      assert.equal(waits[0].wait_event_type, 'Lock', 'Conn 2 must be waiting on PostgreSQL Lock for Purchase Return');
+
+      await conn1.exec('COMMIT');
+      const res2 = await pRet2;
+      await conn2.exec('COMMIT');
+      assert.equal(res2.status, 'already_processed');
+
+      const stockPost = Number((await observer.query(`SELECT current_stock_base FROM public.inventory_items WHERE id = $1`, [ITEM_A1])).rows[0].current_stock_base);
+      assert.equal(stockPost, stockPre - 2000, 'Purchase return stock must be decremented exactly ONCE');
+
+      // Cross-store p_po_id ownership check
+      const crossRetId = crypto.randomUUID();
+      await conn1.exec('BEGIN');
+      await setAuthSession(conn1, OWNER_A_ID);
+      await assert.rejects(
+        () => conn1.query(
+          `SELECT public.post_purchase_return_atomic($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::text, $6::uuid, 'Cross-store PO', $7::jsonb, $8::uuid)`,
+          [STORE_A, crossRetId, SUPPLIER_A, PO_B, `RET-CROSS-${crossRetId.slice(0, 8)}`, OWNER_A_ID, retItems, crypto.randomUUID()]
+        ),
+        (err) => err.code === '42501' && /Purchase order belongs to another store/i.test(err.message)
+      );
+      await conn1.exec('ROLLBACK');
+      console.log('PASS Scenario 13: Concurrent post_purchase_return_atomic idempotency, stock integrity & p_po_id ownership');
+    }
+
+    console.log('ALL 13 GENUINE POSTGRESQL CONCURRENCY SCENARIOS PASSED.');
   } finally {
     await Promise.allSettled([conn1.close(), conn2.close(), observer.close()]);
   }

@@ -195,9 +195,10 @@ export function ToastProvider({ children }: ToastProviderProps) {
   );
 
   useEffect(() => {
+    const activeTimers = timers.current;
     return () => {
-      timers.current.forEach((timer) => clearTimeout(timer));
-      timers.current.clear();
+      activeTimers.forEach((timer) => clearTimeout(timer));
+      activeTimers.clear();
     };
   }, []);
 

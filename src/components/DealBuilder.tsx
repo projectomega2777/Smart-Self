@@ -50,9 +50,11 @@ export function DealBuilder({ items, store }: DealBuilderProps) {
     return items;
   }, [filterMode, nearExpiryItems, slowMovingItems, items]);
 
-  // Auto-select initial near-expiry items if none selected yet
+  // Auto-select initial near-expiry items once on first load
+  const hasAutoSelectedRef = React.useRef(false);
   React.useEffect(() => {
-    if (selectedIds.length === 0 && nearExpiryItems.length > 0) {
+    if (!hasAutoSelectedRef.current && nearExpiryItems.length > 0) {
+      hasAutoSelectedRef.current = true;
       setSelectedIds(nearExpiryItems.slice(0, 4).map((it) => it.id));
     }
   }, [nearExpiryItems]);
