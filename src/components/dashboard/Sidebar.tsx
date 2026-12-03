@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { isDesktopApp } from '@/lib/desktop-bridge';
 import {
   LayoutDashboard,
   Receipt,
@@ -56,6 +57,11 @@ export function Sidebar({
   const { user, currentStore, stores, switchStore, logout } = useAuth();
   const { t } = useLanguage();
   const [showStoreDropdown, setShowStoreDropdown] = useState(false);
+  const [desktopMode, setDesktopMode] = useState(false);
+
+  useEffect(() => {
+    setDesktopMode(isDesktopApp());
+  }, []);
 
   const isOwner = !user || user.role === 'owner' || user.role === 'manager';
   const isStrictStoreOwner = isStoreOwner(user, currentStore);
@@ -149,7 +155,9 @@ export function Sidebar({
 
       {/* Sidebar Container - Clean White & Dark Theme */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white dark:bg-slate-900 text-[#1E293B] dark:text-slate-100 flex flex-col justify-between transition-transform duration-200 ease-out border-r border-slate-200 dark:border-slate-800 shadow-xs lg:translate-x-0 ${
+        className={`fixed left-0 z-50 w-64 bg-white dark:bg-slate-900 text-[#1E293B] dark:text-slate-100 flex flex-col justify-between transition-transform duration-200 ease-out border-r border-slate-200 dark:border-slate-800 shadow-xs lg:translate-x-0 ${
+          desktopMode ? 'top-[34px] bottom-0' : 'inset-y-0'
+        } ${
           isOpenMobile ? 'translate-x-0' : '-translate-x-full'
         }`}
         aria-label="Sidebar Navigation"
@@ -163,9 +171,11 @@ export function Sidebar({
               onClick={() => handleNavClick(() => onSelectTab('dashboard'))}
               className="flex items-center gap-2.5 group"
             >
-              <div className="w-8 h-8 rounded-lg bg-[#14532D] flex items-center justify-center text-white transition-opacity group-hover:opacity-90 shadow-2xs">
-                <StoreIcon className="w-4 h-4 stroke-[1.75px]" />
-              </div>
+              <img
+                src="/images/smartself-logo.png"
+                alt="SmartSelf"
+                className="w-8 h-8 rounded-lg object-contain bg-white p-0.5 transition-opacity group-hover:opacity-90 shadow-2xs border border-slate-200 dark:border-slate-700"
+              />
               <div className="min-w-0">
                 <div className="text-sm font-semibold text-[#1E293B] dark:text-white tracking-tight leading-tight flex items-center gap-1.5">
                   <span>KiranaAssist</span>

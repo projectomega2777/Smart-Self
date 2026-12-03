@@ -14,6 +14,7 @@ import {
 import { useLanguage, LanguageCode } from '@/context/LanguageContext';
 import { useInventory } from '@/context/InventoryContext';
 import { triggerHaptic } from '@/lib/utils';
+import { isDesktopApp } from '@/lib/desktop-bridge';
 
 interface TopNavProps {
   onToggleSidebar: () => void;
@@ -33,7 +34,12 @@ export function TopNav({
   const [searchQuery, setSearchQuery] = useState('');
   const [showLangDropdown, setShowLangDropdown] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [desktopMode, setDesktopMode] = useState(false);
   const langDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setDesktopMode(isDesktopApp());
+  }, []);
   const notifDropdownRef = useRef<HTMLDivElement>(null);
 
   // Close dropdowns on outside click
@@ -70,7 +76,11 @@ export function TopNav({
   };
 
   return (
-    <header className="h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-4 sm:px-6 gap-3 sticky top-0 z-30 shadow-2xs">
+    <header
+      className={`h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-4 sm:px-6 gap-3 sticky z-30 shadow-2xs ${
+        desktopMode ? 'top-[34px]' : 'top-0'
+      }`}
+    >
       {/* Hamburger (mobile only) */}
       <button
         type="button"

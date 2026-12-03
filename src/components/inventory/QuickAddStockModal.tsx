@@ -30,8 +30,13 @@ import { getSpeechLang } from '@/lib/voice/languages';
 import { parseSpokenQuantity } from '@/lib/voice/spoken-quantity';
 import {
   parseVoiceBillingCommand,
+  splitVoiceBillingCommands,
   matchVoiceCommandToStock,
 } from '@/lib/voice/billing-command';
+import {
+  getLearnedVoiceAliases,
+  saveLearnedVoiceAlias,
+} from '@/lib/voice/voice-aliases';
 import {
   applyStockDelta,
   clampQuantity,
@@ -173,108 +178,269 @@ export function QuickAddStockModal({
     if (submittingRef.current) return;
     setErrorMsg(null);
 
-    const command = parseVoiceBillingCommand(transcript);
-    if (!command) {
-      setVoiceFeedback({
-        type: 'error',
-        message:
-          t('voice.billingCommandNotUnderstood') ||
-          'Could not understand that command. Try saying e.g. "3 lit milk" or "2 kg atta".',
-        transcript,
-      });
-      return;
-    }
+    const learnedAliases = getLearnedVoiceAliases(store.id);
+    const segments = splitVoiceBillingCommands(transcript);
+    const commandSegments = segments.length > 0 ? segments : [transcript];
 
-    const resolution = matchVoiceCommandToStock(command, items, [], {
-      includeOutOfStock: true,
-    });
-
-    if (!resolution.bestMatch) {
-      setSelectedItem(null);
-      setSearchQuery(command.productQuery);
-      setQuantity(String(command.quantity));
-      if (command.unit) {
-        setUnit(normalizeUnitSafe(command.unit));
+    if (commandSegments.length === 1) {
+      const command = parseVoiceBillingCommand(commandSegments[0]);
+      if (!command) {
+        setVoiceFeedback({
+          type: 'error',
+          message:
+            t('voice.billingCommandNotUnderstood') ||
+            'Could not understand that command. Try saying e.g. "3 lit milk" or "2 kg atta".',
+          transcript,
+        });
+        return;
       }
-      setVoiceFeedback({
-        type: 'warning',
-        message:
-          t('voice.stockNoMatch', { query: command.productQuery }) ||
-          `No stock item matched "${command.productQuery}". You can create a new product below.`,
-        transcript,
+
+      const resolution = matchVoiceCommandToStock(command, items, [], {
+        includeOutOfStock: true,
+        learnedAliases,
       });
+
+      if (!resolution.bestMatch) {
+        setSelectedItem(null);
+        setSearchQuery(command.productQuery);
+        setQuantity(String(command.quantity));
+        if (command.unit) {
+          setUnit(normalizeUnitSafe(command.unit));
+        }
+        setVoiceFeedback({
+          type: 'warning',
+          message:
+            t('voice.stockNoMatch', { query: command.productQuery }) ||
+            `No stock item matched "${command.productQuery}". You can create a new product below.`,
+          transcript,
+        });
+        return;
+      }
+
+      const best = resolution.bestMatch;
+
+      if (best.needsQuantityInput) {
+        handleSelectProduct(best.item);
+        setQuantity('');
+        setVoiceFeedback({
+          type: 'warning',
+          message:
+            t('voice.stockAskQuantity', {
+              item: best.item.name,
+              current: `${formatQuantity(best.item.current_stock)} ${best.unit}`,
+            }) ||
+            `Selected ${best.item.name} (Current stock: ${formatQuantity(best.item.current_stock)} ${best.unit}). Please enter quantity to add.`,
+          transcript,
+        });
+        return;
+      }
+
+      const qtyToAdd = normalizeQuantity(best.quantity);
+      if (!Number.isFinite(qtyToAdd) || qtyToAdd <= 0) {
+        setVoiceFeedback({
+          type: 'error',
+          message: t('voice.quantityNotUnderstood'),
+          transcript,
+        });
+        return;
+      }
+
+      setIsSubmitting(true);
+      submittingRef.current = true;
+      try {
+        triggerHaptic(20);
+        const newStock = applyStockDelta(best.item.current_stock, qtyToAdd);
+        const updatedItem: InventoryItem = {
+          ...best.item,
+          current_stock: newStock,
+          updated_at: new Date().toISOString(),
+        };
+
+        const saved = await onUpdateItem(updatedItem);
+
+        await GrnService.recordManualStockMovement(
+          store.id,
+          best.item.id,
+          qtyToAdd,
+          `Voice Stock In: +${formatQuantity(qtyToAdd)} ${best.unit} for ${best.item.name}`,
+          currentUser?.id
+        );
+
+        setSelectedItem(saved);
+        setIsCreatingNew(false);
+        setSearchQuery(saved.name);
+        setIsDropdownOpen(false);
+        setUnit(normalizeUnitSafe(saved.unit));
+        setQuantity(String(qtyToAdd));
+        setCostPrice(saved.cost_price ? String(saved.cost_price) : '');
+        setSellingPrice(saved.selling_price ? String(saved.selling_price) : '');
+
+        toast.success({
+          messageKey: 'messages.stockUpdated',
+          params: { name: best.item.name, quantity: formatQuantity(qtyToAdd) },
+        });
+
+        const expiryNote = best.isExpired
+          ? ` • ${t('voice.stockExpiredNote', { date: best.item.expiry_date || '' }) || `Expired (${best.item.expiry_date || 'N/A'})`}`
+          : best.daysUntilExpiry !== null && best.daysUntilExpiry > 0 && best.daysUntilExpiry < 7
+          ? ` • ${t('voice.expiringSoonNote', { days: String(best.daysUntilExpiry) }) || `Expiring in ${best.daysUntilExpiry}d`}`
+          : '';
+
+        setVoiceFeedback({
+          type: 'added',
+          message:
+            (t('voice.stockAdded', {
+              item: best.item.name,
+              qty: formatQuantity(qtyToAdd),
+              unit: best.unit,
+              total: formatQuantity(newStock),
+            }) ||
+              `Added +${formatQuantity(qtyToAdd)} ${best.unit} to ${best.item.name} (Stock: ${formatQuantity(newStock)})`) +
+            expiryNote,
+          transcript,
+          alternatives: resolution.alternatives.map((alt) => ({
+            id: alt.item.id,
+            label: `${alt.item.name} (+${formatQuantity(alt.quantity)} ${alt.unit})`,
+            onSelect: () => {
+              saveLearnedVoiceAlias(store.id, command.productQuery, alt.item.id);
+              handleSelectProduct(alt.item);
+              setQuantity(String(alt.quantity));
+              setUnit(normalizeUnitSafe(alt.unit));
+            },
+          })),
+        });
+      } catch (err: unknown) {
+        console.error('Voice stock-in failed:', err);
+        setVoiceFeedback({
+          type: 'error',
+          message:
+            err instanceof Error
+              ? err.message
+              : 'Failed to update stock. Please try again.',
+          transcript,
+        });
+      } finally {
+        submittingRef.current = false;
+        setIsSubmitting(false);
+      }
       return;
     }
 
-    const best = resolution.bestMatch;
-    const qtyToAdd = normalizeQuantity(best.quantity);
-    if (!Number.isFinite(qtyToAdd) || qtyToAdd <= 0) {
-      setVoiceFeedback({
-        type: 'error',
-        message: t('voice.quantityNotUnderstood'),
-        transcript,
-      });
-      return;
-    }
-
+    // Multi-item voice stock-in
     setIsSubmitting(true);
     submittingRef.current = true;
     try {
-      triggerHaptic(20);
-      const newStock = applyStockDelta(best.item.current_stock, qtyToAdd);
-      const updatedItem: InventoryItem = {
-        ...best.item,
-        current_stock: newStock,
-        updated_at: new Date().toISOString(),
-      };
+      const workingItems = new Map(items.map((it) => [it.id, it]));
+      const addedSummaries: string[] = [];
+      const issueMessages: string[] = [];
+      let lastSaved: InventoryItem | null = null;
 
-      const saved = await onUpdateItem(updatedItem);
+      for (const segment of commandSegments) {
+        const command = parseVoiceBillingCommand(segment);
+        if (!command) {
+          issueMessages.push(
+            t('voice.billingCommandNotUnderstood') || `Could not understand "${segment}".`
+          );
+          continue;
+        }
 
-      await GrnService.recordManualStockMovement(
-        store.id,
-        best.item.id,
-        qtyToAdd,
-        `Voice Stock In: +${formatQuantity(qtyToAdd)} ${best.unit} for ${best.item.name}`,
-        currentUser?.id
-      );
+        const resolution = matchVoiceCommandToStock(
+          command,
+          Array.from(workingItems.values()),
+          [],
+          {
+            includeOutOfStock: true,
+            learnedAliases,
+          }
+        );
 
-      setSelectedItem(saved);
-      setIsCreatingNew(false);
-      setSearchQuery(saved.name);
-      setIsDropdownOpen(false);
-      setUnit(normalizeUnitSafe(saved.unit));
-      setQuantity(String(qtyToAdd));
-      setCostPrice(saved.cost_price ? String(saved.cost_price) : '');
-      setSellingPrice(saved.selling_price ? String(saved.selling_price) : '');
+        if (!resolution.bestMatch) {
+          issueMessages.push(
+            t('voice.stockNoMatch', { query: command.productQuery }) ||
+              `No stock item matched "${command.productQuery}".`
+          );
+          continue;
+        }
 
-      toast.success({
-        messageKey: 'messages.stockUpdated',
-        params: { name: best.item.name, quantity: formatQuantity(qtyToAdd) },
-      });
+        const best = resolution.bestMatch;
+        if (best.needsQuantityInput) {
+          issueMessages.push(
+            t('voice.stockAskQuantity', {
+              item: best.item.name,
+              current: `${formatQuantity(best.item.current_stock)} ${best.unit}`,
+            }) || `Quantity needed for ${best.item.name}.`
+          );
+          continue;
+        }
 
-      setVoiceFeedback({
-        type: 'added',
-        message:
-          t('voice.stockAdded', {
-            item: best.item.name,
-            qty: formatQuantity(qtyToAdd),
-            unit: best.unit,
-            total: formatQuantity(newStock),
-          }) ||
-          `Added +${formatQuantity(qtyToAdd)} ${best.unit} to ${best.item.name} (Stock: ${formatQuantity(newStock)})`,
-        transcript,
-        alternatives: resolution.alternatives.map((alt) => ({
-          id: alt.item.id,
-          label: `${alt.item.name} (+${formatQuantity(alt.quantity)} ${alt.unit})`,
-          onSelect: () => {
-            handleSelectProduct(alt.item);
-            setQuantity(String(alt.quantity));
-            setUnit(normalizeUnitSafe(alt.unit));
+        const qtyToAdd = normalizeQuantity(best.quantity);
+        if (!Number.isFinite(qtyToAdd) || qtyToAdd <= 0) {
+          issueMessages.push(t('voice.quantityNotUnderstood'));
+          continue;
+        }
+
+        const currentItem = workingItems.get(best.item.id) || best.item;
+        const newStock = applyStockDelta(currentItem.current_stock, qtyToAdd);
+        const saved = await onUpdateItem({
+          ...currentItem,
+          current_stock: newStock,
+          updated_at: new Date().toISOString(),
+        });
+        workingItems.set(saved.id, saved);
+        lastSaved = saved;
+
+        await GrnService.recordManualStockMovement(
+          store.id,
+          currentItem.id,
+          qtyToAdd,
+          `Voice Stock In: +${formatQuantity(qtyToAdd)} ${best.unit} for ${currentItem.name}`,
+          currentUser?.id
+        );
+
+        addedSummaries.push(
+          `${currentItem.name} (+${formatQuantity(qtyToAdd)} ${best.unit})`
+        );
+      }
+
+      if (addedSummaries.length > 0) {
+        triggerHaptic(20);
+        if (lastSaved) {
+          setSelectedItem(lastSaved);
+          setIsCreatingNew(false);
+          setSearchQuery(lastSaved.name);
+          setIsDropdownOpen(false);
+        }
+        toast.success({
+          messageKey: 'messages.stockUpdated',
+          params: {
+            name: addedSummaries.join(', '),
+            quantity: String(addedSummaries.length),
           },
-        })),
-      });
+        });
+        const baseSummary =
+          t('voice.multiAddedSummary', {
+            count: String(addedSummaries.length),
+            items: addedSummaries.join(', '),
+          }) || `Added ${addedSummaries.length} items: ${addedSummaries.join(', ')}`;
+        const issueSuffix =
+          issueMessages.length > 0 ? ` • ${issueMessages.join(' ')}` : '';
+        setVoiceFeedback({
+          type: issueMessages.length > 0 ? 'warning' : 'added',
+          message: `${baseSummary}${issueSuffix}`,
+          transcript,
+        });
+      } else {
+        setVoiceFeedback({
+          type: 'error',
+          message:
+            issueMessages[0] ||
+            t('voice.billingCommandNotUnderstood') ||
+            `Could not understand "${transcript}".`,
+          transcript,
+        });
+      }
     } catch (err: unknown) {
-      console.error('Voice stock-in failed:', err);
+      console.error('Multi-item voice stock-in failed:', err);
       setVoiceFeedback({
         type: 'error',
         message:

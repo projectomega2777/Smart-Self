@@ -11,6 +11,8 @@ import {
   matchVoiceCommandToStock,
   inferItemPackInfo,
   searchStockByDemand,
+  splitVoiceBillingCommands,
+  parseVoiceBillingAction,
 } from '../../src/lib/voice/billing-command.ts';
 
 function makeItem(overrides) {
@@ -241,4 +243,217 @@ test('searchStockByDemand checks availability across all product categories', ()
   assert.equal(maggiCheck.matches[0].item.id, 'maggi-1');
   assert.equal(maggiCheck.matches[0].quantity, 1);
   assert.equal(maggiCheck.matches[0].hasEnoughStock, true);
+});
+
+test('asks for quantity on "half lit milk" and adds 10 on "half lit milk 10" or "10 aadha lit milk"', () => {
+  const stock = [
+    makeItem({ id: 'milk-05', name: '0.5 lit milk', current_stock: 20 }),
+    makeItem({ id: 'milk-1l', name: '1 lit milk', current_stock: 20 }),
+  ];
+
+  // "half lit milk" -> selects 0.5 lit milk and asks for quantity
+  const onlyPackCmd = parseVoiceBillingCommand('half lit milk');
+  const onlyPackRes = matchVoiceCommandToStock(onlyPackCmd, stock);
+  assert.equal(onlyPackRes.bestMatch?.item.id, 'milk-05');
+  assert.equal(onlyPackRes.bestMatch?.needsQuantityInput, true);
+
+  // "half lit milk 10" -> selects 0.5 lit milk with quantity = 10
+  const postQtyCmd = parseVoiceBillingCommand('half lit milk 10');
+  const postQtyRes = matchVoiceCommandToStock(postQtyCmd, stock);
+  assert.equal(postQtyRes.bestMatch?.item.id, 'milk-05');
+  assert.equal(postQtyRes.bestMatch?.quantity, 10);
+  assert.equal(postQtyRes.bestMatch?.needsQuantityInput, false);
+
+  // "10 aadha lit dudh" -> selects 0.5 lit milk with quantity = 10
+  const preQtyCmd = parseVoiceBillingCommand('10 aadha lit dudh');
+  const preQtyRes = matchVoiceCommandToStock(preQtyCmd, stock);
+  assert.equal(preQtyRes.bestMatch?.item.id, 'milk-05');
+  assert.equal(preQtyRes.bestMatch?.quantity, 10);
+  assert.equal(preQtyRes.bestMatch?.needsQuantityInput, false);
+});
+
+test('checks expiry and prefers non-expired stock during billing', () => {
+  const stock = [
+    makeItem({
+      id: 'milk-expired',
+      name: '0.5 lit milk',
+      current_stock: 10,
+      expiry_date: '2020-01-01',
+    }),
+    makeItem({
+      id: 'milk-fresh',
+      name: 'Amul Milk 500ml',
+      current_stock: 10,
+      expiry_date: '2030-01-01',
+    }),
+  ];
+
+  const cmd = parseVoiceBillingCommand('half lit milk 4');
+  const res = matchVoiceCommandToStock(cmd, stock);
+  assert.equal(res.bestMatch?.item.id, 'milk-fresh');
+  assert.equal(res.bestMatch?.isExpired, false);
+  assert.equal(res.bestMatch?.quantity, 4);
+
+  const expiredAlt = res.alternatives.find((a) => a.item.id === 'milk-expired');
+  assert.equal(expiredAlt?.isExpired, true);
+});
+
+test('splitVoiceBillingCommands splits multi-item utterances and keeps non-empty segments', () => {
+  assert.deepEqual(
+    splitVoiceBillingCommands('2 kg atta aur 1 lit dudh aur 2 maggi'),
+    ['2 kg atta', '1 lit dudh', '2 maggi']
+  );
+  assert.deepEqual(
+    splitVoiceBillingCommands('1 kg rice and 2 soap, 500ml oil phir 1 bread tatha 2 eggs'),
+    ['1 kg rice', '2 soap', '500ml oil', '1 bread', '2 eggs']
+  );
+  assert.deepEqual(
+    splitVoiceBillingCommands('2 किलो आटा और 1 लीटर दूध'),
+    ['2 किलो आटा', '1 लीटर दूध']
+  );
+  assert.deepEqual(splitVoiceBillingCommands('100'), ['100']);
+  assert.deepEqual(splitVoiceBillingCommands('200 aur 50'), ['200', '50']);
+  assert.deepEqual(splitVoiceBillingCommands('   '), []);
+  assert.deepEqual(
+    splitVoiceBillingCommands('2 kg atta, aur 1 lit dudh, '),
+    ['2 kg atta', '1 lit dudh']
+  );
+});
+
+test('parses rupee-based commands and computes quantities from selling_price', () => {
+  const c1 = parseVoiceBillingCommand('50 rupaye ki cheeni');
+  assert.equal(c1?.amountRupees, 50);
+  assert.equal(c1?.productQuery, 'cheeni');
+  assert.equal(c1?.hasExplicitQuantity, true);
+
+  const c2 = parseVoiceBillingCommand('20 rs ka tel');
+  assert.equal(c2?.amountRupees, 20);
+  assert.equal(c2?.productQuery, 'tel');
+  assert.equal(c2?.hasExplicitQuantity, true);
+
+  const c3 = parseVoiceBillingCommand('₹100 rice');
+  assert.equal(c3?.amountRupees, 100);
+  assert.equal(c3?.productQuery, 'rice');
+  assert.equal(c3?.hasExplicitQuantity, true);
+
+  const c4 = parseVoiceBillingCommand('100 rupees sugar');
+  assert.equal(c4?.amountRupees, 100);
+  assert.equal(c4?.productQuery, 'sugar');
+  assert.equal(c4?.hasExplicitQuantity, true);
+
+  const c5 = parseVoiceBillingCommand('50 ka dudh');
+  assert.equal(c5?.amountRupees, 50);
+  assert.equal(c5?.productQuery, 'dudh');
+  assert.equal(c5?.hasExplicitQuantity, true);
+
+  const stock = [
+    makeItem({
+      id: 'sugar-bulk',
+      name: 'Loose Sugar',
+      unit: 'kg',
+      base_unit: 'g',
+      stock_unit_factor: 1000,
+      current_stock: 20,
+      current_stock_base: 20000,
+      selling_price: 40,
+    }),
+    makeItem({
+      id: 'maggi-pack',
+      name: 'Maggi Noodles',
+      unit: 'pack',
+      current_stock: 30,
+      selling_price: 10,
+    }),
+    makeItem({
+      id: 'oil-bottle',
+      name: 'Mustard Oil 1L',
+      unit: 'bottle',
+      current_stock: 10,
+      selling_price: 160,
+    }),
+  ];
+
+  // Bulk: ₹50 / ₹40 per kg = 1.25 kg
+  const bulkRes = matchVoiceCommandToStock(c1, stock);
+  assert.equal(bulkRes.bestMatch?.item.id, 'sugar-bulk');
+  assert.equal(bulkRes.bestMatch?.quantity, 1.25);
+  assert.equal(bulkRes.bestMatch?.unit, 'kg');
+  assert.equal(bulkRes.bestMatch?.quantityBase, 1250);
+
+  // Packaged exact integer: ₹30 / ₹10 per pack = 3 packs
+  const maggiCmd = parseVoiceBillingCommand('30 rupaye ki maggi');
+  const maggiRes = matchVoiceCommandToStock(maggiCmd, stock);
+  assert.equal(maggiRes.bestMatch?.item.id, 'maggi-pack');
+  assert.equal(maggiRes.bestMatch?.quantity, 3);
+  assert.equal(maggiRes.bestMatch?.needsQuantityInput, false);
+
+  // Packaged < 1: ₹20 / ₹160 per bottle = 0.13 (20/160 = 0.125 -> 0.13)
+  const oilRes = matchVoiceCommandToStock(c2, stock);
+  assert.equal(oilRes.bestMatch?.item.id, 'oil-bottle');
+  assert.equal(oilRes.bestMatch?.quantity, 0.13);
+});
+
+test('parseVoiceBillingAction recognizes English, Hinglish, and Hindi actions', () => {
+  assert.equal(parseVoiceBillingAction('undo'), 'undo');
+  assert.equal(parseVoiceBillingAction('wapas lo'), 'undo');
+  assert.equal(parseVoiceBillingAction('वापस लो'), 'undo');
+
+  assert.equal(parseVoiceBillingAction('complete bill'), 'complete_bill');
+  assert.equal(parseVoiceBillingAction('bill karo'), 'complete_bill');
+  assert.equal(parseVoiceBillingAction('bill banao'), 'complete_bill');
+  assert.equal(parseVoiceBillingAction('बिल करो'), 'complete_bill');
+
+  assert.equal(parseVoiceBillingAction('cash'), 'set_cash');
+  assert.equal(parseVoiceBillingAction('nakad'), 'set_cash');
+  assert.equal(parseVoiceBillingAction('नकद'), 'set_cash');
+
+  assert.equal(parseVoiceBillingAction('upi'), 'set_upi');
+  assert.equal(parseVoiceBillingAction('qr'), 'set_upi');
+  assert.equal(parseVoiceBillingAction('यूपीआई'), 'set_upi');
+
+  assert.deepEqual(parseVoiceBillingAction('remove milk'), {
+    type: 'remove_item',
+    productQuery: 'milk',
+  });
+  assert.deepEqual(parseVoiceBillingAction('milk hatao'), {
+    type: 'remove_item',
+    productQuery: 'milk',
+  });
+  assert.deepEqual(parseVoiceBillingAction('दूध हटाओ'), {
+    type: 'remove_item',
+    productQuery: 'दूध',
+  });
+
+  // Normal item commands should return null
+  assert.equal(parseVoiceBillingAction('2 kg atta'), null);
+  assert.equal(parseVoiceBillingAction('50 rupaye ki cheeni'), null);
+  assert.equal(parseVoiceBillingAction(''), null);
+});
+
+test('learnedAliases boosts preferred itemId by +1.5 in matchVoiceCommandToStock', () => {
+  const stock = [
+    makeItem({
+      id: 'milk-amul',
+      name: 'Amul Gold Milk 1L',
+      current_stock: 10,
+      selling_price: 66,
+    }),
+    makeItem({
+      id: 'milk-mother',
+      name: 'Mother Dairy Toned Milk 1L',
+      current_stock: 10,
+      selling_price: 54,
+    }),
+  ];
+
+  const cmd = parseVoiceBillingCommand('1 lit milk');
+  const withoutAlias = matchVoiceCommandToStock(cmd, stock);
+  const defaultWinnerId = withoutAlias.bestMatch?.item.id;
+  const otherId =
+    defaultWinnerId === 'milk-amul' ? 'milk-mother' : 'milk-amul';
+
+  const withAlias = matchVoiceCommandToStock(cmd, stock, [], {
+    learnedAliases: { milk: otherId },
+  });
+  assert.equal(withAlias.bestMatch?.item.id, otherId);
 });

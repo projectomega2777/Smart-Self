@@ -6,7 +6,9 @@ import { useInventory } from '@/context/InventoryContext';
 import { DualModeHeader } from './DualModeHeader';
 import { Navigation } from './Navigation';
 import { PwaInstallPrompt } from './PwaInstallPrompt';
+import { RemoteStatusBanner } from './RemoteStatusBanner';
 import { AuthGate } from './AuthGate';
+import { DesktopTitleBar } from './desktop/DesktopTitleBar';
 import { QuickStockCheckModal } from './inventory/QuickStockCheckModal';
 import { setupBackButtonHandler, onAppStateChange, isNativePlatform } from '@/lib/capacitor-bridge';
 import { getDesktopBridge } from '@/lib/desktop-bridge';
@@ -80,13 +82,22 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   // Rendering the app chrome there is redundant and the header's controls can
   // overflow a narrow phone, so keep the sign-in screen standalone.
   if (pathname === '/auth' || pathname.startsWith('/auth/')) {
-    return <AuthGate>{children}</AuthGate>;
+    return (
+      <div className="min-h-screen flex flex-col">
+        <DesktopTitleBar />
+        <div className="flex-1">
+          <AuthGate>{children}</AuthGate>
+        </div>
+      </div>
+    );
   }
 
   if (isPortal) {
     return (
       <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex flex-col">
+        <DesktopTitleBar />
         <DualModeHeader />
+        <RemoteStatusBanner />
         <div className="flex-1">
           <AuthGate>{children}</AuthGate>
         </div>
@@ -101,8 +112,12 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   // Main Dashboard has its dedicated high-fidelity layout with sidebar and topnav
   if (pathname === '/') {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-[#1E293B] dark:text-slate-100">
-        <AuthGate>{children}</AuthGate>
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-[#1E293B] dark:text-slate-100 flex flex-col">
+        <DesktopTitleBar />
+        <RemoteStatusBanner />
+        <div className="flex-1">
+          <AuthGate>{children}</AuthGate>
+        </div>
         <div className="md:hidden">
           <Navigation urgentCount={totalUrgent} />
         </div>
@@ -116,11 +131,13 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
+      <DesktopTitleBar />
       {/* Universal Top Header with Branch Selector and Real-Time Sync Indicator */}
       <DualModeHeader />
 
       {/* Main Content Area - Full width responsive container */}
       <div className="w-full flex-1 flex flex-col">
+        <RemoteStatusBanner />
         {/* PWA Install Banner */}
         <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 pt-2">
           <PwaInstallPrompt />

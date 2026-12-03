@@ -41,9 +41,15 @@ import {
 } from '@/components/voice/VoiceBillingBar';
 import {
   parseVoiceBillingCommand,
+  parseVoiceBillingAction,
+  splitVoiceBillingCommands,
   matchVoiceCommandToStock,
   type BillingStockMatch,
 } from '@/lib/voice/billing-command';
+import {
+  getLearnedVoiceAliases,
+  saveLearnedVoiceAlias,
+} from '@/lib/voice/voice-aliases';
 
 interface BillingModalProps {
   isOpen: boolean;
@@ -297,7 +303,8 @@ export function BillingModal({ isOpen, onClose }: BillingModalProps) {
   };
 
   const buildLineItemFromMatch = (
-    match: BillingStockMatch
+    match: BillingStockMatch,
+    cartSnapshot: BillingLineItem[] = lineItems
   ): { lineItem: BillingLineItem } | { error: string } => {
     try {
       const calc = SalesService.calculateLineTotal(
@@ -318,7 +325,7 @@ export function BillingModal({ isOpen, onClose }: BillingModalProps) {
         typeof match.item.current_stock_base === 'number'
           ? match.item.current_stock_base
           : Math.round(Number(match.item.current_stock || 0) * stockFactor * 1000) / 1000;
-      const alreadyInCartBase = lineItems
+      const alreadyInCartBase = cartSnapshot
         .filter((li) => li.itemId === match.item.id)
         .reduce((sum, li) => sum + (li.quantityBase || 0), 0);
       const remainingBase = Math.max(0, stockBase - alreadyInCartBase);
@@ -373,7 +380,8 @@ export function BillingModal({ isOpen, onClose }: BillingModalProps) {
   const applyAlternativeMatch = (
     replaceLineId: string,
     alt: BillingStockMatch,
-    transcript: string
+    transcript: string,
+    productQuery?: string
   ) => {
     const res = buildLineItemFromMatch(alt);
     if ('error' in res) {
@@ -385,6 +393,10 @@ export function BillingModal({ isOpen, onClose }: BillingModalProps) {
         transcript,
       });
       return;
+    }
+
+    if (productQuery) {
+      saveLearnedVoiceAlias(currentStore.id, productQuery, alt.item.id);
     }
 
     triggerHaptic(15);
@@ -407,82 +419,341 @@ export function BillingModal({ isOpen, onClose }: BillingModalProps) {
     });
   };
 
+  const handleVoiceAction = (
+    action: NonNullable<ReturnType<typeof parseVoiceBillingAction>>,
+    transcript: string
+  ) => {
+    if (action === 'undo') {
+      if (lineItems.length === 0) {
+        setVoiceFeedback({
+          type: 'warning',
+          message: t('voice.actionNothingToUndo') || 'Nothing to undo in the current bill.',
+          transcript,
+        });
+        return;
+      }
+      const removed = lineItems[lineItems.length - 1];
+      triggerHaptic(15);
+      setLineItems((prev) => prev.slice(0, -1));
+      setVoiceFeedback({
+        type: 'added',
+        message:
+          t('voice.actionUndone', { item: removed.name }) ||
+          `Removed last item: ${removed.name}`,
+        transcript,
+      });
+      return;
+    }
+
+    if (action === 'set_cash') {
+      triggerHaptic(15);
+      setPaymentMethod('cash');
+      setVoiceFeedback({
+        type: 'added',
+        message: t('voice.actionPaymentCash') || 'Payment method set to Cash.',
+        transcript,
+      });
+      return;
+    }
+
+    if (action === 'set_upi') {
+      triggerHaptic(15);
+      setPaymentMethod('upi');
+      setVoiceFeedback({
+        type: 'added',
+        message: t('voice.actionPaymentUpi') || 'Payment method set to UPI / QR.',
+        transcript,
+      });
+      return;
+    }
+
+    if (action === 'complete_bill') {
+      if (lineItems.length === 0) {
+        setVoiceFeedback({
+          type: 'warning',
+          message: t('voice.actionEmptyBill') || 'Add at least one item before completing the bill.',
+          transcript,
+        });
+        return;
+      }
+      triggerHaptic(20);
+      setVoiceFeedback({
+        type: 'added',
+        message: t('voice.actionCompletingBill') || 'Completing bill…',
+        transcript,
+      });
+      void completeSale();
+      return;
+    }
+
+    if (typeof action === 'object' && action.type === 'remove_item') {
+      const q = action.productQuery.trim().toLowerCase();
+      const idx = [...lineItems]
+        .reverse()
+        .findIndex((li) => li.name.toLowerCase().includes(q));
+      if (idx === -1) {
+        setVoiceFeedback({
+          type: 'warning',
+          message:
+            t('voice.actionItemNotInCart', { query: action.productQuery }) ||
+            `"${action.productQuery}" is not in the current bill.`,
+          transcript,
+        });
+        return;
+      }
+      const actualIdx = lineItems.length - 1 - idx;
+      const target = lineItems[actualIdx];
+      triggerHaptic(15);
+      setLineItems((prev) => prev.filter((_, i) => i !== actualIdx));
+      setVoiceFeedback({
+        type: 'added',
+        message:
+          t('voice.actionRemovedItem', { item: target.name }) ||
+          `Removed ${target.name} from bill.`,
+        transcript,
+      });
+    }
+  };
+
   const handleVoiceCommand = (transcript: string) => {
-    const command = parseVoiceBillingCommand(transcript);
-    if (!command) {
-      setVoiceFeedback({
-        type: 'error',
-        message:
-          t('voice.billingCommandNotUnderstood') ||
-          `Could not understand "${transcript}". Try saying e.g. "3 lit milk" or "2 kg atta".`,
-        transcript,
-      });
+    const action = parseVoiceBillingAction(transcript);
+    if (action) {
+      handleVoiceAction(action, transcript);
       return;
     }
 
-    const resolution = matchVoiceCommandToStock(command, items, lineItems);
-    if (!resolution.bestMatch) {
-      setVoiceFeedback({
-        type: 'error',
-        message:
-          t('voice.billingNoStockMatch', { query: command.productQuery }) ||
-          `No in-stock item matched "${command.productQuery}".`,
-        transcript,
+    const learnedAliases = getLearnedVoiceAliases(currentStore.id);
+    const segments = splitVoiceBillingCommands(transcript);
+    const commandSegments = segments.length > 0 ? segments : [transcript];
+
+    if (commandSegments.length === 1) {
+      const command = parseVoiceBillingCommand(commandSegments[0]);
+      if (!command) {
+        setVoiceFeedback({
+          type: 'error',
+          message:
+            t('voice.billingCommandNotUnderstood') ||
+            `Could not understand "${transcript}". Try saying e.g. "3 lit milk" or "2 kg atta".`,
+          transcript,
+        });
+        return;
+      }
+
+      const resolution = matchVoiceCommandToStock(command, items, lineItems, {
+        learnedAliases,
       });
-      return;
-    }
+      if (!resolution.bestMatch) {
+        setVoiceFeedback({
+          type: 'error',
+          message:
+            t('voice.billingNoStockMatch', { query: command.productQuery }) ||
+            `No in-stock item matched "${command.productQuery}".`,
+          transcript,
+        });
+        return;
+      }
 
-    const best = resolution.bestMatch;
-    const built = buildLineItemFromMatch(best);
+      const best = resolution.bestMatch;
 
-    if ('error' in built) {
-      pendingVoiceSelectionRef.current = {
-        unit: best.unit,
-        quantity: best.quantity,
-      };
-      setSelectedItemId(best.item.id);
+      if (best.needsQuantityInput) {
+        pendingVoiceSelectionRef.current = {
+          unit: best.unit,
+          quantity: 1,
+        };
+        setSelectedItemId(best.item.id);
+        setVoiceFeedback({
+          type: 'warning',
+          message:
+            t('voice.billingAskQuantity', {
+              item: best.item.name,
+              available: `${formatQuantity(best.availableInUnit)} ${getUnitLabel(best.unit)}`,
+            }) ||
+            `Selected ${best.item.name} (In stock: ${formatQuantity(best.availableInUnit)} ${getUnitLabel(best.unit)}). Please enter or speak quantity.`,
+          transcript,
+        });
+        return;
+      }
+
+      if (best.isExpired) {
+        pendingVoiceSelectionRef.current = {
+          unit: best.unit,
+          quantity: best.quantity,
+        };
+        setSelectedItemId(best.item.id);
+        setVoiceFeedback({
+          type: 'error',
+          message:
+            t('voice.billingExpiredWarning', {
+              item: best.item.name,
+              date: best.item.expiry_date || '',
+            }) ||
+            `Cannot auto-bill expired item: ${best.item.name} (Expired: ${best.item.expiry_date || 'N/A'}).`,
+          transcript,
+        });
+        return;
+      }
+
+      const built = buildLineItemFromMatch(best, lineItems);
+
+      if ('error' in built) {
+        pendingVoiceSelectionRef.current = {
+          unit: best.unit,
+          quantity: best.quantity,
+        };
+        setSelectedItemId(best.item.id);
+        setVoiceFeedback({
+          type: 'warning',
+          message: built.error,
+          transcript,
+          alternatives: resolution.alternatives.map((alt) => ({
+            id: alt.item.id,
+            label: `${alt.item.name} (${formatQuantity(alt.quantity)} ${getUnitLabel(alt.unit)})`,
+            onSelect: () => {
+              saveLearnedVoiceAlias(currentStore.id, command.productQuery, alt.item.id);
+              pendingVoiceSelectionRef.current = {
+                unit: alt.unit,
+                quantity: alt.quantity,
+              };
+              setSelectedItemId(alt.item.id);
+            },
+          })),
+        });
+        return;
+      }
+
+      triggerHaptic(15);
+      setErrorBanner(null);
+      setLineItems((prev) => [...prev, built.lineItem]);
+      const expiryNote =
+        best.daysUntilExpiry !== null && best.daysUntilExpiry > 0 && best.daysUntilExpiry < 7
+          ? ` • ${t('voice.expiringSoonNote', { days: String(best.daysUntilExpiry) }) || `Expiring in ${best.daysUntilExpiry}d`}`
+          : '';
       setVoiceFeedback({
-        type: 'warning',
-        message: built.error,
+        type: 'added',
+        message:
+          (t('voice.billingAdded', {
+            item: best.item.name,
+            qty: formatQuantity(best.quantity),
+            unit: getUnitLabel(best.unit),
+          }) ||
+            `Added ${best.item.name} — Qty: ${formatQuantity(best.quantity)} ${getUnitLabel(best.unit)}`) +
+          expiryNote,
         transcript,
+        onUndo: () => {
+          removeLineItem(built.lineItem.id);
+          setVoiceFeedback(null);
+        },
         alternatives: resolution.alternatives.map((alt) => ({
           id: alt.item.id,
-          label: `${alt.item.name} (${formatQuantity(alt.quantity)} ${getUnitLabel(alt.unit)})`,
-          onSelect: () => {
-            pendingVoiceSelectionRef.current = {
-              unit: alt.unit,
-              quantity: alt.quantity,
-            };
-            setSelectedItemId(alt.item.id);
-          },
+          label: `${alt.item.name} × ${formatQuantity(alt.quantity)}`,
+          onSelect: () =>
+            applyAlternativeMatch(
+              built.lineItem.id,
+              alt,
+              transcript,
+              command.productQuery
+            ),
         })),
       });
       return;
     }
 
-    triggerHaptic(15);
-    setErrorBanner(null);
-    setLineItems((prev) => [...prev, built.lineItem]);
-    setVoiceFeedback({
-      type: 'added',
-      message:
-        t('voice.billingAdded', {
-          item: best.item.name,
-          qty: formatQuantity(best.quantity),
-          unit: getUnitLabel(best.unit),
-        }) ||
-        `Added ${best.item.name} — Qty: ${formatQuantity(best.quantity)} ${getUnitLabel(best.unit)}`,
-      transcript,
-      onUndo: () => {
-        removeLineItem(built.lineItem.id);
-        setVoiceFeedback(null);
-      },
-      alternatives: resolution.alternatives.map((alt) => ({
-        id: alt.item.id,
-        label: `${alt.item.name} × ${formatQuantity(alt.quantity)}`,
-        onSelect: () => applyAlternativeMatch(built.lineItem.id, alt, transcript),
-      })),
-    });
+    // Multi-item utterance: iterate each segment, tracking virtual cart stock across segments
+    let virtualCart = [...lineItems];
+    const addedEntries: Array<{ lineItem: BillingLineItem; best: BillingStockMatch }> = [];
+    const issueMessages: string[] = [];
+
+    for (const segment of commandSegments) {
+      const command = parseVoiceBillingCommand(segment);
+      if (!command) {
+        issueMessages.push(
+          t('voice.billingCommandNotUnderstood') || `Could not understand "${segment}".`
+        );
+        continue;
+      }
+
+      const resolution = matchVoiceCommandToStock(command, items, virtualCart, {
+        learnedAliases,
+      });
+      if (!resolution.bestMatch) {
+        issueMessages.push(
+          t('voice.billingNoStockMatch', { query: command.productQuery }) ||
+            `No in-stock item matched "${command.productQuery}".`
+        );
+        continue;
+      }
+
+      const best = resolution.bestMatch;
+      if (best.needsQuantityInput) {
+        issueMessages.push(
+          t('voice.billingAskQuantity', {
+            item: best.item.name,
+            available: `${formatQuantity(best.availableInUnit)} ${getUnitLabel(best.unit)}`,
+          }) || `Quantity needed for ${best.item.name}.`
+        );
+        continue;
+      }
+
+      if (best.isExpired) {
+        issueMessages.push(
+          t('voice.billingExpiredWarning', {
+            item: best.item.name,
+            date: best.item.expiry_date || '',
+          }) || `Expired: ${best.item.name}.`
+        );
+        continue;
+      }
+
+      const built = buildLineItemFromMatch(best, virtualCart);
+      if ('error' in built) {
+        issueMessages.push(built.error);
+        continue;
+      }
+
+      virtualCart = [...virtualCart, built.lineItem];
+      addedEntries.push({ lineItem: built.lineItem, best });
+    }
+
+    if (addedEntries.length > 0) {
+      triggerHaptic(15);
+      setErrorBanner(null);
+      const addedIds = new Set(addedEntries.map((e) => e.lineItem.id));
+      setLineItems((prev) => [...prev, ...addedEntries.map((e) => e.lineItem)]);
+
+      const summaryList = addedEntries
+        .map(
+          (e) =>
+            `${e.best.item.name} (${formatQuantity(e.best.quantity)} ${getUnitLabel(e.best.unit)})`
+        )
+        .join(', ');
+      const baseSummary =
+        t('voice.multiAddedSummary', {
+          count: String(addedEntries.length),
+          items: summaryList,
+        }) || `Added ${addedEntries.length} items: ${summaryList}`;
+      const issueSuffix =
+        issueMessages.length > 0 ? ` • ${issueMessages.join(' ')}` : '';
+
+      setVoiceFeedback({
+        type: issueMessages.length > 0 ? 'warning' : 'added',
+        message: `${baseSummary}${issueSuffix}`,
+        transcript,
+        onUndo: () => {
+          triggerHaptic(15);
+          setLineItems((prev) => prev.filter((li) => !addedIds.has(li.id)));
+          setVoiceFeedback(null);
+        },
+      });
+    } else {
+      setVoiceFeedback({
+        type: 'error',
+        message:
+          issueMessages[0] ||
+          t('voice.billingCommandNotUnderstood') ||
+          `Could not understand "${transcript}".`,
+        transcript,
+      });
+    }
   };
 
   const completeSale = async () => {

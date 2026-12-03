@@ -101,6 +101,29 @@ export const en = {
     outOfStockBadge: 'Out of Stock',
     stockAvailableLabel: 'In Stock:',
     stockNeedLabel: 'For Demand:',
+    billingAskQuantity:
+      'Selected {{item}} (In stock: {{available}}). Please enter or speak quantity.',
+    billingExpiredWarning:
+      'Cannot auto-bill expired item: {{item}} (Expired: {{date}}).',
+    stockAskQuantity:
+      'Selected {{item}} (Current stock: {{current}}). Please enter quantity to add.',
+    stockExpiredNote: 'Expired ({{date}})',
+    expiringSoonNote: 'Expiring in {{days}}d',
+    expiredBadge: 'Expired',
+    handsFree: 'Hands-Free',
+    handsFreeOn: 'Hands-Free: On',
+    handsFreeOff: 'Hands-Free: Off',
+    soundOn: 'Sound On',
+    soundOff: 'Sound Muted',
+    multiAddedSummary: 'Added {{count}} items: {{items}}',
+    actionNothingToUndo: 'Nothing to undo in the current bill.',
+    actionUndone: 'Removed last item: {{item}}',
+    actionPaymentCash: 'Payment method set to Cash.',
+    actionPaymentUpi: 'Payment method set to UPI / QR.',
+    actionEmptyBill: 'Add at least one item before completing the bill.',
+    actionCompletingBill: 'Completing bill…',
+    actionRemovedItem: 'Removed {{item}} from bill.',
+    actionItemNotInCart: '"{{query}}" is not in the current bill.',
   },
   nav: {
     home: 'Home',
@@ -988,6 +1011,13 @@ export const en = {
     syncing: 'Syncing…',
     pendingSync: 'pending',
     cloudSyncMeta: 'Synced {{time}} · Mobile · PC · Web',
+  },
+  remoteConfig: {
+    updateDownloading: 'Downloading KiranaAssist Desktop update ({{percent}}%)…',
+    updateReady: 'KiranaAssist v{{version}} is ready to install.',
+    restartNow: 'Restart & Update',
+    maintenanceTitle: 'Maintenance Notice',
+    dismiss: 'Dismiss',
   },
 };
 

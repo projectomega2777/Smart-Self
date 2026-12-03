@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Loader2, Mic, RotateCcw, X, AlertTriangle } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import { createDesktopSpeechRecognition, isDesktopApp } from '@/lib/desktop-bridge';
 
 /**
  * VoiceMicButton — an optional, self-contained speech-to-text action that can
@@ -80,6 +81,11 @@ type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
 
 function getRecognitionCtor(): SpeechRecognitionCtor | null {
   if (typeof window === 'undefined') return null;
+  if (isDesktopApp()) {
+    return function DesktopSpeechAdapter() {
+      return createDesktopSpeechRecognition();
+    } as unknown as SpeechRecognitionCtor;
+  }
   const win = window as unknown as {
     SpeechRecognition?: SpeechRecognitionCtor;
     webkitSpeechRecognition?: SpeechRecognitionCtor;

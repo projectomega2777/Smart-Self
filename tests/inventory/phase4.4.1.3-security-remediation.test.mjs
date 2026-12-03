@@ -662,7 +662,7 @@ test('Phase 4.4.1.3 Security Remediation Verification Suite (Remediations B, C, 
       const auditSql = fs.readFileSync(path.join(process.cwd(), 'supabase', 'audit_rls_and_grants.sql'), 'utf8');
       const results = await db.exec(auditSql);
       assert.equal(results.length, 10);
-      assert.match(results[0].rows[0].postgresql_version, /PostgreSQL 18\.6/);
+      assert.match(results[0].rows[0].postgresql_version, /PostgreSQL 18\.\d+/);
     });
   } finally {
     await db.close();

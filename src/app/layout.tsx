@@ -12,6 +12,11 @@ export const metadata: Metadata = {
   description:
     'Production-ready Kirana ecosystem: Mobile Shopkeeper Floor PWA with Expiry OCR & WhatsApp Deals + Web Owner Executive Portal with Financial Risk Analytics & Supplier Purchase Orders.',
   manifest: '/manifest.webmanifest',
+  icons: {
+    icon: '/icons/icon-192.png',
+    shortcut: '/favicon.ico',
+    apple: '/icons/icon-192.png',
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',

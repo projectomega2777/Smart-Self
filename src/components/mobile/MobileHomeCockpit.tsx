@@ -13,6 +13,7 @@ import {
   Clock,
   ChevronRight,
   PackageCheck,
+  PackageSearch,
   TrendingUp,
   Store as StoreIcon,
   RefreshCw,
@@ -477,6 +478,31 @@ export function MobileHomeCockpit({
                 {t('nav.dealsSub')}
               </div>
             </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic(15);
+              window.dispatchEvent(new CustomEvent('kirana-open-stock-check'));
+            }}
+            className="col-span-2 min-h-[60px] rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/60 p-3 flex items-center justify-between gap-3 text-left shadow-xs active:scale-[0.98] transition-transform"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-[#14532D] dark:bg-emerald-700 text-white flex items-center justify-center shrink-0">
+                <PackageSearch className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-[#14532D] dark:text-emerald-300 truncate">
+                  {t('voice.stockCheckShort') || 'Stock Check'}
+                </div>
+                <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                  {t('voice.stockCheckSubtitle') ||
+                    'Check availability & closest pack for any customer demand'}
+                </div>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-[#14532D] dark:text-emerald-400 shrink-0" />
           </button>
         </div>
       </section>

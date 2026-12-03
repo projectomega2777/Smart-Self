@@ -101,6 +101,29 @@ export const hi = {
     outOfStockBadge: 'स्टॉक खत्म',
     stockAvailableLabel: 'उपलब्ध:',
     stockNeedLabel: 'मांग:',
+    billingAskQuantity:
+      '{{item}} चुना गया (उपलब्ध: {{available}})। कृपया मात्रा दर्ज करें या बोलें।',
+    billingExpiredWarning:
+      'एक्सपायर आइटम अपने-आप बिल में नहीं जोड़ा जा सकता: {{item}} (एक्सपायरी: {{date}})।',
+    stockAskQuantity:
+      '{{item}} चुना गया (मौजूदा स्टॉक: {{current}})। कृपया जोड़ने की मात्रा दर्ज करें।',
+    stockExpiredNote: 'एक्सपायर ({{date}})',
+    expiringSoonNote: '{{days}} दिन में एक्सपायर',
+    expiredBadge: 'एक्सपायर',
+    handsFree: 'हैंड्स-फ़्री',
+    handsFreeOn: 'हैंड्स-फ़्री: चालू',
+    handsFreeOff: 'हैंड्स-फ़्री: बंद',
+    soundOn: 'आवाज़ चालू',
+    soundOff: 'आवाज़ बंद',
+    multiAddedSummary: '{{count}} आइटम जोड़े गए: {{items}}',
+    actionNothingToUndo: 'वर्तमान बिल में वापस लेने के लिए कोई आइटम नहीं है।',
+    actionUndone: 'अंतिम आइटम हटाया गया: {{item}}',
+    actionPaymentCash: 'भुगतान का तरीका नकद (Cash) चुना गया।',
+    actionPaymentUpi: 'भुगतान का तरीका UPI / QR चुना गया।',
+    actionEmptyBill: 'बिल पूरा करने से पहले कम से कम एक आइटम जोड़ें।',
+    actionCompletingBill: 'बिल पूरा किया जा रहा है…',
+    actionRemovedItem: 'बिल से {{item}} हटाया गया।',
+    actionItemNotInCart: '"{{query}}" वर्तमान बिल में नहीं है।',
   },
   nav: {
     home: 'होम',
@@ -980,5 +1003,12 @@ export const hi = {
     syncing: 'सिंक हो रहा है…',
     pendingSync: 'बाकी',
     cloudSyncMeta: 'सिंक {{time}} · मोबाइल · PC · वेब',
+  },
+  remoteConfig: {
+    updateDownloading: 'KiranaAssist डेस्कटॉप अपडेट डाउनलोड हो रहा है ({{percent}}%)…',
+    updateReady: 'KiranaAssist v{{version}} इंस्टॉल करने के लिए तैयार है।',
+    restartNow: 'रीस्टार्ट और अपडेट करें',
+    maintenanceTitle: 'मेंटेनेंस सूचना',
+    dismiss: 'बंद करें',
   },
 };

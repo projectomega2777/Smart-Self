@@ -86,7 +86,7 @@ test('Blocker C: authenticated users retain full RLS store data access while pri
 
     const migDir = path.join(process.cwd(), 'supabase', 'migrations');
     const migFiles = fs.readdirSync(migDir).filter((f) => f.endsWith('.sql')).sort();
-    assert.equal(migFiles.length, 19, 'Expected 19 total migration files (3 baseline + 16 pending)');
+    assert.equal(migFiles.length, 20, 'Expected 20 total migration files (3 baseline + 17 pending)');
     for (const f of migFiles) {
       await db.exec(fs.readFileSync(path.join(migDir, f), 'utf8'));
     }

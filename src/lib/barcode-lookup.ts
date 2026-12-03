@@ -151,7 +151,9 @@ export function analyzeDecodedCode(
       const parsed = JSON.parse(code);
       const name = parsed.name || parsed.title || parsed.item_name || 'Scanned QR Item';
       const mrp = Number(parsed.mrp || parsed.selling_price || parsed.price || 0);
-      const cost_price = Number(parsed.cost_price || Math.round(mrp * 0.85) || 0);
+      const cost_price = Number(
+        parsed.cost_price || (mrp > 0 ? Math.round(mrp * 0.85) : 0)
+      );
       const category = parsed.category || 'General Kirana';
       const unit = parsed.unit || 'pack';
       const expiry_date = parsed.expiry_date || parsed.expiry || '';
@@ -165,8 +167,8 @@ export function analyzeDecodedCode(
         item: {
           name,
           category,
-          selling_price: mrp || 30,
-          cost_price: cost_price || 25,
+          selling_price: mrp,
+          cost_price,
           current_stock: current_stock > 0 ? current_stock : 1,
           unit,
           expiry_date,
@@ -258,4 +260,135 @@ export function analyzeDecodedCode(
     },
     note: `Product details are unavailable for barcode ${code}. Manual entry is required.`,
   };
+}
+
+export interface OnlineBarcodeProduct {
+  name: string;
+  category: string;
+  unit: string;
+  source: 'Open Food Facts' | 'Open Products Facts';
+}
+
+const onlineLookupCache = new Map<string, OnlineBarcodeProduct | null>();
+
+function mapOpenFactsCategory(tags: unknown): string {
+  if (!Array.isArray(tags)) return 'Other';
+  const joined = tags.join(' ').toLowerCase();
+  if (/(milk|dairy|butter|cheese|yogurt|curd|paneer|bread|bakery|biscuit)/.test(joined)) {
+    return 'Dairy & Bakery';
+  }
+  if (/(beverage|drink|juice|soda|cola|tea|coffee|water)/.test(joined)) {
+    return 'Beverages';
+  }
+  if (/(snack|chip|crisps|namkeen|chocolate|candy|sweet|cookie|noodle)/.test(joined)) {
+    return 'Snacks & Biscuits';
+  }
+  if (/(spice|masala|condiment|sauce|ketchup|pickle|salt|sugar)/.test(joined)) {
+    return 'Spices & Condiments';
+  }
+  if (/(rice|flour|atta|wheat|grain|pulse|dal|lentil|cereal|oats|oil|ghee)/.test(joined)) {
+    return 'Staples & Grains';
+  }
+  if (/(soap|shampoo|toothpaste|personal|cosmetic|hygiene|cream|lotion)/.test(joined)) {
+    return 'Personal Care';
+  }
+  if (/(detergent|cleaner|dishwash|household|cleaning)/.test(joined)) {
+    return 'Cleaning & Household';
+  }
+  if (/(food|packaged|pasta|soup)/.test(joined)) {
+    return 'Packaged Foods';
+  }
+  return 'Other';
+}
+
+function parseOpenFactsUnit(quantityRaw: unknown): string {
+  if (typeof quantityRaw !== 'string') return 'pack';
+  const q = quantityRaw.toLowerCase().trim();
+  if (/\b\d+(\.\d+)?\s*(kg|kilogram)/.test(q)) return 'kg';
+  if (/\b\d+(\.\d+)?\s*(g|gm|gms|gram)/.test(q)) return 'g';
+  if (/\b\d+(\.\d+)?\s*(ml|millilit)/.test(q)) return 'ml';
+  if (/\b\d+(\.\d+)?\s*(l|lt|ltr|liter|litre)\b/.test(q)) return 'L';
+  return 'pack';
+}
+
+async function queryOpenFactsEndpoint(
+  baseUrl: string,
+  code: string,
+  source: 'Open Food Facts' | 'Open Products Facts'
+): Promise<OnlineBarcodeProduct | null> {
+  if (typeof fetch !== 'function') return null;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4500);
+  try {
+    const res = await fetch(
+      `${baseUrl}/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_en,brands,categories_tags,quantity`,
+      { signal: controller.signal }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      status?: number;
+      product?: {
+        product_name?: string;
+        product_name_en?: string;
+        brands?: string;
+        categories_tags?: string[];
+        quantity?: string;
+      };
+    };
+    if (data?.status !== 1 || !data.product) return null;
+
+    const rawName = (data.product.product_name_en || data.product.product_name || '').trim();
+    if (!rawName) return null;
+
+    const primaryBrand = (data.product.brands || '').split(',')[0]?.trim();
+    const fullName =
+      primaryBrand && !rawName.toLowerCase().startsWith(primaryBrand.toLowerCase())
+        ? `${primaryBrand} ${rawName}`
+        : rawName;
+
+    return {
+      name: fullName,
+      category: mapOpenFactsCategory(data.product.categories_tags),
+      unit: parseOpenFactsUnit(data.product.quantity),
+      source,
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * Queries real public product databases (Open Food Facts / Open Products Facts)
+ * for numeric retail barcodes (EAN-13, EAN-8, UPC-A, UPC-E).
+ * Never invents prices, stock counts, or expiry dates.
+ */
+export async function lookupBarcodeOnline(
+  rawCode: string
+): Promise<OnlineBarcodeProduct | null> {
+  const code = rawCode.trim();
+  if (!/^\d{6,14}$/.test(code)) return null;
+
+  if (onlineLookupCache.has(code)) {
+    return onlineLookupCache.get(code) ?? null;
+  }
+
+  const foodMatch = await queryOpenFactsEndpoint(
+    'https://world.openfoodfacts.org',
+    code,
+    'Open Food Facts'
+  );
+  if (foodMatch) {
+    onlineLookupCache.set(code, foodMatch);
+    return foodMatch;
+  }
+
+  const productMatch = await queryOpenFactsEndpoint(
+    'https://world.openproductsfacts.org',
+    code,
+    'Open Products Facts'
+  );
+  onlineLookupCache.set(code, productMatch);
+  return productMatch;
 }

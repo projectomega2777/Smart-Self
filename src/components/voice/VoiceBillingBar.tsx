@@ -9,9 +9,18 @@ import {
   AlertTriangle,
   Undo2,
   CornerDownLeft,
+  Volume2,
+  VolumeX,
+  Headphones,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import { createDesktopSpeechRecognition, isDesktopApp } from '@/lib/desktop-bridge';
 import { getSpeechLang, VOICE_LANGUAGES } from '@/lib/voice/languages';
+import {
+  isVoiceSoundEnabled,
+  setVoiceSoundEnabled,
+  playVoiceChime,
+} from '@/lib/voice/audio-feedback';
 
 export interface VoiceBillingFeedback {
   type: 'added' | 'warning' | 'error';
@@ -60,6 +69,11 @@ type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
 
 function getRecognitionCtor(): SpeechRecognitionCtor | null {
   if (typeof window === 'undefined') return null;
+  if (isDesktopApp()) {
+    return function DesktopSpeechAdapter() {
+      return createDesktopSpeechRecognition();
+    } as unknown as SpeechRecognitionCtor;
+  }
   const win = window as unknown as {
     SpeechRecognition?: SpeechRecognitionCtor;
     webkitSpeechRecognition?: SpeechRecognitionCtor;
@@ -81,20 +95,53 @@ export function VoiceBillingBar({
   const [status, setStatus] = useState<'idle' | 'starting' | 'listening' | 'error'>('idle');
   const [inputText, setInputText] = useState('');
   const [micError, setMicError] = useState<string | null>(null);
+  const [handsFree, setHandsFree] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => isVoiceSoundEnabled());
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const transcriptRef = useRef('');
   const onCommandRef = useRef(onCommand);
+  const handsFreeRef = useRef(false);
+  const mountedRef = useRef(true);
+  const disabledRef = useRef(disabled);
+  const speechLangRef = useRef(speechLang);
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastFeedbackRef = useRef<VoiceBillingFeedback | null>(null);
 
   useEffect(() => {
     onCommandRef.current = onCommand;
   }, [onCommand]);
 
   useEffect(() => {
+    disabledRef.current = disabled;
+  }, [disabled]);
+
+  useEffect(() => {
     setSpeechLang(getSpeechLang(language));
   }, [language]);
 
+  useEffect(() => {
+    speechLangRef.current = speechLang;
+  }, [speechLang]);
+
+  useEffect(() => {
+    if (feedback && feedback !== lastFeedbackRef.current) {
+      lastFeedbackRef.current = feedback;
+      playVoiceChime(feedback.type);
+    } else if (!feedback) {
+      lastFeedbackRef.current = null;
+    }
+  }, [feedback]);
+
+  const clearRestartTimer = useCallback(() => {
+    if (restartTimerRef.current) {
+      clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+  }, []);
+
   const stopRecognition = useCallback(() => {
+    clearRestartTimer();
     const rec = recognitionRef.current;
     if (!rec) return;
     try {
@@ -102,28 +149,27 @@ export function VoiceBillingBar({
     } catch {
       // Ignore if already stopped
     }
-  }, []);
+  }, [clearRestartTimer]);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
+      handsFreeRef.current = false;
       stopRecognition();
     };
   }, [stopRecognition]);
 
-  const startListening = () => {
-    if (disabled) return;
+  const startRecognitionSession = useCallback(() => {
+    if (disabledRef.current || !mountedRef.current) return;
     setMicError(null);
 
     const Ctor = getRecognitionCtor();
     if (!Ctor) {
+      handsFreeRef.current = false;
+      setHandsFree(false);
       setStatus('error');
       setMicError(t('voice.unsupported'));
-      return;
-    }
-
-    if (status === 'listening' || status === 'starting') {
-      stopRecognition();
-      setStatus('idle');
       return;
     }
 
@@ -135,7 +181,9 @@ export function VoiceBillingBar({
       rec.maxAlternatives = 1;
 
       rec.onstart = () => {
-        setStatus('listening');
+        if (mountedRef.current) {
+          setStatus('listening');
+        }
       };
 
       rec.onresult = (event) => {
@@ -157,13 +205,30 @@ export function VoiceBillingBar({
         setInputText(trimmed);
 
         if (isFinal) {
-          setStatus('idle');
+          if (!handsFreeRef.current) {
+            setStatus('idle');
+          }
           onCommandRef.current(trimmed);
         }
       };
 
       rec.onerror = (event) => {
         if (event.error === 'aborted') return;
+
+        if (event.error === 'no-speech' && handsFreeRef.current) {
+          // Normal pause in hands-free mode; onend will restart listening.
+          return;
+        }
+
+        if (
+          event.error === 'not-allowed' ||
+          event.error === 'service-not-allowed' ||
+          event.error === 'audio-capture'
+        ) {
+          handsFreeRef.current = false;
+          setHandsFree(false);
+        }
+
         let msg = t('voice.genericError');
         if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
           msg = t('voice.micDenied');
@@ -179,13 +244,36 @@ export function VoiceBillingBar({
       };
 
       rec.onend = () => {
+        if (!mountedRef.current) return;
+        if (handsFreeRef.current && !disabledRef.current) {
+          clearRestartTimer();
+          restartTimerRef.current = setTimeout(() => {
+            if (!mountedRef.current || !handsFreeRef.current || disabledRef.current) {
+              return;
+            }
+            const currentRec = recognitionRef.current;
+            if (!currentRec) return;
+            currentRec.lang = speechLangRef.current;
+            transcriptRef.current = '';
+            setStatus('starting');
+            try {
+              currentRec.start();
+            } catch {
+              handsFreeRef.current = false;
+              setHandsFree(false);
+              setStatus('error');
+              setMicError(t('voice.genericError'));
+            }
+          }, 250);
+          return;
+        }
         setStatus((curr) => (curr === 'listening' || curr === 'starting' ? 'idle' : curr));
       };
 
       recognitionRef.current = rec;
     }
 
-    rec.lang = speechLang;
+    rec.lang = speechLangRef.current;
     transcriptRef.current = '';
     setInputText('');
     setStatus('starting');
@@ -193,9 +281,48 @@ export function VoiceBillingBar({
     try {
       rec.start();
     } catch {
+      handsFreeRef.current = false;
+      setHandsFree(false);
       setStatus('error');
       setMicError(t('voice.genericError'));
     }
+  }, [clearRestartTimer, t]);
+
+  const startListening = () => {
+    if (disabled) return;
+
+    if (status === 'listening' || status === 'starting') {
+      handsFreeRef.current = false;
+      setHandsFree(false);
+      stopRecognition();
+      setStatus('idle');
+      return;
+    }
+
+    startRecognitionSession();
+  };
+
+  const toggleHandsFree = () => {
+    if (disabled) return;
+    if (handsFree) {
+      handsFreeRef.current = false;
+      setHandsFree(false);
+      stopRecognition();
+      setStatus('idle');
+      return;
+    }
+
+    handsFreeRef.current = true;
+    setHandsFree(true);
+    if (status !== 'listening' && status !== 'starting') {
+      startRecognitionSession();
+    }
+  };
+
+  const toggleSound = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    setVoiceSoundEnabled(next);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -210,7 +337,7 @@ export function VoiceBillingBar({
 
   return (
     <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/80 dark:border-emerald-900/60 space-y-2">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-1.5">
           <Mic className="w-3.5 h-3.5 text-[#14532D] dark:text-emerald-400" />
           <span className="text-[11px] font-semibold text-[#14532D] dark:text-emerald-300">
@@ -218,22 +345,74 @@ export function VoiceBillingBar({
           </span>
         </div>
 
-        {/* Language pill switcher for Hinglish / Hindi */}
-        <div className="flex items-center gap-1 bg-white dark:bg-slate-900 rounded-md p-0.5 border border-emerald-200/80 dark:border-slate-700">
-          {VOICE_LANGUAGES.map((opt) => (
-            <button
-              key={opt.code}
-              type="button"
-              onClick={() => setSpeechLang(opt.speechLang)}
-              className={`px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors ${
-                speechLang === opt.speechLang
-                  ? 'bg-[#14532D] text-white dark:bg-emerald-700'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              {opt.code === 'en' ? 'EN/Hinglish' : 'हिन्दी'}
-            </button>
-          ))}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {/* Hands-Free Continuous Listening Toggle */}
+          <button
+            type="button"
+            onClick={toggleHandsFree}
+            disabled={disabled}
+            aria-pressed={handsFree}
+            aria-label={t('voice.handsFree') || 'Hands-Free'}
+            title={
+              handsFree
+                ? t('voice.handsFreeOn') || 'Hands-Free: On'
+                : t('voice.handsFreeOff') || 'Hands-Free: Off'
+            }
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold border transition-colors ${
+              handsFree
+                ? 'bg-[#14532D] text-white border-[#14532D] dark:bg-emerald-700 dark:border-emerald-600'
+                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-emerald-200/80 dark:border-slate-700 hover:text-slate-900 dark:hover:text-white'
+            } disabled:opacity-40`}
+          >
+            <Headphones className={`w-3 h-3 ${handsFree ? 'animate-pulse' : ''}`} />
+            <span>{t('voice.handsFree') || 'Hands-Free'}</span>
+          </button>
+
+          {/* Sound Chime Toggle */}
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-pressed={soundEnabled}
+            aria-label={
+              soundEnabled
+                ? t('voice.soundOn') || 'Sound On'
+                : t('voice.soundOff') || 'Sound Muted'
+            }
+            title={
+              soundEnabled
+                ? t('voice.soundOn') || 'Sound On'
+                : t('voice.soundOff') || 'Sound Muted'
+            }
+            className={`inline-flex items-center justify-center p-1 rounded-md border transition-colors ${
+              soundEnabled
+                ? 'bg-white dark:bg-slate-900 text-[#14532D] dark:text-emerald-400 border-emerald-200/80 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-slate-800'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700'
+            }`}
+          >
+            {soundEnabled ? (
+              <Volume2 className="w-3.5 h-3.5" />
+            ) : (
+              <VolumeX className="w-3.5 h-3.5" />
+            )}
+          </button>
+
+          {/* Language pill switcher for Hinglish / Hindi */}
+          <div className="flex items-center gap-1 bg-white dark:bg-slate-900 rounded-md p-0.5 border border-emerald-200/80 dark:border-slate-700">
+            {VOICE_LANGUAGES.map((opt) => (
+              <button
+                key={opt.code}
+                type="button"
+                onClick={() => setSpeechLang(opt.speechLang)}
+                className={`px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors ${
+                  speechLang === opt.speechLang
+                    ? 'bg-[#14532D] text-white dark:bg-emerald-700'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {opt.code === 'en' ? 'EN/Hinglish' : 'हिन्दी'}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

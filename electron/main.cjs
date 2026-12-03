@@ -1,7 +1,9 @@
-const { app, BrowserWindow, Menu, Tray, ipcMain, shell, nativeImage } = require('electron');
+const { app, BrowserWindow, Menu, Tray, ipcMain, shell, nativeImage, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
+const { spawn } = require('child_process');
+const { autoUpdater } = require('electron-updater');
 
 const IS_DEV = Boolean(process.env.ELECTRON_DEV_URL);
 const DEV_URL = process.env.ELECTRON_DEV_URL || 'http://localhost:3000';
@@ -10,6 +12,77 @@ let mainWindow = null;
 let tray = null;
 let staticServer = null;
 let serverPort = null;
+let activeVoiceProc = null;
+let updateStatus = { state: 'idle' };
+
+function broadcastUpdateStatus(nextStatus) {
+  updateStatus = nextStatus;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('kirana:update-status', updateStatus);
+  }
+}
+
+function setupAutoUpdater() {
+  if (!app.isPackaged) {
+    return;
+  }
+
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+
+  autoUpdater.on('checking-for-update', () => {
+    broadcastUpdateStatus({ state: 'checking' });
+  });
+
+  autoUpdater.on('update-available', (info) => {
+    broadcastUpdateStatus({
+      state: 'available',
+      version: info?.version,
+    });
+  });
+
+  autoUpdater.on('update-not-available', (info) => {
+    broadcastUpdateStatus({
+      state: 'not-available',
+      version: info?.version,
+    });
+  });
+
+  autoUpdater.on('download-progress', (progress) => {
+    broadcastUpdateStatus({
+      state: 'downloading',
+      percent: Math.round(progress?.percent || 0),
+    });
+  });
+
+  autoUpdater.on('update-downloaded', (info) => {
+    broadcastUpdateStatus({
+      state: 'downloaded',
+      version: info?.version,
+    });
+  });
+
+  autoUpdater.on('error', (err) => {
+    broadcastUpdateStatus({
+      state: 'error',
+      message: err?.message || 'Update check failed',
+    });
+  });
+}
+
+async function checkForAppUpdates() {
+  if (!app.isPackaged) {
+    return { ok: false, reason: 'not-packaged' };
+  }
+  try {
+    await autoUpdater.checkForUpdates();
+    return { ok: true };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Update check failed';
+    broadcastUpdateStatus({ state: 'error', message });
+    return { ok: false, error: message };
+  }
+}
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -139,98 +212,46 @@ function sendShortcut(action) {
   }
 }
 
-function buildMenu() {
-  const template = [
-    {
-      label: 'File',
-      submenu: [
-        {
-          label: 'New Bill (POS)',
-          accelerator: 'F1',
-          click: () => sendShortcut('new-bill'),
-        },
-        {
-          label: 'Scan Barcode',
-          accelerator: 'CmdOrCtrl+B',
-          click: () => sendShortcut('navigate:/scan'),
-        },
-        {
-          label: 'Print Receipt / Page',
-          accelerator: 'CmdOrCtrl+P',
-          click: () => {
-            if (mainWindow && !mainWindow.isDestroyed()) {
-              mainWindow.webContents.print({ silent: false, printBackground: true });
-            }
-          },
-        },
-        { type: 'separator' },
-        { role: 'quit', label: 'Exit KiranaAssist' },
-      ],
-    },
-    {
-      label: 'Navigate',
-      submenu: [
-        {
-          label: 'Dashboard',
-          accelerator: 'CmdOrCtrl+1',
-          click: () => sendShortcut('navigate:/'),
-        },
-        {
-          label: 'Inventory Ledger',
-          accelerator: 'CmdOrCtrl+2',
-          click: () => sendShortcut('navigate:/inventory'),
-        },
-        {
-          label: 'Purchases & Suppliers',
-          accelerator: 'CmdOrCtrl+3',
-          click: () => sendShortcut('navigate:/purchases'),
-        },
-        {
-          label: 'Executive Portal',
-          accelerator: 'CmdOrCtrl+4',
-          click: () => sendShortcut('navigate:/portal'),
-        },
-        {
-          label: 'WhatsApp Deals',
-          accelerator: 'CmdOrCtrl+5',
-          click: () => sendShortcut('navigate:/deal-generator'),
-        },
-        {
-          label: 'Settings',
-          accelerator: 'CmdOrCtrl+,',
-          click: () => sendShortcut('navigate:/settings'),
-        },
-      ],
-    },
-    {
-      label: 'Edit',
-      submenu: [
-        { role: 'undo' },
-        { role: 'redo' },
-        { type: 'separator' },
-        { role: 'cut' },
-        { role: 'copy' },
-        { role: 'paste' },
-        { role: 'selectAll' },
-      ],
-    },
-    {
-      label: 'View',
-      submenu: [
-        { role: 'reload' },
-        { role: 'forceReload' },
-        { type: 'separator' },
-        { role: 'resetZoom' },
-        { role: 'zoomIn' },
-        { role: 'zoomOut' },
-        { type: 'separator' },
-        { role: 'togglefullscreen' },
-        ...(IS_DEV ? [{ role: 'toggleDevTools' }] : []),
-      ],
-    },
-  ];
+function registerKeyboardShortcuts(win) {
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    const ctrl = input.control || input.meta;
 
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+    if (input.key === 'F1') {
+      event.preventDefault();
+      sendShortcut('new-bill');
+    } else if (input.key === 'F11') {
+      event.preventDefault();
+      win.setFullScreen(!win.isFullScreen());
+    } else if (ctrl && input.key.toLowerCase() === 'b') {
+      event.preventDefault();
+      sendShortcut('navigate:/scan');
+    } else if (ctrl && input.key.toLowerCase() === 'p') {
+      event.preventDefault();
+      win.webContents.print({ silent: false, printBackground: true });
+    } else if (ctrl && input.key.toLowerCase() === 'r') {
+      event.preventDefault();
+      win.webContents.reload();
+    } else if (ctrl && input.key === '1') {
+      event.preventDefault();
+      sendShortcut('navigate:/');
+    } else if (ctrl && input.key === '2') {
+      event.preventDefault();
+      sendShortcut('navigate:/inventory');
+    } else if (ctrl && input.key === '3') {
+      event.preventDefault();
+      sendShortcut('navigate:/purchases');
+    } else if (ctrl && input.key === '4') {
+      event.preventDefault();
+      sendShortcut('navigate:/portal');
+    } else if (ctrl && input.key === '5') {
+      event.preventDefault();
+      sendShortcut('navigate:/deal-generator');
+    } else if (ctrl && input.key === ',') {
+      event.preventDefault();
+      sendShortcut('navigate:/settings');
+    }
+  });
 }
 
 function createTray(iconPath) {
@@ -291,10 +312,16 @@ async function createWindow() {
     y: state.y,
     minWidth: 1024,
     minHeight: 680,
-    title: 'KiranaAssist — Smart Store POS & Inventory',
+    title: 'KiranaAssist POS',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     backgroundColor: '#0f172a',
-    autoHideMenuBar: false,
+    autoHideMenuBar: true,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: {
+      color: '#0f172a',
+      symbolColor: '#e2e8f0',
+      height: 34,
+    },
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -302,6 +329,9 @@ async function createWindow() {
       sandbox: true,
     },
   });
+
+  mainWindow.setMenuBarVisibility(false);
+  Menu.setApplicationMenu(null);
 
   if (state.isMaximized) {
     mainWindow.maximize();
@@ -324,7 +354,7 @@ async function createWindow() {
   const targetUrl = IS_DEV ? DEV_URL : await startStaticServer();
   await mainWindow.loadURL(targetUrl);
 
-  buildMenu();
+  registerKeyboardShortcuts(mainWindow);
   if (fs.existsSync(iconPath)) {
     createTray(iconPath);
   }
@@ -344,10 +374,124 @@ if (!gotLock) {
   });
 
   app.whenReady().then(() => {
+    // Grant microphone, camera, and notification permissions for POS scanner & voice input
+    if (session.defaultSession) {
+      session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
+        callback(permission === 'media' || permission === 'notifications');
+      });
+      session.defaultSession.setPermissionCheckHandler((_wc, permission) => {
+        return permission === 'media' || permission === 'notifications';
+      });
+    }
+
     ipcMain.handle('kirana:get-info', () => ({
       version: app.getVersion(),
       platform: process.platform,
+      isPackaged: app.isPackaged,
     }));
+
+    ipcMain.handle('kirana:check-for-updates', () => checkForAppUpdates());
+
+    ipcMain.handle('kirana:get-update-status', () => updateStatus);
+
+    ipcMain.handle('kirana:install-update', () => {
+      if (!app.isPackaged || updateStatus.state !== 'downloaded') {
+        return { ok: false };
+      }
+      setImmediate(() => autoUpdater.quitAndInstall());
+      return { ok: true };
+    });
+
+    ipcMain.handle('kirana:voice-stop', () => {
+      if (activeVoiceProc) {
+        try {
+          activeVoiceProc.kill();
+        } catch {
+          // Ignore kill errors
+        }
+        activeVoiceProc = null;
+      }
+      return { ok: true };
+    });
+
+    ipcMain.handle('kirana:voice-listen', async (_event, lang) => {
+      if (process.platform !== 'win32') {
+        return { ok: false, error: 'unsupported' };
+      }
+
+      if (activeVoiceProc) {
+        try {
+          activeVoiceProc.kill();
+        } catch {
+          // Ignore
+        }
+        activeVoiceProc = null;
+      }
+
+      const requestedLang = typeof lang === 'string' && lang.trim() ? lang.trim() : 'en-IN';
+      const psScript = [
+        'Add-Type -AssemblyName System.Speech;',
+        '$OutputEncoding = [System.Text.Encoding]::UTF8;',
+        '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;',
+        'try {',
+        '  $installed = [System.Speech.Recognition.SpeechRecognitionEngine]::InstalledRecognizers();',
+        '  $match = $installed | Where-Object { $_.Culture.Name -eq "' + requestedLang.replace(/[^a-zA-Z0-9-]/g, '') + '" } | Select-Object -First 1;',
+        '  if (-not $match) { $match = $installed | Where-Object { $_.Culture.TwoLetterISOLanguageName -eq "en" } | Select-Object -First 1; }',
+        '  $rec = if ($match) { New-Object System.Speech.Recognition.SpeechRecognitionEngine($match) } else { New-Object System.Speech.Recognition.SpeechRecognitionEngine };',
+        '  $rec.SetInputToDefaultAudioDevice();',
+        '  $rec.LoadGrammar((New-Object System.Speech.Recognition.DictationGrammar));',
+        '  $rec.InitialSilenceTimeout = [TimeSpan]::FromSeconds(6);',
+        '  $rec.EndSilenceTimeout = [TimeSpan]::FromSeconds(1.2);',
+        '  $res = $rec.Recognize([TimeSpan]::FromSeconds(12));',
+        '  if ($res -and $res.Text) {',
+        '    @{ ok = $true; transcript = $res.Text; confidence = [Math]::Round($res.Confidence, 3) } | ConvertTo-Json -Compress',
+        '  } else {',
+        '    @{ ok = $false; error = "no-speech" } | ConvertTo-Json -Compress',
+        '  }',
+        '  $rec.Dispose()',
+        '} catch {',
+        '  @{ ok = $false; error = "audio-capture"; message = $_.Exception.Message } | ConvertTo-Json -Compress',
+        '}',
+      ].join(' ');
+
+      return new Promise((resolve) => {
+        const proc = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], {
+          windowsHide: true,
+        });
+        activeVoiceProc = proc;
+
+        let stdout = '';
+        let settled = false;
+
+        const finish = (result) => {
+          if (settled) return;
+          settled = true;
+          if (activeVoiceProc === proc) activeVoiceProc = null;
+          resolve(result);
+        };
+
+        proc.stdout.on('data', (chunk) => {
+          stdout += chunk.toString('utf8');
+        });
+
+        proc.on('error', () => {
+          finish({ ok: false, error: 'audio-capture' });
+        });
+
+        proc.on('close', (code) => {
+          if (code === null) {
+            finish({ ok: false, error: 'aborted' });
+            return;
+          }
+          try {
+            const parsed = JSON.parse(stdout.trim());
+            finish(parsed);
+          } catch {
+            finish({ ok: false, error: 'no-speech' });
+          }
+        });
+      });
+    });
 
     ipcMain.handle('kirana:print-receipt', async () => {
       if (!mainWindow || mainWindow.isDestroyed()) {
@@ -363,10 +507,20 @@ if (!gotLock) {
       });
     });
 
-    createWindow().catch((err) => {
-      console.error('Failed to start KiranaAssist Desktop:', err);
-      app.quit();
-    });
+    setupAutoUpdater();
+
+    createWindow()
+      .then(() => {
+        if (app.isPackaged) {
+          setTimeout(() => {
+            checkForAppUpdates();
+          }, 5000);
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to start KiranaAssist Desktop:', err);
+        app.quit();
+      });
   });
 
   app.on('window-all-closed', () => {

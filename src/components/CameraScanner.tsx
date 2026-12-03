@@ -34,7 +34,11 @@ import {
 } from '@/lib/categories';
 import { triggerHaptic } from '@/lib/utils';
 import { applyStockDelta, clampQuantity, formatQuantity } from '@/lib/quantity';
-import { analyzeDecodedCode, DecodedScanResult } from '@/lib/barcode-lookup';
+import {
+  analyzeDecodedCode,
+  DecodedScanResult,
+  lookupBarcodeOnline,
+} from '@/lib/barcode-lookup';
 import {
   findDuplicateItem,
   DuplicateMatch,
@@ -110,6 +114,7 @@ export function CameraScanner() {
 
   // Scanned result state
   const [scanResult, setScanResult] = useState<DecodedScanResult | null>(null);
+  const [isLookingUpOnline, setIsLookingUpOnline] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -332,6 +337,46 @@ export function CameraScanner() {
         : analysis.rawCode.replace(/\D/g, '')
     );
     setEditBatch('');
+
+    // For unknown retail barcodes, query Open Food Facts / Open Products Facts
+    // for real product details without inventing prices or expiry dates.
+    if (analysis.kind === 'unknown_barcode') {
+      const targetCode = analysis.rawCode;
+      setIsLookingUpOnline(true);
+      void lookupBarcodeOnline(targetCode)
+        .then((online) => {
+          if (!online) return;
+          setScanResult((curr) => {
+            if (!curr || curr.rawCode !== targetCode) return curr;
+            return {
+              ...curr,
+              kind: 'catalog_match',
+              note: `Product details loaded from ${online.source} — please verify and enter MRP & expiry`,
+              item: {
+                name: online.name,
+                category: online.category,
+                selling_price: 0,
+                cost_price: 0,
+                current_stock: 1,
+                unit: online.unit,
+                expiry_date: '',
+                batch_number: '',
+                isVerifiedCatalog: false,
+                dataSource: 'bundled_catalog',
+                priceSource: 'user',
+              },
+            };
+          });
+          setEditName((prev) => (prev.trim() ? prev : online.name));
+          setEditCategory(normalizeCategory(online.category));
+          setEditUnit(normalizeUnitSafe(online.unit));
+        })
+        .finally(() => {
+          setIsLookingUpOnline(false);
+        });
+    } else {
+      setIsLookingUpOnline(false);
+    }
   };
 
   const handleNativeCapture = async () => {
@@ -982,6 +1027,14 @@ export function CameraScanner() {
                   {t('provenance.priceSuggested')}
                 </span>
               )}
+            </div>
+          )}
+
+          {/* Online Barcode Lookup Indicator */}
+          {isLookingUpOnline && (
+            <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-xs font-semibold text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+              <RefreshCw className="h-3.5 w-3.5 animate-spin shrink-0" />
+              <span>Looking up product details for {scanResult.rawCode}…</span>
             </div>
           )}
 

@@ -204,9 +204,11 @@ export default function OnboardingPage() {
       <div className="mx-auto w-full max-w-md space-y-5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#14532D] text-white">
-              <Store className="h-4 w-4" />
-            </div>
+            <img
+              src="/images/smartself-logo.png"
+              alt="SmartSelf"
+              className="h-9 w-9 rounded-xl object-contain bg-white p-0.5 border border-slate-200 dark:border-slate-700"
+            />
             <span className="text-sm font-bold tracking-tight">KiranaAssist</span>
           </div>
 

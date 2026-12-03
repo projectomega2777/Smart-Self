@@ -20,7 +20,13 @@ import {
   VoiceBillingBar,
   type VoiceBillingFeedback,
 } from '@/components/voice/VoiceBillingBar';
-import { searchStockByDemand } from '@/lib/voice/billing-command';
+import {
+  parseVoiceBillingCommand,
+  matchVoiceCommandToStock,
+  type BillingStockMatch,
+  type ParsedBillingCommand,
+} from '@/lib/voice/billing-command';
+import { getLearnedVoiceAliases } from '@/lib/voice/voice-aliases';
 
 interface QuickStockCheckModalProps {
   isOpen: boolean;
@@ -47,15 +53,48 @@ export function QuickStockCheckModal({
     }
   }, [isOpen]);
 
+  const runStockDemandSearch = (
+    demandText: string
+  ): {
+    command: ParsedBillingCommand | null;
+    matches: BillingStockMatch[];
+  } => {
+    const command = parseVoiceBillingCommand(demandText);
+    if (!command) {
+      return { command: null, matches: [] };
+    }
+
+    const learnedAliases = getLearnedVoiceAliases(currentStore.id);
+    const resolution = matchVoiceCommandToStock(command, items, [], {
+      includeOutOfStock: true,
+      maxAlternatives: 10,
+      learnedAliases,
+    });
+
+    const allMatches = [
+      ...(resolution.bestMatch ? [resolution.bestMatch] : []),
+      ...resolution.alternatives,
+    ].map((m) => ({
+      ...m,
+      hasEnoughStock:
+        m.availableInUnit > 0 && m.quantity <= m.availableInUnit + 1e-6,
+    }));
+
+    return {
+      command,
+      matches: allMatches,
+    };
+  };
+
   const result = useMemo(() => {
     if (!demandQuery.trim()) return null;
-    return searchStockByDemand(demandQuery, items);
-  }, [demandQuery, items]);
+    return runStockDemandSearch(demandQuery);
+  }, [demandQuery, items, currentStore.id]);
 
   const handleDemandCommand = (transcript: string) => {
     triggerHaptic(15);
     setDemandQuery(transcript);
-    const res = searchStockByDemand(transcript, items);
+    const res = runStockDemandSearch(transcript);
 
     if (!res.command) {
       setFeedback({
@@ -261,7 +300,7 @@ export function QuickStockCheckModal({
                           </p>
                         </div>
 
-                        <div className="text-right shrink-0">
+                        <div className="text-right shrink-0 flex flex-col items-end gap-1">
                           {isOut ? (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-[10px] font-semibold">
                               <XCircle className="w-3 h-3" />
@@ -276,6 +315,21 @@ export function QuickStockCheckModal({
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-[10px] font-semibold">
                               <CheckCircle2 className="w-3 h-3" />
                               {t('voice.inStockBadge') || 'In Stock'}
+                            </span>
+                          )}
+                          {match.daysUntilExpiry !== null && (
+                            <span
+                              className={`px-1.5 py-0.2 rounded text-[9px] font-semibold ${
+                                match.isExpired
+                                  ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'
+                                  : match.daysUntilExpiry < 7
+                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                                  : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                              }`}
+                            >
+                              {match.isExpired
+                                ? t('voice.expiredBadge') || 'Expired'
+                                : `${match.daysUntilExpiry}d left`}
                             </span>
                           )}
                         </div>

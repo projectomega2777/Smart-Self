@@ -240,9 +240,11 @@ export default function AuthPage() {
 
           <div className="relative">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20 backdrop-blur">
-                <Store className="h-5 w-5" />
-              </div>
+              <img
+                src="/images/smartself-logo.png"
+                alt="SmartSelf"
+                className="h-11 w-11 rounded-2xl object-contain bg-white p-1 ring-1 ring-white/30 shadow-sm"
+              />
               <div>
                 <p className="text-lg font-bold tracking-tight">KiranaAssist</p>
                 <p className="text-xs font-medium text-emerald-100/70">
@@ -323,9 +325,11 @@ export default function AuthPage() {
             <div className="w-full max-w-md">
               {/* Mobile brand */}
               <div className="mb-6 flex items-center gap-3 lg:hidden">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#14532D] text-white shadow-sm">
-                  <Store className="h-5 w-5" />
-                </div>
+                <img
+                  src="/images/smartself-logo.png"
+                  alt="SmartSelf"
+                  className="h-11 w-11 rounded-2xl object-contain bg-white p-1 shadow-sm border border-slate-200 dark:border-slate-700"
+                />
                 <div>
                   <p className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
                     KiranaAssist
