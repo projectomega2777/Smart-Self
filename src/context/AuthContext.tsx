@@ -38,7 +38,20 @@ interface AuthContextType {
   /** True only after Supabase confirmed that the session is gone/expired. */
   sessionExpired: boolean;
   signInWithEmail: (email: string, password: string) => Promise<void>;
+  signUpWithEmail: (
+    email: string,
+    password: string,
+    fullName?: string
+  ) => Promise<{ needsEmailConfirmation: boolean }>;
   signInWithGoogle: (nextPath?: string) => Promise<void>;
+  sendPhoneVerificationOtp: (phoneE164: string) => Promise<void>;
+  verifyPhoneOtp: (phoneE164: string, token: string) => Promise<void>;
+  completeOnboarding: (input: {
+    fullName: string;
+    storeName: string;
+    phone: string;
+    address?: string;
+  }) => Promise<void>;
   logout: () => Promise<void>;
   switchStore: (storeId: string) => void;
   updateStoreProfile: (store: Store) => void;
@@ -600,6 +613,216 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [applySession]
   );
 
+  const signUpWithEmail = useCallback(
+    async (
+      email: string,
+      password: string,
+      fullName?: string
+    ): Promise<{ needsEmailConfirmation: boolean }> => {
+      const supabase = getSupabase();
+      if (!supabase) {
+        throw new Error(
+          'Supabase authentication is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.'
+        );
+      }
+
+      const normalizedEmail = email.trim();
+      if (!normalizedEmail) throw new Error('Enter your email address.');
+      if (!password || password.length < 6) {
+        throw new Error('Password must be at least 6 characters.');
+      }
+
+      const trimmedName = fullName?.trim();
+      const emailRedirectTo =
+        typeof window !== 'undefined'
+          ? `${window.location.origin}/auth/callback?next=${encodeURIComponent('/onboarding')}`
+          : undefined;
+
+      const { data, error } = await supabase.auth.signUp({
+        email: normalizedEmail,
+        password,
+        options: {
+          emailRedirectTo,
+          data: trimmedName ? { full_name: trimmedName } : undefined,
+        },
+      });
+
+      if (error) throw new Error(toAuthErrorMessage(error));
+      if (!data.user) {
+        throw new Error('Unable to create account. Please try again.');
+      }
+
+      if (data.session) {
+        await applySession(data.session);
+        return { needsEmailConfirmation: false };
+      }
+
+      return { needsEmailConfirmation: true };
+    },
+    [applySession]
+  );
+
+  const sendPhoneVerificationOtp = useCallback(async (phoneE164: string) => {
+    const supabase = getSupabase();
+    if (!supabase) {
+      throw new Error(
+        'Supabase authentication is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.'
+      );
+    }
+
+    const normalized = phoneE164.trim();
+    if (!/^\+[1-9]\d{7,14}$/.test(normalized)) {
+      throw new Error(
+        'Enter a valid mobile number with country code (e.g. +919876543210).'
+      );
+    }
+
+    const { error } = await supabase.auth.updateUser({ phone: normalized });
+    if (error) throw new Error(toAuthErrorMessage(error));
+  }, []);
+
+  const verifyPhoneOtp = useCallback(
+    async (phoneE164: string, token: string) => {
+      const supabase = getSupabase();
+      if (!supabase) {
+        throw new Error(
+          'Supabase authentication is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.'
+        );
+      }
+
+      const normalized = phoneE164.trim();
+      const cleanToken = token.trim();
+      if (!/^\d{6}$/.test(cleanToken)) {
+        throw new Error('Enter the 6-digit OTP sent to your phone.');
+      }
+
+      const { data, error } = await supabase.auth.verifyOtp({
+        phone: normalized,
+        token: cleanToken,
+        type: 'phone_change',
+      });
+
+      if (error) throw new Error(toAuthErrorMessage(error));
+      if (data.session) {
+        await applySession(data.session);
+      } else {
+        await refreshSession();
+      }
+    },
+    [applySession, refreshSession]
+  );
+
+  const completeOnboarding = useCallback(
+    async (input: {
+      fullName: string;
+      storeName: string;
+      phone: string;
+      address?: string;
+    }) => {
+      const supabase = getSupabase();
+      if (!supabase || !user?.id) {
+        throw new Error('Sign in before completing store setup.');
+      }
+
+      const fullName = input.fullName.trim();
+      const storeName = input.storeName.trim();
+      const phone = input.phone.trim();
+      const address = input.address?.trim() || undefined;
+
+      if (!fullName) throw new Error('Enter your name.');
+      if (!storeName) throw new Error('Enter your store name.');
+      if (!phone) throw new Error('Enter your mobile number.');
+
+      try {
+        await supabase.auth.updateUser({ data: { full_name: fullName } });
+      } catch {
+        // Non-fatal metadata update; authoritative store record is saved below.
+      }
+
+      const { data: existingOwned } = await supabase
+        .from('stores')
+        .select('id')
+        .eq('owner_id', user.id)
+        .limit(1)
+        .maybeSingle();
+
+      let savedStoreRow: Record<string, unknown> | null = null;
+
+      if (existingOwned?.id) {
+        const { data: updated, error: updateErr } = await supabase
+          .from('stores')
+          .update({
+            name: storeName,
+            owner_name: fullName,
+            phone,
+            address: address ?? null,
+          })
+          .eq('id', existingOwned.id)
+          .eq('owner_id', user.id)
+          .select('id, name, owner_name, phone, owner_id, address, created_at')
+          .single();
+        if (updateErr) throw new Error(toAuthErrorMessage(updateErr));
+        savedStoreRow = updated as Record<string, unknown>;
+      } else {
+        const { data: inserted, error: insertErr } = await supabase
+          .from('stores')
+          .insert({
+            owner_id: user.id,
+            name: storeName,
+            owner_name: fullName,
+            phone,
+            address: address ?? null,
+          })
+          .select('id, name, owner_name, phone, owner_id, address, created_at')
+          .single();
+        if (insertErr) throw new Error(toAuthErrorMessage(insertErr));
+        savedStoreRow = inserted as Record<string, unknown>;
+      }
+
+      if (savedStoreRow?.id) {
+        const syncedStore: Store = {
+          id: String(savedStoreRow.id),
+          name: String(savedStoreRow.name ?? storeName),
+          owner_name: String(savedStoreRow.owner_name ?? fullName),
+          phone: String(savedStoreRow.phone ?? phone),
+          owner_id: user.id,
+          address:
+            typeof savedStoreRow.address === 'string'
+              ? savedStoreRow.address
+              : address,
+          branch_code: '',
+          branch_name: '',
+          created_at:
+            typeof savedStoreRow.created_at === 'string'
+              ? savedStoreRow.created_at
+              : undefined,
+        };
+
+        const existingLocal = StorageService.getStores().filter(
+          (s) => s.id !== 'store-branch-1' && s.id !== syncedStore.id
+        );
+        const nextStores = [syncedStore, ...existingLocal];
+        setStores(nextStores);
+        StorageService.setStores(nextStores);
+        setCurrentStore(syncedStore);
+        StorageService.setCurrentStoreId(syncedStore.id);
+        mutationQueue.setActiveStore(syncedStore.id);
+        setUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                name: fullName,
+                phone,
+                role: 'owner',
+                store_id: syncedStore.id,
+              }
+            : prev
+        );
+      }
+    },
+    [user?.id]
+  );
+
   const signInWithGoogle = useCallback(async (nextPath = '/') => {
     const supabase = getSupabase();
     if (!supabase) {
@@ -728,7 +951,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isSessionRecoveryRequired,
       sessionExpired,
       signInWithEmail,
+      signUpWithEmail,
       signInWithGoogle,
+      sendPhoneVerificationOtp,
+      verifyPhoneOtp,
+      completeOnboarding,
       logout,
       switchStore,
       updateStoreProfile,
@@ -742,7 +969,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isSessionRecoveryRequired,
       sessionExpired,
       signInWithEmail,
+      signUpWithEmail,
       signInWithGoogle,
+      sendPhoneVerificationOtp,
+      verifyPhoneOtp,
+      completeOnboarding,
       logout,
       switchStore,
       updateStoreProfile,

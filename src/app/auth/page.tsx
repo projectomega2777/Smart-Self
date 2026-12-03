@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   Sparkles,
   Store,
+  User as UserIcon,
   Users,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -39,16 +40,20 @@ export default function AuthPage() {
     isLoading,
     sessionExpired,
     signInWithEmail,
+    signUpWithEmail,
     signInWithGoogle,
     logout,
     switchStore,
     updateStoreProfile,
   } = useAuth();
 
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [authSuccessNotice, setAuthSuccessNotice] = useState('');
   const [sessionNotice, setSessionNotice] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [nextPath, setNextPath] = useState('/');
@@ -79,9 +84,10 @@ export default function AuthPage() {
     }
   }, [isLoading, isAuthenticated, nextPath, router]);
 
-  const handleEmailLogin = async (e: React.FormEvent) => {
+  const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError('');
+    setAuthSuccessNotice('');
     setSessionNotice('');
     triggerHaptic(30);
 
@@ -100,9 +106,33 @@ export default function AuthPage() {
       setAuthError(t('auth.passwordRequired'));
       return;
     }
+    if (authMode === 'signup' && password.length < 6) {
+      setAuthError(t('auth.passwordMinLength'));
+      return;
+    }
 
     setIsSubmitting(true);
     try {
+      if (authMode === 'signup') {
+        const result = await signUpWithEmail(
+          normalizedEmail,
+          password,
+          fullName.trim() || undefined
+        );
+        if (result.needsEmailConfirmation) {
+          setAuthSuccessNotice(t('auth.confirmEmailNotice'));
+          setAuthMode('signin');
+          setPassword('');
+          return;
+        }
+        const onboardingPath =
+          nextPath && nextPath !== '/'
+            ? `/onboarding?next=${encodeURIComponent(nextPath)}`
+            : '/onboarding';
+        router.replace(onboardingPath);
+        return;
+      }
+
       await signInWithEmail(normalizedEmail, password);
       router.replace(nextPath);
     } catch (error) {
@@ -492,18 +522,57 @@ export default function AuthPage() {
                 </div>
               ) : (
                 <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_18px_50px_-30px_rgba(15,23,42,0.35)] sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="mb-5 grid grid-cols-2 rounded-2xl border border-slate-200 bg-slate-100/80 p-1 dark:border-slate-800 dark:bg-slate-800/70">
+                    {(
+                      [
+                        { mode: 'signin' as const, label: t('auth.signIn') },
+                        { mode: 'signup' as const, label: t('auth.signUp') },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.mode}
+                        type="button"
+                        onClick={() => {
+                          setAuthMode(tab.mode);
+                          setAuthError('');
+                          setAuthSuccessNotice('');
+                        }}
+                        className={`min-h-[40px] rounded-xl text-xs font-bold transition-colors ${
+                          authMode === tab.mode
+                            ? 'bg-[#14532D] text-white shadow-xs dark:bg-emerald-700'
+                            : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+
                   <div className="space-y-1.5">
                     <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#14532D] ring-1 ring-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-900">
                       <Lock className="h-3 w-3" />
                       {t('auth.secureAccess')}
                     </div>
                     <h1 className="pt-1 text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-                      {t('auth.title')}
+                      {authMode === 'signup'
+                        ? t('auth.createAccountTitle')
+                        : t('auth.title')}
                     </h1>
                     <p className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-                      {t('auth.subtitle')}
+                      {authMode === 'signup'
+                        ? t('auth.createAccountSubtitle')
+                        : t('auth.subtitle')}
                     </p>
                   </div>
+
+                  {authSuccessNotice && (
+                    <div
+                      role="status"
+                      className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold leading-relaxed text-emerald-900 dark:border-emerald-900/70 dark:bg-emerald-950/40 dark:text-emerald-200"
+                    >
+                      {authSuccessNotice}
+                    </div>
+                  )}
 
                   {sessionNotice && (
                     <div
@@ -524,10 +593,35 @@ export default function AuthPage() {
                   )}
 
                   <form
-                    onSubmit={handleEmailLogin}
+                    onSubmit={handleEmailAuth}
                     noValidate
                     className="mt-6 space-y-4"
                   >
+                    {authMode === 'signup' && (
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="auth-full-name"
+                          className="block text-xs font-bold text-slate-700 dark:text-slate-300"
+                        >
+                          {t('auth.fullNameLabel')}
+                        </label>
+                        <div className="relative">
+                          <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                          <input
+                            id="auth-full-name"
+                            type="text"
+                            autoComplete="name"
+                            value={fullName}
+                            onChange={(event) => {
+                              setFullName(event.target.value);
+                              if (authError) setAuthError('');
+                            }}
+                            placeholder={t('auth.fullNamePlaceholder')}
+                            className="min-h-[50px] w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 text-sm font-semibold text-slate-900 outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 focus:border-[#14532D] focus:ring-2 focus:ring-emerald-700/15 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-emerald-500"
+                          />
+                        </div>
+                      </div>
+                    )}
                     <div className="space-y-1.5">
                       <label
                         htmlFor="auth-email"
@@ -626,8 +720,12 @@ export default function AuthPage() {
                       )}
                       <span>
                         {isSubmitting
-                          ? t('auth.signingIn')
-                          : t('auth.signIn')}
+                          ? authMode === 'signup'
+                            ? t('auth.signingUp')
+                            : t('auth.signingIn')
+                          : authMode === 'signup'
+                            ? t('auth.signUp')
+                            : t('auth.signIn')}
                       </span>
                       {!isSubmitting && <ArrowRight className="h-4 w-4" />}
                     </button>
