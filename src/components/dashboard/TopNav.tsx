@@ -9,6 +9,7 @@ import {
   ScanBarcode,
   Check,
   AlertCircle,
+  PackageSearch,
 } from 'lucide-react';
 import { useLanguage, LanguageCode } from '@/context/LanguageContext';
 import { useInventory } from '@/context/InventoryContext';
@@ -120,6 +121,22 @@ export function TopNav({
 
       {/* Right Actions */}
       <div className="flex items-center gap-1.5">
+        {/* Quick Stock Check Trigger */}
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic(15);
+            window.dispatchEvent(new CustomEvent('kirana-open-stock-check'));
+          }}
+          className="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-[#14532D] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors"
+          title={t('voice.stockCheckTitle') || 'Quick Stock Check (F2)'}
+        >
+          <PackageSearch className="w-3.5 h-3.5 stroke-[1.75px]" />
+          <span className="hidden sm:inline">
+            {t('voice.stockCheckShort') || 'Stock Check'}
+          </span>
+        </button>
+
         {/* Language Selector */}
         <div className="relative" ref={langDropdownRef}>
           <button

@@ -1,0 +1,34 @@
+appId: com.kiranaassist.desktop
+productName: KiranaAssist
+copyright: Copyright © 2026 KiranaAssist
+directories:
+  output: dist-desktop
+files:
+  - electron/**/*
+  - out/**/*
+  - package.json
+  - "!node_modules/**"
+asar: true
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  icon: electron/icon.png
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: KiranaAssist POS
+mac:
+  target:
+    - dmg
+  icon: electron/icon.png
+linux:
+  target:
+    - AppImage
+  icon: electron/icon.png

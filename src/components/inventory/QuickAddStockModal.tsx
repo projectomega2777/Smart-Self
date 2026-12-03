@@ -22,8 +22,16 @@ import { GrnService } from '@/lib/grn-service';
 import { triggerHaptic } from '@/lib/utils';
 import { UNIT_OPTIONS, normalizeUnitSafe } from '@/lib/categories';
 import { VoiceMicButton } from '@/components/voice/VoiceMicButton';
+import {
+  VoiceBillingBar,
+  type VoiceBillingFeedback,
+} from '@/components/voice/VoiceBillingBar';
 import { getSpeechLang } from '@/lib/voice/languages';
 import { parseSpokenQuantity } from '@/lib/voice/spoken-quantity';
+import {
+  parseVoiceBillingCommand,
+  matchVoiceCommandToStock,
+} from '@/lib/voice/billing-command';
 import {
   applyStockDelta,
   clampQuantity,
@@ -76,6 +84,7 @@ export function QuickAddStockModal({
   // Voice input state (the mic button owns listening; the form only receives
   // transcripts the shopkeeper explicitly accepted)
   const [voiceNote, setVoiceNote] = useState<string>('');
+  const [voiceFeedback, setVoiceFeedback] = useState<VoiceBillingFeedback | null>(null);
 
   // Submission state
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -114,6 +123,7 @@ export function QuickAddStockModal({
       setErrorMsg(null);
       setIsSubmitting(false);
       setVoiceNote('');
+      setVoiceFeedback(null);
       submittingRef.current = false;
 
       // Focus search input on open
@@ -156,6 +166,127 @@ export function QuickAddStockModal({
   const handlePresetQty = (delta: number) => {
     triggerHaptic(10);
     setQuantity((prev) => String(clampQuantity((parseFloat(prev) || 0) + delta)));
+  };
+
+  // Voice Quick Stock-In Handler
+  const handleVoiceStockCommand = async (transcript: string) => {
+    if (submittingRef.current) return;
+    setErrorMsg(null);
+
+    const command = parseVoiceBillingCommand(transcript);
+    if (!command) {
+      setVoiceFeedback({
+        type: 'error',
+        message:
+          t('voice.billingCommandNotUnderstood') ||
+          'Could not understand that command. Try saying e.g. "3 lit milk" or "2 kg atta".',
+        transcript,
+      });
+      return;
+    }
+
+    const resolution = matchVoiceCommandToStock(command, items, [], {
+      includeOutOfStock: true,
+    });
+
+    if (!resolution.bestMatch) {
+      setSelectedItem(null);
+      setSearchQuery(command.productQuery);
+      setQuantity(String(command.quantity));
+      if (command.unit) {
+        setUnit(normalizeUnitSafe(command.unit));
+      }
+      setVoiceFeedback({
+        type: 'warning',
+        message:
+          t('voice.stockNoMatch', { query: command.productQuery }) ||
+          `No stock item matched "${command.productQuery}". You can create a new product below.`,
+        transcript,
+      });
+      return;
+    }
+
+    const best = resolution.bestMatch;
+    const qtyToAdd = normalizeQuantity(best.quantity);
+    if (!Number.isFinite(qtyToAdd) || qtyToAdd <= 0) {
+      setVoiceFeedback({
+        type: 'error',
+        message: t('voice.quantityNotUnderstood'),
+        transcript,
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+    submittingRef.current = true;
+    try {
+      triggerHaptic(20);
+      const newStock = applyStockDelta(best.item.current_stock, qtyToAdd);
+      const updatedItem: InventoryItem = {
+        ...best.item,
+        current_stock: newStock,
+        updated_at: new Date().toISOString(),
+      };
+
+      const saved = await onUpdateItem(updatedItem);
+
+      await GrnService.recordManualStockMovement(
+        store.id,
+        best.item.id,
+        qtyToAdd,
+        `Voice Stock In: +${formatQuantity(qtyToAdd)} ${best.unit} for ${best.item.name}`,
+        currentUser?.id
+      );
+
+      setSelectedItem(saved);
+      setIsCreatingNew(false);
+      setSearchQuery(saved.name);
+      setIsDropdownOpen(false);
+      setUnit(normalizeUnitSafe(saved.unit));
+      setQuantity(String(qtyToAdd));
+      setCostPrice(saved.cost_price ? String(saved.cost_price) : '');
+      setSellingPrice(saved.selling_price ? String(saved.selling_price) : '');
+
+      toast.success({
+        messageKey: 'messages.stockUpdated',
+        params: { name: best.item.name, quantity: formatQuantity(qtyToAdd) },
+      });
+
+      setVoiceFeedback({
+        type: 'added',
+        message:
+          t('voice.stockAdded', {
+            item: best.item.name,
+            qty: formatQuantity(qtyToAdd),
+            unit: best.unit,
+            total: formatQuantity(newStock),
+          }) ||
+          `Added +${formatQuantity(qtyToAdd)} ${best.unit} to ${best.item.name} (Stock: ${formatQuantity(newStock)})`,
+        transcript,
+        alternatives: resolution.alternatives.map((alt) => ({
+          id: alt.item.id,
+          label: `${alt.item.name} (+${formatQuantity(alt.quantity)} ${alt.unit})`,
+          onSelect: () => {
+            handleSelectProduct(alt.item);
+            setQuantity(String(alt.quantity));
+            setUnit(normalizeUnitSafe(alt.unit));
+          },
+        })),
+      });
+    } catch (err: unknown) {
+      console.error('Voice stock-in failed:', err);
+      setVoiceFeedback({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Failed to update stock. Please try again.',
+        transcript,
+      });
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
   };
 
   // Submit Handler
@@ -300,6 +431,18 @@ export function QuickAddStockModal({
               <span>{errorMsg}</span>
             </div>
           )}
+
+          {/* ─── Voice Quick Stock-In ─────────────────────────────────────── */}
+          <VoiceBillingBar
+            onCommand={handleVoiceStockCommand}
+            feedback={voiceFeedback}
+            disabled={isSubmitting}
+            title={t('voice.stockTitle') || 'Voice Quick Stock-In'}
+            placeholder={
+              t('voice.stockPlaceholder') ||
+              'e.g. "3 lit milk", "3 lit dudh", "5 kg atta"'
+            }
+          />
 
           {/* ─── 1. Essential Field: Product Selection ────────────────────── */}
           <div className="space-y-1 relative" ref={dropdownRef}>

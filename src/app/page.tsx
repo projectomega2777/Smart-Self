@@ -35,6 +35,7 @@ import {
   PromoBanner,
   BillingModal,
 } from '@/components/dashboard';
+import { MobileHomeCockpit } from '@/components/mobile/MobileHomeCockpit';
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -50,6 +51,9 @@ export default function DashboardPage() {
     deleteItem,
     urgentExpiryCount,
     lowStockCount,
+    isSyncing,
+    syncStatus,
+    syncNow,
   } = useInventory();
 
   // ─── View mode: 'dashboard' (cockpit) vs 'inventory' (full ledger) ───────
@@ -131,7 +135,7 @@ export default function DashboardPage() {
     router.push('/scan');
   }, [router]);
 
-  // F1 keyboard shortcut for POS billing
+  // F1 keyboard shortcut & Desktop IPC trigger for POS billing
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'F1') {
@@ -139,8 +143,18 @@ export default function DashboardPage() {
         setIsBillingOpen(true);
       }
     }
+    function handleOpenBillingEvent() {
+      setIsBillingOpen(true);
+    }
     document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('kirana-open-billing', handleOpenBillingEvent);
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('bill') === '1') {
+      setIsBillingOpen(true);
+    }
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('kirana-open-billing', handleOpenBillingEvent);
+    };
   }, []);
 
   const storeHeading = currentStore.name || 'Store';
@@ -176,9 +190,9 @@ export default function DashboardPage() {
         />
 
         {/* Content Body */}
-        <main className="flex-1 p-3 sm:p-5 lg:p-6 pb-20 lg:pb-8 overflow-y-auto">
-          {/* Store Cockpit Bar */}
-          <div className="max-w-7xl mx-auto mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+        <main className="flex-1 p-3 sm:p-5 lg:p-6 pb-24 lg:pb-8 overflow-y-auto">
+          {/* Store Cockpit Bar (Desktop & Inventory Switcher) */}
+          <div className="max-w-7xl mx-auto mb-4 hidden md:flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-lg font-semibold text-[#1E293B] dark:text-white tracking-tight">
@@ -191,10 +205,31 @@ export default function DashboardPage() {
               <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5 flex items-center gap-2">
                 <span>{todayFormatted}</span>
                 <span>·</span>
-                <span className="inline-flex items-center gap-1 text-[#14532D] dark:text-emerald-400">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#14532D] dark:bg-emerald-400" />
-                  Live Sync
-                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic(15);
+                    void syncNow();
+                  }}
+                  disabled={isSyncing}
+                  title="Sync across Mobile, PC & Web"
+                  className="inline-flex items-center gap-1.5 text-[#14532D] dark:text-emerald-400 hover:underline disabled:opacity-60"
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      isSyncing
+                        ? 'bg-amber-500 animate-ping'
+                        : !syncStatus.isOnline
+                        ? 'bg-amber-500'
+                        : 'bg-[#14532D] dark:bg-emerald-400'
+                    }`}
+                  />
+                  {isSyncing
+                    ? t('mobile.syncing')
+                    : syncStatus.pendingCount > 0
+                    ? `${syncStatus.pendingCount} ${t('mobile.pendingSync')}`
+                    : t('nav.liveSync')}
+                </button>
               </p>
             </div>
 
@@ -251,44 +286,61 @@ export default function DashboardPage() {
           </div>
 
           {activeTab === 'dashboard' ? (
-            /* ═══════ STORE COCKPIT OVERVIEW ═══════ */
-            <div className="max-w-7xl mx-auto space-y-4">
-              {/* Row 1: KPI Cards */}
-              <KpiCards
-                loading={loading}
-                onClickLowStock={() => {
-                  setAlertFilter('low-stock');
-                  setActiveTab('inventory');
-                }}
-              />
-
-              {/* Row 2: Sales Ledger Trend (2 cols) + Recent Activity Log (1 col) */}
-              <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-                <div className="xl:col-span-2">
-                  <SalesChart loading={loading} />
-                </div>
-                <div className="xl:col-span-1">
-                  <RecentActivity loading={loading} />
-                </div>
+            <>
+              {/* ═══════ MOBILE SHOPKEEPER COCKPIT (< md) ═══════ */}
+              <div className="md:hidden">
+                <MobileHomeCockpit
+                  loading={loading}
+                  onOpenBilling={() => setIsBillingOpen(true)}
+                  onOpenAddItem={handleOpenAddModal}
+                  onOpenScanner={handleOpenScanner}
+                  onOpenInventory={(filter, search) => {
+                    if (filter) setAlertFilter(filter);
+                    if (search !== undefined) setSearchQuery(search);
+                    setActiveTab('inventory');
+                  }}
+                />
               </div>
 
-              {/* Row 3: Stock Alerts + Quick Actions + Expiry Clearance Radar */}
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                <StockAlerts
+              {/* ═══════ DESKTOP STORE COCKPIT OVERVIEW (md+) ═══════ */}
+              <div className="hidden md:block max-w-7xl mx-auto space-y-4">
+                {/* Row 1: KPI Cards */}
+                <KpiCards
                   loading={loading}
-                  onViewAll={() => {
+                  onClickLowStock={() => {
                     setAlertFilter('low-stock');
                     setActiveTab('inventory');
                   }}
                 />
-                <QuickActions
-                  onOpenBilling={() => setIsBillingOpen(true)}
-                  onOpenAddItem={handleOpenAddModal}
-                  onOpenScanner={handleOpenScanner}
-                />
-                <PromoBanner />
+
+                {/* Row 2: Sales Ledger Trend (2 cols) + Recent Activity Log (1 col) */}
+                <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+                  <div className="xl:col-span-2">
+                    <SalesChart loading={loading} />
+                  </div>
+                  <div className="xl:col-span-1">
+                    <RecentActivity loading={loading} />
+                  </div>
+                </div>
+
+                {/* Row 3: Stock Alerts + Quick Actions + Expiry Clearance Radar */}
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  <StockAlerts
+                    loading={loading}
+                    onViewAll={() => {
+                      setAlertFilter('low-stock');
+                      setActiveTab('inventory');
+                    }}
+                  />
+                  <QuickActions
+                    onOpenBilling={() => setIsBillingOpen(true)}
+                    onOpenAddItem={handleOpenAddModal}
+                    onOpenScanner={handleOpenScanner}
+                  />
+                  <PromoBanner />
+                </div>
               </div>
-            </div>
+            </>
           ) : (
             /* ═══════ FULL INVENTORY STOCK LEDGER ═══════ */
             <div className="max-w-7xl mx-auto space-y-3.5">
@@ -308,14 +360,27 @@ export default function DashboardPage() {
                     {items.length} {t('inventory.totalItems')} • {urgentExpiryCount + lowStockCount} {t('dashboard.actionRequired')}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleOpenAddModal}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#14532D] hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors"
-                >
-                  <Plus className="w-4 h-4" />
-                  {t('header.addItem')}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic(15);
+                      setActiveTab('dashboard');
+                    }}
+                    className="md:hidden inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-semibold transition-colors"
+                  >
+                    <LayoutDashboard className="w-4 h-4" />
+                    {t('nav.home')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenAddModal}
+                    className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#14532D] hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors"
+                  >
+                    <Plus className="w-4 h-4" />
+                    {t('header.addItem')}
+                  </button>
+                </div>
               </div>
 
               {/* Urgent Alerts Banner */}

@@ -194,6 +194,25 @@ export function ItemCard({
         </div>
       )}
 
+      {/* Visual Stock Level Bar */}
+      {(() => {
+        const threshold = Math.max(1, item.min_stock_threshold || 5);
+        const pct = Math.min(100, Math.max(4, Math.round((item.current_stock / (threshold * 3)) * 100)));
+        const barColor = isOutOfStock
+          ? 'bg-red-500'
+          : isLowStock
+          ? 'bg-amber-500'
+          : 'bg-emerald-600 dark:bg-emerald-500';
+        return (
+          <div className="mb-2.5 h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${barColor}`}
+              style={{ width: isOutOfStock ? '4%' : `${pct}%` }}
+            />
+          </div>
+        );
+      })()}
+
       {/* Bottom Bar: Stock Stepper (48px targets) & Actions */}
       <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
         {/* Stock Stepper */}

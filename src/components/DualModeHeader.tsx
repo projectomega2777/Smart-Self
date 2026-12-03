@@ -12,6 +12,7 @@ import {
   LogIn,
   Check,
   Languages,
+  PackageSearch,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useInventory } from '@/context/InventoryContext';
@@ -126,8 +127,23 @@ export function DualModeHeader() {
           )}
         </div>
 
-        {/* Right: Language, Real-time Sync Indicator & Auth Profile */}
+        {/* Right: Stock Check, Language, Real-time Sync Indicator & Auth Profile */}
         <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic(15);
+              window.dispatchEvent(new CustomEvent('kirana-open-stock-check'));
+            }}
+            className="min-h-[34px] flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-[11px] transition-colors active:scale-95"
+            title={t('voice.stockCheckTitle') || 'Quick Stock Check (F2)'}
+          >
+            <PackageSearch className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">
+              {t('voice.stockCheckShort') || 'Stock Check'}
+            </span>
+          </button>
+
           {/* Language selector — persisted by LanguageContext */}
           <div
             className="hidden items-center gap-0.5 rounded-xl border border-slate-700 bg-slate-800 p-0.5 sm:flex"

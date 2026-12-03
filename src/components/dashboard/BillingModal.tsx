@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   X,
   Receipt,
@@ -14,7 +14,9 @@ import {
   Layers,
   Tag,
   Edit3,
+  Printer,
 } from 'lucide-react';
+import { printPosReceipt } from '@/lib/desktop-bridge';
 import { useLanguage } from '@/context/LanguageContext';
 import { useInventory } from '@/context/InventoryContext';
 import { useToast } from '@/context/ToastContext';
@@ -33,6 +35,15 @@ import {
 } from '@/lib/types';
 import { BaseUnit } from '@/lib/units';
 import { DEFAULT_STORE_POLICY } from '@/lib/pricing-engine';
+import {
+  VoiceBillingBar,
+  type VoiceBillingFeedback,
+} from '@/components/voice/VoiceBillingBar';
+import {
+  parseVoiceBillingCommand,
+  matchVoiceCommandToStock,
+  type BillingStockMatch,
+} from '@/lib/voice/billing-command';
 
 interface BillingModalProps {
   isOpen: boolean;
@@ -98,6 +109,8 @@ export function BillingModal({ isOpen, onClose }: BillingModalProps) {
   const [lineItems, setLineItems] = useState<BillingLineItem[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [voiceFeedback, setVoiceFeedback] = useState<VoiceBillingFeedback | null>(null);
+  const pendingVoiceSelectionRef = useRef<{ unit: string; quantity: number } | null>(null);
 
   // Phase 4: Pricing tiers, policies, and manual override states
   const [tiers, setTiers] = useState<ProductPriceTier[]>([]);
@@ -124,12 +137,23 @@ export function BillingModal({ isOpen, onClose }: BillingModalProps) {
     return getCompatibleUnits(selectedItem);
   }, [selectedItem]);
 
-  // When selected item changes, reset unit and overrides
+  // When selected item changes, reset unit and overrides (unless pre-filled by voice)
   useEffect(() => {
     if (selectedItem) {
+      const pending = pendingVoiceSelectionRef.current;
+      pendingVoiceSelectionRef.current = null;
       const defaultUnit = selectedItem.sale_unit || selectedItem.unit || 'pcs';
-      setSelectedUnit(defaultUnit);
-      setQuantity(1);
+      const units = getCompatibleUnits(selectedItem);
+      if (pending && units.includes(pending.unit)) {
+        setSelectedUnit(pending.unit);
+        setQuantity(pending.quantity);
+      } else if (pending) {
+        setSelectedUnit(defaultUnit);
+        setQuantity(pending.quantity);
+      } else {
+        setSelectedUnit(defaultUnit);
+        setQuantity(1);
+      }
       setErrorBanner(null);
       setEnableOverride(false);
       setOverridePrice('');
@@ -272,6 +296,195 @@ export function BillingModal({ isOpen, onClose }: BillingModalProps) {
     setLineItems((prev) => prev.filter((li) => li.id !== id));
   };
 
+  const buildLineItemFromMatch = (
+    match: BillingStockMatch
+  ): { lineItem: BillingLineItem } | { error: string } => {
+    try {
+      const calc = SalesService.calculateLineTotal(
+        match.quantity,
+        match.unit,
+        match.item,
+        {
+          tiers,
+          policy,
+          userRole: user?.role || 'cashier',
+        }
+      );
+
+      const stockFactor =
+        match.item.stock_unit_factor ??
+        (match.item.unit === 'kg' || match.item.unit === 'L' ? 1000 : 1);
+      const stockBase =
+        typeof match.item.current_stock_base === 'number'
+          ? match.item.current_stock_base
+          : Math.round(Number(match.item.current_stock || 0) * stockFactor * 1000) / 1000;
+      const alreadyInCartBase = lineItems
+        .filter((li) => li.itemId === match.item.id)
+        .reduce((sum, li) => sum + (li.quantityBase || 0), 0);
+      const remainingBase = Math.max(0, stockBase - alreadyInCartBase);
+
+      if (calc.quantityBase > remainingBase) {
+        return {
+          error:
+            t('voice.billingInsufficientStock', {
+              item: match.item.name,
+              requested: `${formatQuantity(match.quantity)} ${getUnitLabel(match.unit)}`,
+              available: `${formatQuantity(match.availableInUnit)} ${getUnitLabel(match.unit)}`,
+            }) ||
+            `Insufficient stock for ${match.item.name}: requested ${formatQuantity(match.quantity)} ${getUnitLabel(match.unit)}, available ${formatQuantity(match.availableInUnit)} ${getUnitLabel(match.unit)}.`,
+        };
+      }
+
+      return {
+        lineItem: {
+          id: createUuid(),
+          itemId: match.item.id,
+          name: match.item.name,
+          quantity: match.quantity,
+          unit: match.unit,
+          unitFactor: calc.unitFactor,
+          baseUnit: calc.baseUnit,
+          quantityBase: calc.quantityBase,
+          stockUnit: calc.stockUnit,
+          stockUnitFactor: calc.stockUnitFactor,
+          stockDelta: calc.stockDelta,
+          saleUnit: calc.saleUnit,
+          saleUnitFactor: calc.saleUnitFactor,
+          unitPrice: calc.unitPrice,
+          originalPrice: calc.originalPrice,
+          discount: calc.discount,
+          total: calc.total,
+          savings: calc.savings,
+          appliedPriceType: calc.appliedPriceType,
+          priceTierId: calc.priceTierId,
+          tierName: calc.tierName,
+          overrideReason: calc.overrideReason,
+          overrideBy: calc.overrideBy,
+          marginPercent: calc.marginPercent,
+        },
+      };
+    } catch (err: unknown) {
+      return {
+        error: err instanceof Error ? err.message : 'Unable to calculate price for matched item.',
+      };
+    }
+  };
+
+  const applyAlternativeMatch = (
+    replaceLineId: string,
+    alt: BillingStockMatch,
+    transcript: string
+  ) => {
+    const res = buildLineItemFromMatch(alt);
+    if ('error' in res) {
+      pendingVoiceSelectionRef.current = { unit: alt.unit, quantity: alt.quantity };
+      setSelectedItemId(alt.item.id);
+      setVoiceFeedback({
+        type: 'warning',
+        message: res.error,
+        transcript,
+      });
+      return;
+    }
+
+    triggerHaptic(15);
+    setLineItems((prev) =>
+      prev.map((li) => (li.id === replaceLineId ? res.lineItem : li))
+    );
+    setVoiceFeedback({
+      type: 'added',
+      message:
+        t('voice.billingAdded', {
+          item: alt.item.name,
+          qty: formatQuantity(alt.quantity),
+          unit: getUnitLabel(alt.unit),
+        }) || `Added ${alt.item.name} — Qty: ${formatQuantity(alt.quantity)} ${getUnitLabel(alt.unit)}`,
+      transcript,
+      onUndo: () => {
+        removeLineItem(res.lineItem.id);
+        setVoiceFeedback(null);
+      },
+    });
+  };
+
+  const handleVoiceCommand = (transcript: string) => {
+    const command = parseVoiceBillingCommand(transcript);
+    if (!command) {
+      setVoiceFeedback({
+        type: 'error',
+        message:
+          t('voice.billingCommandNotUnderstood') ||
+          `Could not understand "${transcript}". Try saying e.g. "3 lit milk" or "2 kg atta".`,
+        transcript,
+      });
+      return;
+    }
+
+    const resolution = matchVoiceCommandToStock(command, items, lineItems);
+    if (!resolution.bestMatch) {
+      setVoiceFeedback({
+        type: 'error',
+        message:
+          t('voice.billingNoStockMatch', { query: command.productQuery }) ||
+          `No in-stock item matched "${command.productQuery}".`,
+        transcript,
+      });
+      return;
+    }
+
+    const best = resolution.bestMatch;
+    const built = buildLineItemFromMatch(best);
+
+    if ('error' in built) {
+      pendingVoiceSelectionRef.current = {
+        unit: best.unit,
+        quantity: best.quantity,
+      };
+      setSelectedItemId(best.item.id);
+      setVoiceFeedback({
+        type: 'warning',
+        message: built.error,
+        transcript,
+        alternatives: resolution.alternatives.map((alt) => ({
+          id: alt.item.id,
+          label: `${alt.item.name} (${formatQuantity(alt.quantity)} ${getUnitLabel(alt.unit)})`,
+          onSelect: () => {
+            pendingVoiceSelectionRef.current = {
+              unit: alt.unit,
+              quantity: alt.quantity,
+            };
+            setSelectedItemId(alt.item.id);
+          },
+        })),
+      });
+      return;
+    }
+
+    triggerHaptic(15);
+    setErrorBanner(null);
+    setLineItems((prev) => [...prev, built.lineItem]);
+    setVoiceFeedback({
+      type: 'added',
+      message:
+        t('voice.billingAdded', {
+          item: best.item.name,
+          qty: formatQuantity(best.quantity),
+          unit: getUnitLabel(best.unit),
+        }) ||
+        `Added ${best.item.name} — Qty: ${formatQuantity(best.quantity)} ${getUnitLabel(best.unit)}`,
+      transcript,
+      onUndo: () => {
+        removeLineItem(built.lineItem.id);
+        setVoiceFeedback(null);
+      },
+      alternatives: resolution.alternatives.map((alt) => ({
+        id: alt.item.id,
+        label: `${alt.item.name} × ${formatQuantity(alt.quantity)}`,
+        onSelect: () => applyAlternativeMatch(built.lineItem.id, alt, transcript),
+      })),
+    });
+  };
+
   const completeSale = async () => {
     if (lineItems.length === 0 || isProcessing) return;
     setIsProcessing(true);
@@ -323,6 +536,7 @@ export function BillingModal({ isOpen, onClose }: BillingModalProps) {
       setLineItems([]);
       setSelectedItemId('');
       setQuantity(1);
+      setVoiceFeedback(null);
       onClose();
     } catch (error: any) {
       console.error('Sale failed:', error);
@@ -376,6 +590,13 @@ export function BillingModal({ isOpen, onClose }: BillingModalProps) {
               <span>{errorBanner}</span>
             </div>
           )}
+
+          {/* Voice Quick Bill */}
+          <VoiceBillingBar
+            onCommand={handleVoiceCommand}
+            feedback={voiceFeedback}
+            disabled={isProcessing}
+          />
 
           {/* Select Product */}
           <div>
@@ -736,17 +957,32 @@ export function BillingModal({ isOpen, onClose }: BillingModalProps) {
               {formatCurrency(billTotal)}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={completeSale}
-            disabled={lineItems.length === 0 || isProcessing}
-            className="w-full h-10 rounded-lg bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] shadow-2xs"
-          >
-            <Check className="w-4 h-4 stroke-[2px]" />
-            <span>
-              {isProcessing ? 'Processing…' : `Record & Issue Receipt (${formatCurrency(billTotal)})`}
-            </span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic(10);
+                void printPosReceipt();
+              }}
+              disabled={lineItems.length === 0}
+              title="Print Receipt (Ctrl+P)"
+              className="h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98]"
+            >
+              <Printer className="w-4 h-4 stroke-[1.75px]" />
+              <span className="hidden sm:inline">Print</span>
+            </button>
+            <button
+              type="button"
+              onClick={completeSale}
+              disabled={lineItems.length === 0 || isProcessing}
+              className="flex-1 h-10 rounded-lg bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] shadow-2xs"
+            >
+              <Check className="w-4 h-4 stroke-[2px]" />
+              <span>
+                {isProcessing ? 'Processing…' : `Record & Issue Receipt (${formatCurrency(billTotal)})`}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

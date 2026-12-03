@@ -1,18 +1,57 @@
 'use client';
 
-import React, { useEffect } from 'react';
-import { usePathname } from 'next/navigation';
+import React, { useEffect, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { useInventory } from '@/context/InventoryContext';
 import { DualModeHeader } from './DualModeHeader';
 import { Navigation } from './Navigation';
 import { PwaInstallPrompt } from './PwaInstallPrompt';
 import { AuthGate } from './AuthGate';
+import { QuickStockCheckModal } from './inventory/QuickStockCheckModal';
 import { setupBackButtonHandler, onAppStateChange, isNativePlatform } from '@/lib/capacitor-bridge';
+import { getDesktopBridge } from '@/lib/desktop-bridge';
 
 export function ClientShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { urgentExpiryCount, lowStockCount } = useInventory();
   const totalUrgent = urgentExpiryCount + lowStockCount;
+  const [showStockCheck, setShowStockCheck] = useState(false);
+
+  // Global Quick Stock Check event & F2 shortcut across web, mobile, and desktop
+  useEffect(() => {
+    const openHandler = () => setShowStockCheck(true);
+    const keyHandler = (e: KeyboardEvent) => {
+      if (e.key === 'F2') {
+        e.preventDefault();
+        setShowStockCheck((prev) => !prev);
+      }
+    };
+    window.addEventListener('kirana-open-stock-check', openHandler);
+    window.addEventListener('keydown', keyHandler);
+    return () => {
+      window.removeEventListener('kirana-open-stock-check', openHandler);
+      window.removeEventListener('keydown', keyHandler);
+    };
+  }, []);
+
+  // PC Desktop application menu & keyboard shortcut bridge
+  useEffect(() => {
+    const bridge = getDesktopBridge();
+    if (!bridge?.onShortcut) return;
+    return bridge.onShortcut((action) => {
+      if (action.startsWith('navigate:')) {
+        const target = action.slice('navigate:'.length);
+        router.push(target);
+      } else if (action === 'new-bill') {
+        if (pathname !== '/') {
+          router.push('/?bill=1');
+        } else {
+          window.dispatchEvent(new CustomEvent('kirana-open-billing'));
+        }
+      }
+    });
+  }, [pathname, router]);
 
   const isPortal =
     pathname.startsWith('/portal') || pathname.startsWith('/members');
@@ -51,6 +90,10 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
         <div className="flex-1">
           <AuthGate>{children}</AuthGate>
         </div>
+        <QuickStockCheckModal
+          isOpen={showStockCheck}
+          onClose={() => setShowStockCheck(false)}
+        />
       </div>
     );
   }
@@ -58,8 +101,15 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   // Main Dashboard has its dedicated high-fidelity layout with sidebar and topnav
   if (pathname === '/') {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] text-[#1E293B]">
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-[#1E293B] dark:text-slate-100">
         <AuthGate>{children}</AuthGate>
+        <div className="md:hidden">
+          <Navigation urgentCount={totalUrgent} />
+        </div>
+        <QuickStockCheckModal
+          isOpen={showStockCheck}
+          onClose={() => setShowStockCheck(false)}
+        />
       </div>
     );
   }
@@ -86,6 +136,11 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
       <div className="md:hidden">
         <Navigation urgentCount={totalUrgent} />
       </div>
+
+      <QuickStockCheckModal
+        isOpen={showStockCheck}
+        onClose={() => setShowStockCheck(false)}
+      />
     </div>
   );
 }

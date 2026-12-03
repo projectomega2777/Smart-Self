@@ -13,6 +13,8 @@ import { StorageService } from '@/lib/storage';
 import { calculateDaysUntilExpiry } from '@/lib/utils';
 import { applyStockDelta, formatQuantity } from '@/lib/quantity';
 import { syncEngine } from '@/lib/sync-engine';
+import { mutationQueue, SyncStatus } from '@/lib/mutation-queue';
+import { onNetworkChange } from '@/lib/capacitor-bridge';
 import { isInventoryDuplicateError } from '@/lib/inventory-duplicates';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
@@ -35,6 +37,9 @@ interface InventoryContextType {
   lowStockCount: number;
   lastSyncTime: number;
   syncPulse: boolean;
+  isSyncing: boolean;
+  syncStatus: SyncStatus;
+  syncNow: () => Promise<void>;
   notificationPreferences: {
     expiry: boolean;
     lowStock: boolean;
@@ -50,6 +55,10 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [lastSyncTime, setLastSyncTime] = useState<number>(Date.now());
   const [syncPulse, setSyncPulse] = useState<boolean>(false);
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(() =>
+    mutationQueue.getStatus()
+  );
   const [notificationPreferences, setNotificationPreferences] = useState<
     {
       expiry: boolean;
@@ -99,6 +108,62 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
 
     return () => unsubscribe();
   }, [refreshItems]);
+
+  const syncNow = useCallback(async () => {
+    if (isSyncing) return;
+    setIsSyncing(true);
+    try {
+      await mutationQueue.processQueue();
+      await refreshItems();
+      setLastSyncTime(Date.now());
+      setSyncPulse(true);
+      setTimeout(() => setSyncPulse(false), 2000);
+    } finally {
+      setIsSyncing(false);
+    }
+  }, [isSyncing, refreshItems]);
+
+  // Subscribe to offline mutation queue status, Supabase Realtime cloud sync,
+  // mobile app resume, window focus, and network reconnect events.
+  useEffect(() => {
+    const unsubQueue = mutationQueue.onStatusChange((status) => {
+      setSyncStatus(status);
+    });
+
+    const unsubCloud = syncEngine.connectCloudSync(currentStore.id, () => {
+      setLastSyncTime(Date.now());
+      setSyncPulse(true);
+      setTimeout(() => setSyncPulse(false), 2000);
+      void refreshItems();
+    });
+
+    let lastAutoSync = 0;
+    const handleAutoSync = () => {
+      const now = Date.now();
+      if (now - lastAutoSync < 8000) return;
+      lastAutoSync = now;
+      void syncNow();
+    };
+
+    const handleResume = () => handleAutoSync();
+    const handleFocus = () => handleAutoSync();
+
+    window.addEventListener('kirana-app-resume', handleResume);
+    window.addEventListener('focus', handleFocus);
+    const unsubNetwork = onNetworkChange((state) => {
+      if (state.connected) {
+        handleAutoSync();
+      }
+    });
+
+    return () => {
+      unsubQueue();
+      unsubCloud();
+      unsubNetwork();
+      window.removeEventListener('kirana-app-resume', handleResume);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [currentStore.id, refreshItems, syncNow]);
 
   // Filter items for current active store branch
   const items = useMemo(() => {
@@ -336,6 +401,9 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
         lowStockCount,
         lastSyncTime,
         syncPulse,
+        isSyncing,
+        syncStatus,
+        syncNow,
         notificationPreferences,
       }}
     >

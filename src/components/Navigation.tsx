@@ -3,7 +3,13 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutGrid, Camera, MessageSquare, Settings } from 'lucide-react';
+import {
+  LayoutDashboard,
+  Package,
+  ScanBarcode,
+  MessageSquare,
+  Settings,
+} from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { triggerHaptic } from '@/lib/utils';
 
@@ -15,80 +21,138 @@ export function Navigation({ urgentCount = 0 }: NavigationProps) {
   const pathname = usePathname();
   const { t } = useLanguage();
 
-  const navItems = [
-    {
-      label: t('nav.inventory'),
-      sublabel: t('nav.inventorySub'),
-      href: '/',
-      icon: LayoutGrid,
-      badge: urgentCount > 0 ? urgentCount : null,
-      badgeColor: 'bg-red-600',
-    },
-    {
-      label: t('nav.scan'),
-      sublabel: t('nav.scanSub'),
-      href: '/scan',
-      icon: Camera,
-      highlight: true,
-    },
-    {
-      label: t('nav.deals'),
-      sublabel: t('nav.dealsSub'),
-      href: '/deal-generator',
-      icon: MessageSquare,
-      badgeColor: 'bg-emerald-600',
-    },
-    {
-      label: t('nav.settings'),
-      sublabel: t('nav.settingsSub'),
-      href: '/settings',
-      icon: Settings,
-    },
-  ];
+  const isHome = pathname === '/' || pathname === '/mobile';
+  const isStock = pathname.startsWith('/inventory');
+  const isScan = pathname.startsWith('/scan') || pathname.startsWith('/mobile/scan');
+  const isDeals =
+    pathname.startsWith('/deal-generator') || pathname.startsWith('/mobile/deals');
+  const isSettings = pathname.startsWith('/settings');
+
+  const sideItemClass = (active: boolean) =>
+    `flex flex-col items-center justify-center min-h-[52px] rounded-xl transition-all relative select-none active:scale-95 px-1 ${
+      active
+        ? 'text-[#14532D] dark:text-emerald-400 font-semibold'
+        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium'
+    }`;
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)]"
+      className="fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] pb-[env(safe-area-inset-bottom)]"
       role="navigation"
       aria-label="Bottom Navigation"
     >
-      <div className="max-w-md mx-auto grid grid-cols-4 px-2 py-1.5">
-        {navItems.map((item) => {
-          const isActive = pathname === item.href;
-          const Icon = item.icon;
+      <div className="max-w-lg mx-auto grid grid-cols-5 items-end px-2 pt-1.5 pb-1.5">
+        {/* 1. Home / Cockpit */}
+        <Link
+          href="/"
+          onClick={() => triggerHaptic(15)}
+          className={sideItemClass(isHome)}
+        >
+          <div
+            className={`px-3 py-1 rounded-full transition-colors ${
+              isHome ? 'bg-emerald-100/90 dark:bg-emerald-950/80' : ''
+            }`}
+          >
+            <LayoutDashboard
+              className={`w-5 h-5 ${isHome ? 'stroke-[2.3px]' : 'stroke-[1.75px]'}`}
+            />
+          </div>
+          <span className="text-[11px] leading-tight mt-0.5 truncate max-w-[64px]">
+            {t('nav.home')}
+          </span>
+        </Link>
 
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => triggerHaptic(15)}
-              className={`flex flex-col items-center justify-center min-h-[52px] rounded-xl transition-all relative select-none active:scale-95 ${
-                isActive
-                  ? 'text-emerald-800 dark:text-emerald-400 font-medium bg-emerald-50/80 dark:bg-emerald-950/60'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium'
-              }`}
-            >
-              <div className="relative">
-                <Icon
-                  className={`w-5 h-5 ${
-                    isActive ? 'stroke-[2.5px] scale-105' : 'stroke-[1.8px]'
-                  }`}
-                />
-                {item.badge && (
-                  <span className="absolute -top-1 -right-2.5 min-w-[18px] h-[18px] bg-red-600 text-white text-[10px] font-black rounded-full flex items-center justify-center px-1 shadow-sm">
-                    {item.badge}
-                  </span>
-                )}
-              </div>
-              <span className="text-[14px] font-medium leading-[1.4] mt-1 truncate max-w-[80px]">
-                {item.label}
+        {/* 2. Stock / Inventory */}
+        <Link
+          href="/inventory"
+          onClick={() => triggerHaptic(15)}
+          className={sideItemClass(isStock)}
+        >
+          <div
+            className={`relative px-3 py-1 rounded-full transition-colors ${
+              isStock ? 'bg-emerald-100/90 dark:bg-emerald-950/80' : ''
+            }`}
+          >
+            <Package
+              className={`w-5 h-5 ${isStock ? 'stroke-[2.3px]' : 'stroke-[1.75px]'}`}
+            />
+            {urgentCount > 0 && (
+              <span className="absolute -top-0.5 right-1 min-w-[17px] h-[17px] bg-red-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1 shadow-sm ring-2 ring-white dark:ring-slate-900">
+                {urgentCount > 99 ? '99+' : urgentCount}
               </span>
-              <span className="text-[13px] text-slate-500 dark:text-slate-400 font-medium leading-[1.35]">
-                {item.sublabel}
-              </span>
-            </Link>
-          );
-        })}
+            )}
+          </div>
+          <span className="text-[11px] leading-tight mt-0.5 truncate max-w-[64px]">
+            {t('nav.inventorySub')}
+          </span>
+        </Link>
+
+        {/* 3. Center Elevated Scan / Quick POS FAB */}
+        <Link
+          href="/scan"
+          onClick={() => triggerHaptic(20)}
+          aria-label={t('nav.scan')}
+          className="flex flex-col items-center justify-center select-none active:scale-95 -mt-5"
+        >
+          <div
+            className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-lg transition-transform ring-4 ring-white dark:ring-slate-900 ${
+              isScan
+                ? 'bg-emerald-600 text-white scale-105 shadow-emerald-600/40'
+                : 'bg-gradient-to-br from-[#14532D] to-emerald-600 text-white shadow-emerald-900/30'
+            }`}
+          >
+            <ScanBarcode className="w-6 h-6 stroke-[2.2px]" />
+          </div>
+          <span
+            className={`text-[11px] leading-tight mt-1 font-semibold truncate max-w-[64px] ${
+              isScan
+                ? 'text-[#14532D] dark:text-emerald-400'
+                : 'text-slate-700 dark:text-slate-300'
+            }`}
+          >
+            {t('nav.scanSub')}
+          </span>
+        </Link>
+
+        {/* 4. WhatsApp Deals */}
+        <Link
+          href="/deal-generator"
+          onClick={() => triggerHaptic(15)}
+          className={sideItemClass(isDeals)}
+        >
+          <div
+            className={`px-3 py-1 rounded-full transition-colors ${
+              isDeals ? 'bg-emerald-100/90 dark:bg-emerald-950/80' : ''
+            }`}
+          >
+            <MessageSquare
+              className={`w-5 h-5 ${isDeals ? 'stroke-[2.3px]' : 'stroke-[1.75px]'}`}
+            />
+          </div>
+          <span className="text-[11px] leading-tight mt-0.5 truncate max-w-[64px]">
+            {t('nav.dealsShort')}
+          </span>
+        </Link>
+
+        {/* 5. Settings */}
+        <Link
+          href="/settings"
+          onClick={() => triggerHaptic(15)}
+          className={sideItemClass(isSettings)}
+        >
+          <div
+            className={`px-3 py-1 rounded-full transition-colors ${
+              isSettings ? 'bg-emerald-100/90 dark:bg-emerald-950/80' : ''
+            }`}
+          >
+            <Settings
+              className={`w-5 h-5 ${isSettings ? 'stroke-[2.3px]' : 'stroke-[1.75px]'}`}
+            />
+          </div>
+          <span className="text-[11px] leading-tight mt-0.5 truncate max-w-[64px]">
+            {t('nav.settings')}
+          </span>
+        </Link>
       </div>
     </nav>
   );

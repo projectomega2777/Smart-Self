@@ -1,0 +1,705 @@
+/**
+ * Voice Billing Command Parser & Stock Matcher
+ *
+ * Pure domain module (zero React/storage dependencies) that parses a spoken
+ * billing command such as:
+ *   "3 lit milk"
+ *   "3 lit duudh"
+ *   "do kilo aata"
+ *   "500 g sugar"
+ *   "तीन लीटर दूध"
+ * into a structured command and selects the most appropriate / closest
+ * matching in-stock InventoryItem with the right billing quantity & unit.
+ */
+
+import type { InventoryItem } from '../types.ts';
+import type { BaseUnit, Dimension } from '../units.ts';
+import {
+  detectUnit,
+  parseSpokenQuantity,
+} from './spoken-quantity.ts';
+
+export interface ParsedBillingCommand {
+  rawTranscript: string;
+  productQuery: string;
+  quantity: number;
+  unit?: string;
+  hasExplicitQuantity: boolean;
+}
+
+export interface InferredPackInfo {
+  dimension: Dimension;
+  baseUnit: BaseUnit;
+  packSizeBase: number;
+  isBulk: boolean;
+}
+
+export interface BillingStockMatch {
+  item: InventoryItem;
+  /** Quantity in `unit` to add to the bill. */
+  quantity: number;
+  /** Billing unit (e.g. 'pack', 'pcs', 'L', 'ml', 'kg', 'g'). */
+  unit: string;
+  /** Quantity in item's canonical base units (g / ml / pcs). */
+  quantityBase: number;
+  /** Available stock in `unit` after subtracting current cart items. */
+  availableInUnit: number;
+  /** True when available stock covers `quantity`. */
+  hasEnoughStock: boolean;
+  /** Match score (0..1+). */
+  score: number;
+  /** Human-readable explanation of why this item/quantity was chosen. */
+  matchReason: string;
+}
+
+export interface VoiceBillingResolution {
+  command: ParsedBillingCommand;
+  bestMatch: BillingStockMatch | null;
+  alternatives: BillingStockMatch[];
+}
+
+// ─── Synonyms & Phonetic Normalization ───────────────────────────────────────
+
+/**
+ * Each group lists English, Hinglish, and Hindi (Devanagari) equivalents for
+ * common kirana products. Every token in a group maps to the group's canonical
+ * tag (index 0).
+ */
+const SYNONYM_GROUPS: string[][] = [
+  ['milk', 'dudh', 'duudh', 'doodh', 'dood', 'दूध', 'दुध'],
+  ['curd', 'dahi', 'yogurt', 'yoghurt', 'दही'],
+  ['butter', 'makkhan', 'makhan', 'मक्खन'],
+  ['ghee', 'ghi', 'घी'],
+  ['paneer', 'panir', 'पनीर'],
+  ['cheese', 'cheez', 'चीज़', 'पनीर'],
+  ['flour', 'atta', 'aata', 'wheat', 'गेहूं', 'आटा'],
+  ['rice', 'chawal', 'chaval', 'basmati', 'चावल'],
+  ['sugar', 'cheeni', 'chini', 'shakkar', 'shakar', 'चीनी', 'शक्कर'],
+  ['jaggery', 'gud', 'gur', 'गुड़'],
+  ['salt', 'namak', 'नमक'],
+  ['oil', 'tel', 'तेल'],
+  ['lentils', 'dal', 'daal', 'toor', 'moong', 'masoor', 'urad', 'chana', 'दाल'],
+  ['tea', 'chai', 'chay', 'चाय'],
+  ['coffee', 'कॉफी', 'कॉफ़ी'],
+  ['water', 'pani', 'paani', 'पानी'],
+  ['bread', 'pav', 'double roti', 'ब्रेड', 'पाव'],
+  ['egg', 'eggs', 'anda', 'ande', 'अंडा', 'अंडे'],
+  ['biscuit', 'biscuits', 'biskut', 'cookies', 'बिस्कुट'],
+  ['soap', 'sabun', 'साबुन'],
+  ['detergent', 'surf', 'washing powder', 'सर्फ', 'डिटर्जेंट'],
+  ['turmeric', 'haldi', 'हल्दी'],
+  ['chilli', 'chili', 'mirch', 'mirchi', 'मिर्च'],
+  ['cumin', 'jeera', 'jira', 'जीरा'],
+  ['coriander', 'dhania', 'dhaniya', 'धनिया'],
+  ['gram flour', 'besan', 'बेसन'],
+  ['semolina', 'suji', 'sooji', 'rava', 'सूजी', 'रवा'],
+  ['flattened rice', 'poha', 'पोहा'],
+  ['refined flour', 'maida', 'मैदा'],
+  ['noodles', 'maggi', 'maggie', 'मैगी'],
+  ['potato', 'aloo', 'alu', 'आलू'],
+  ['onion', 'pyaz', 'pyaj', 'प्याज'],
+  ['tomato', 'tamatar', 'टमाटर'],
+];
+
+const SYNONYM_TO_GROUP = new Map<string, number>();
+const PHONETIC_SYNONYM_TO_GROUP = new Map<string, number>();
+SYNONYM_GROUPS.forEach((group, groupIndex) => {
+  for (const term of group) {
+    const lower = term.toLowerCase();
+    SYNONYM_TO_GROUP.set(lower, groupIndex);
+    PHONETIC_SYNONYM_TO_GROUP.set(phoneticNormalize(lower), groupIndex);
+  }
+});
+
+/**
+ * Filler / command words that are NOT part of a product name when spoken
+ * around a billing command (e.g. "add 3 lit milk to bill", "3 lit dudh karo").
+ */
+const COMMAND_FILLER_WORDS = new Set([
+  'add',
+  'bill',
+  'billing',
+  'please',
+  'pls',
+  'plz',
+  'to',
+  'the',
+  'in',
+  'into',
+  'for',
+  'of',
+  'karo',
+  'kar',
+  'do',
+  'de',
+  'dena',
+  'dijiye',
+  'daal',
+  'daldo',
+  'daaldo',
+  'jodo',
+  'jod',
+  'lagao',
+  'laga',
+  'chahiye',
+  'chaiye',
+  'banao',
+  'और',
+  'का',
+  'की',
+  'के',
+  'में',
+  'को',
+  'करो',
+  'दो',
+  'देना',
+  'दीजिए',
+  'डालो',
+  'जोड़ो',
+  'चाहिए',
+]);
+
+const UNIT_TOKEN_SET = new Set([
+  'pcs',
+  'piece',
+  'pieces',
+  'pc',
+  'नग',
+  'पीस',
+  'kg',
+  'kgs',
+  'kilo',
+  'kilos',
+  'kilogram',
+  'kilograms',
+  'किलो',
+  'किलोग्राम',
+  'g',
+  'gm',
+  'gms',
+  'gram',
+  'grams',
+  'ग्राम',
+  'l',
+  'lit',
+  'ltr',
+  'ltrs',
+  'litre',
+  'litres',
+  'liter',
+  'liters',
+  'लीटर',
+  'ml',
+  'milliliter',
+  'millilitre',
+  'मिलीलीटर',
+  'pack',
+  'packs',
+  'packet',
+  'packets',
+  'pkt',
+  'pkts',
+  'पैकेट',
+  'box',
+  'boxes',
+  'डिब्बा',
+  'bag',
+  'bags',
+  'बोरी',
+  'pouch',
+  'pouches',
+  'पाउच',
+  'bottle',
+  'bottles',
+  'btl',
+  'बोतल',
+  'cup',
+  'cups',
+]);
+
+const NUMBER_WORDS = new Set([
+  'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
+  'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen',
+  'seventeen', 'eighteen', 'nineteen', 'twenty', 'thirty', 'forty', 'fifty',
+  'sixty', 'seventy', 'eighty', 'ninety', 'hundred', 'thousand', 'point',
+  'half', 'aadha', 'adha', 'aadhi', 'dedh', 'dhai',
+  'ek', 'ik', 'do', 'teen', 'tin', 'chaar', 'char', 'panch', 'paanch',
+  'chhe', 'che', 'chah', 'saat', 'sat', 'aath', 'ath', 'nau', 'no', 'das', 'dus',
+  'gyarah', 'barah', 'terah', 'chaudah', 'pandrah', 'solah', 'satrah', 'atharah',
+  'unnis', 'bees', 'bis', 'pachees', 'pachchees', 'tees', 'tis', 'chalees',
+  'pachas', 'pachaas', 'saath', 'sattar', 'assi', 'nabbe', 'sau', 'hazaar', 'hazar',
+  'एक', 'दो', 'तीन', 'चार', 'पाँच', 'पांच', 'छह', 'छः', 'सात', 'आठ', 'नौ', 'दस',
+  'आधा', 'आधी', 'डेढ़', 'डेढ', 'ढाई', 'सौ', 'हज़ार', 'हजार',
+]);
+
+// ─── Text Helpers ────────────────────────────────────────────────────────────
+
+function normalizeDevanagariDigits(text: string): string {
+  return text.replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x0966));
+}
+
+function preprocessTranscript(text: string): string {
+  return normalizeDevanagariDigits(text)
+    .replace(/[₹,|/]/g, ' ')
+    .replace(/[।!?;:()"'“”]/g, ' ')
+    // Separate attached digits and units: "3lit" -> "3 lit", "500ml" -> "500 ml"
+    .replace(/(\d+(?:\.\d+)?)([a-zA-Z\u0900-\u097F]+)/g, '$1 $2')
+    .replace(/([a-zA-Z\u0900-\u097F]+)(\d+(?:\.\d+)?)/g, '$1 $2')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function tokenize(text: string): string[] {
+  return preprocessTranscript(text)
+    .toLowerCase()
+    .split(' ')
+    .map((t) => t.replace(/^[^\w\u0900-\u097F.]+|[^\w\u0900-\u097F.]+$/g, ''))
+    .filter(Boolean);
+}
+
+/**
+ * Phonetic normalization for Hinglish words so "duudh" / "doodh" / "dudh"
+ * all collapse to a common skeleton.
+ */
+function phoneticNormalize(token: string): string {
+  if (/[\u0900-\u097F]/.test(token)) return token;
+  return token
+    .toLowerCase()
+    .replace(/oo/g, 'u')
+    .replace(/uu/g, 'u')
+    .replace(/ee/g, 'i')
+    .replace(/aa/g, 'a')
+    .replace(/([a-z])\1+/g, '$1');
+}
+
+function levenshtein(a: string, b: string): number {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+
+  const prev = new Array<number>(b.length + 1);
+  const curr = new Array<number>(b.length + 1);
+  for (let j = 0; j <= b.length; j += 1) prev[j] = j;
+
+  for (let i = 1; i <= a.length; i += 1) {
+    curr[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    for (let j = 0; j <= b.length; j += 1) prev[j] = curr[j];
+  }
+  return prev[b.length];
+}
+
+// ─── Command Parsing ─────────────────────────────────────────────────────────
+
+/**
+ * Parse a spoken billing transcript into `{ quantity, unit, productQuery }`.
+ * Returns null if no product name can be extracted.
+ */
+export function parseVoiceBillingCommand(
+  transcript: string
+): ParsedBillingCommand | null {
+  const cleaned = preprocessTranscript(transcript);
+  if (!cleaned) return null;
+
+  const tokens = tokenize(cleaned);
+  if (tokens.length === 0) return null;
+
+  // Try extracting quantity & unit using the existing spoken-quantity parser.
+  const parsedQty = parseSpokenQuantity(cleaned);
+  const detectedUnit = parsedQty?.unit ?? detectUnit(cleaned);
+
+  // Strip quantity tokens, unit tokens, and filler words to isolate product query.
+  const productTokens: string[] = [];
+  let strippedUnit = false;
+
+  for (const token of tokens) {
+    if (/^\d+(?:\.\d+)?$/.test(token)) {
+      continue;
+    }
+    if (NUMBER_WORDS.has(token)) {
+      continue;
+    }
+    if (!strippedUnit && detectedUnit && UNIT_TOKEN_SET.has(token)) {
+      // Only strip the unit token if it was used as the spoken unit
+      strippedUnit = true;
+      continue;
+    }
+    if (COMMAND_FILLER_WORDS.has(token)) {
+      continue;
+    }
+    productTokens.push(token);
+  }
+
+  const productQuery = productTokens.join(' ').trim();
+  if (!productQuery) return null;
+
+  return {
+    rawTranscript: transcript.trim(),
+    productQuery,
+    quantity: parsedQty && parsedQty.quantity > 0 ? parsedQty.quantity : 1,
+    unit: detectedUnit,
+    hasExplicitQuantity: Boolean(parsedQty && parsedQty.quantity > 0),
+  };
+}
+
+// ─── Unit & Pack-Size Inference ──────────────────────────────────────────────
+
+function toBaseAmount(quantity: number, unit: string): { baseUnit: BaseUnit; dimension: Dimension; amountBase: number } | null {
+  const u = unit.trim();
+  if (u === 'kg') return { baseUnit: 'g', dimension: 'mass', amountBase: Math.round(quantity * 1000 * 1000) / 1000 };
+  if (u === 'g') return { baseUnit: 'g', dimension: 'mass', amountBase: Math.round(quantity * 1000) / 1000 };
+  if (u === 'L') return { baseUnit: 'ml', dimension: 'volume', amountBase: Math.round(quantity * 1000 * 1000) / 1000 };
+  if (u === 'ml') return { baseUnit: 'ml', dimension: 'volume', amountBase: Math.round(quantity * 1000) / 1000 };
+  if (u === 'pcs') return { baseUnit: 'pcs', dimension: 'count', amountBase: Math.round(quantity * 1000) / 1000 };
+  return null;
+}
+
+/**
+ * Infer an item's pack size / dimension from explicit `pack_size_base`,
+ * its stock/sale unit, or a size token in its product name (e.g. "500ml", "1L", "1 lit").
+ */
+export function inferItemPackInfo(item: InventoryItem): InferredPackInfo | null {
+  const stockUnit = item.unit || 'pcs';
+  const saleUnit = item.sale_unit || stockUnit;
+
+  // 1. Explicit pack_size_base
+  if (
+    typeof item.pack_size_base === 'number' &&
+    item.pack_size_base > 0 &&
+    item.base_unit
+  ) {
+    const dimension: Dimension =
+      item.base_unit === 'g' ? 'mass' : item.base_unit === 'ml' ? 'volume' : 'count';
+    return {
+      dimension,
+      baseUnit: item.base_unit,
+      packSizeBase: item.pack_size_base,
+      isBulk: false,
+    };
+  }
+
+  // 2. Direct bulk mass/volume item
+  const bulkCheck = toBaseAmount(1, saleUnit) ?? toBaseAmount(1, stockUnit);
+  if (bulkCheck && (bulkCheck.dimension === 'mass' || bulkCheck.dimension === 'volume')) {
+    return {
+      dimension: bulkCheck.dimension,
+      baseUnit: bulkCheck.baseUnit,
+      packSizeBase: bulkCheck.amountBase,
+      isBulk: true,
+    };
+  }
+
+  // 3. Parse pack size from item name (e.g. "Amul Taaza 500ml", "0.5 lit milk", "half lit milk", "Atta 5 kg")
+  const nameLower = preprocessTranscript(item.name).toLowerCase();
+  const match = nameLower.match(
+    /(\d+(?:\.\d+)?|half|aadha|adha|aadhi|dedh|dhai|आधा|आधी|डेढ़|डेढ|ढाई)\s*(kg|kgs|kilo|g|gm|gms|gram|grams|l|lit|ltr|litre|litres|liter|liters|ml)\b/i
+  );
+  if (match) {
+    const rawQty = match[1].toLowerCase();
+    const wordFractions: Record<string, number> = {
+      half: 0.5,
+      aadha: 0.5,
+      adha: 0.5,
+      aadhi: 0.5,
+      'आधा': 0.5,
+      'आधी': 0.5,
+      dedh: 1.5,
+      'डेढ़': 1.5,
+      'डेढ': 1.5,
+      dhai: 2.5,
+      'ढाई': 2.5,
+    };
+    const qty = wordFractions[rawQty] ?? Number(rawQty);
+    const rawUnit = match[2].toLowerCase();
+    let canonical: string | null = null;
+    if (['kg', 'kgs', 'kilo'].includes(rawUnit)) canonical = 'kg';
+    else if (['g', 'gm', 'gms', 'gram', 'grams'].includes(rawUnit)) canonical = 'g';
+    else if (['l', 'lit', 'ltr', 'litre', 'litres', 'liter', 'liters'].includes(rawUnit)) canonical = 'L';
+    else if (rawUnit === 'ml') canonical = 'ml';
+
+    if (canonical && Number.isFinite(qty) && qty > 0) {
+      const converted = toBaseAmount(qty, canonical);
+      if (converted) {
+        return {
+          dimension: converted.dimension,
+          baseUnit: converted.baseUnit,
+          packSizeBase: converted.amountBase,
+          isBulk: false,
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
+// ─── Product Name Scoring ────────────────────────────────────────────────────
+
+function getSynonymGroup(token: string): number | undefined {
+  const direct = SYNONYM_TO_GROUP.get(token.toLowerCase());
+  if (direct !== undefined) return direct;
+  return PHONETIC_SYNONYM_TO_GROUP.get(phoneticNormalize(token));
+}
+
+function scoreTokenAgainstItemTokens(
+  queryToken: string,
+  itemTokens: string[]
+): number {
+  const qLower = queryToken.toLowerCase();
+  const qPhon = phoneticNormalize(qLower);
+  const qGroup = getSynonymGroup(qLower);
+
+  let best = 0;
+  for (const itemToken of itemTokens) {
+    const iLower = itemToken.toLowerCase();
+    if (iLower === qLower) return 1.0;
+
+    // Prefix match (e.g. "amul" vs "amul", "but" vs "butter")
+    if (iLower.startsWith(qLower) && qLower.length >= 3) {
+      best = Math.max(best, 0.9);
+      continue;
+    }
+
+    // Synonym group match (e.g. "dudh" / "duudh" <-> "milk")
+    if (qGroup !== undefined) {
+      const iGroup = getSynonymGroup(iLower);
+      if (iGroup === qGroup) {
+        best = Math.max(best, 0.95);
+        continue;
+      }
+    }
+
+    // Phonetic match (e.g. "duudh" <-> "dudh")
+    const iPhon = phoneticNormalize(iLower);
+    if (qPhon === iPhon && qPhon.length >= 2) {
+      best = Math.max(best, 0.92);
+      continue;
+    }
+
+    // Fuzzy edit distance for minor ASR typos
+    if (qPhon.length >= 4 && iPhon.length >= 4) {
+      const dist = levenshtein(qPhon, iPhon);
+      const maxLen = Math.max(qPhon.length, iPhon.length);
+      if (dist <= 2 && dist / maxLen <= 0.35) {
+        best = Math.max(best, 0.78 - dist * 0.1);
+      }
+    }
+  }
+
+  return best;
+}
+
+function scoreProductName(query: string, item: InventoryItem): number {
+  const queryTokens = tokenize(query).filter(
+    (t) => !UNIT_TOKEN_SET.has(t) && !/^\d+(?:\.\d+)?$/.test(t)
+  );
+  if (queryTokens.length === 0) return 0;
+
+  const itemTokens = tokenize(item.name);
+  const categoryTokens = tokenize(item.category || '');
+
+  let total = 0;
+  let matchedCount = 0;
+
+  for (const qt of queryTokens) {
+    const nameScore = scoreTokenAgainstItemTokens(qt, itemTokens);
+    const catScore = scoreTokenAgainstItemTokens(qt, categoryTokens) * 0.4;
+    const tokenScore = Math.max(nameScore, catScore);
+    if (tokenScore >= 0.55) {
+      matchedCount += 1;
+    }
+    total += tokenScore;
+  }
+
+  if (matchedCount === 0) return 0;
+  // Average across query tokens, with a small bonus for covering all query tokens
+  const avg = total / queryTokens.length;
+  const coverageBonus = matchedCount === queryTokens.length ? 0.1 : 0;
+  return avg + coverageBonus;
+}
+
+// ─── Stock & Quantity Resolution ─────────────────────────────────────────────
+
+function getItemAvailableBase(
+  item: InventoryItem,
+  cartQuantityBase: number
+): number {
+  const stockBase =
+    typeof item.current_stock_base === 'number'
+      ? item.current_stock_base
+      : Math.round(
+          Number(item.current_stock || 0) *
+            (item.stock_unit_factor ??
+              (item.unit === 'kg' || item.unit === 'L' ? 1000 : 1)) *
+            1000
+        ) / 1000;
+  return Math.max(0, Math.round((stockBase - cartQuantityBase) * 1000) / 1000);
+}
+
+function roundQty(value: number): number {
+  return Math.round(value * 1000) / 1000;
+}
+
+function isNearInteger(value: number): boolean {
+  return Math.abs(value - Math.round(value)) < 1e-4;
+}
+
+export interface MatchStockOptions {
+  /** Include items with 0 stock (used when restocking / adding stock). */
+  includeOutOfStock?: boolean;
+  /** Maximum number of alternatives to return (default 3). */
+  maxAlternatives?: number;
+}
+
+/**
+ * Match a parsed voice command against inventory items,
+ * selecting the most appropriate / closest item and resolving the right
+ * quantity and unit.
+ */
+export function matchVoiceCommandToStock(
+  command: ParsedBillingCommand,
+  items: InventoryItem[],
+  cartLineItems: Array<{ itemId: string; quantityBase: number }> = [],
+  options: MatchStockOptions = {}
+): VoiceBillingResolution {
+  const includeOutOfStock = Boolean(options.includeOutOfStock);
+  const cartByItem = new Map<string, number>();
+  for (const li of cartLineItems) {
+    cartByItem.set(li.itemId, (cartByItem.get(li.itemId) ?? 0) + (li.quantityBase || 0));
+  }
+
+  const requestedBase = command.unit
+    ? toBaseAmount(command.quantity, command.unit)
+    : null;
+
+  const candidates: BillingStockMatch[] = [];
+
+  for (const item of items) {
+    const availableBase = getItemAvailableBase(item, cartByItem.get(item.id) ?? 0);
+    if (!includeOutOfStock && availableBase <= 0) continue;
+
+    const nameScore = scoreProductName(command.productQuery, item);
+    if (nameScore < 0.55) continue;
+
+    const packInfo = inferItemPackInfo(item);
+    const defaultSaleUnit = item.sale_unit || item.unit || 'pcs';
+    const itemUnitFactor =
+      item.sale_unit_factor ??
+      item.stock_unit_factor ??
+      (defaultSaleUnit === 'kg' || defaultSaleUnit === 'L' ? 1000 : 1);
+
+    let billingUnit = defaultSaleUnit;
+    let billingQuantity = command.quantity;
+    let quantityBase = roundQty(billingQuantity * itemUnitFactor);
+    let unitFitScore = 0;
+    let matchReason = 'Name match';
+
+    if (requestedBase && packInfo && requestedBase.dimension === packInfo.dimension) {
+      if (packInfo.isBulk) {
+        // Bulk item (e.g. Loose Milk in L, Atta in kg): bill directly in requested unit
+        billingUnit = command.unit!;
+        billingQuantity = command.quantity;
+        quantityBase = requestedBase.amountBase;
+        unitFitScore = 0.45;
+        matchReason = `Bulk ${billingUnit} match`;
+      } else {
+        // Packaged item (e.g. "1 lit milk" or "Amul Milk 500ml"):
+        // compute how many packs equal the requested amount.
+        const packsNeeded = requestedBase.amountBase / packInfo.packSizeBase;
+        billingUnit = defaultSaleUnit;
+        billingQuantity = roundQty(packsNeeded);
+        quantityBase = roundQty(billingQuantity * itemUnitFactor);
+
+        if (isNearInteger(packsNeeded) && packsNeeded >= 1) {
+          billingQuantity = Math.round(packsNeeded);
+          quantityBase = roundQty(billingQuantity * itemUnitFactor);
+          // Prefer larger packs (fewer packs) when exact, e.g. 3 x 1L over 6 x 500ml
+          unitFitScore = 0.5 + 0.15 / Math.max(1, billingQuantity);
+          matchReason = `Exact pack match (${billingQuantity} × ${item.name})`;
+        } else {
+          // Fractional pack (e.g. 0.5 of 1L pack) — lower fit than exact pack
+          unitFitScore = 0.15;
+          matchReason = `Closest pack (${billingQuantity} × ${item.name})`;
+        }
+      }
+    } else if (command.unit && command.unit === defaultSaleUnit) {
+      unitFitScore = 0.4;
+      matchReason = `Exact unit match (${billingUnit})`;
+    } else if (requestedBase && packInfo && requestedBase.dimension !== packInfo.dimension) {
+      // Incompatible dimension (e.g. asked for "3 lit" of a "kg" item)
+      unitFitScore = -0.25;
+      matchReason = 'Unit mismatch';
+    }
+
+    const availableInUnit = roundQty(availableBase / itemUnitFactor);
+    const hasEnoughStock = includeOutOfStock
+      ? true
+      : quantityBase <= availableBase + 1e-6;
+    const stockBonus = includeOutOfStock ? 0 : hasEnoughStock ? 0.25 : -0.15;
+
+    const totalScore = nameScore + unitFitScore + stockBonus;
+
+    candidates.push({
+      item,
+      quantity: billingQuantity,
+      unit: billingUnit,
+      quantityBase,
+      availableInUnit,
+      hasEnoughStock,
+      score: Math.round(totalScore * 1000) / 1000,
+      matchReason,
+    });
+  }
+
+  candidates.sort((a, b) => b.score - a.score);
+
+  const maxAlternatives = options.maxAlternatives ?? 3;
+  return {
+    command,
+    bestMatch: candidates[0] ?? null,
+    alternatives: candidates.slice(1, 1 + maxAlternatives),
+  };
+}
+
+/**
+ * Quick Stock Check by Customer Demand:
+ * Parses any spoken or typed customer demand (e.g. "1 lit milk", "5 kg aata",
+ * "cheeni", "maggi") and returns all matching items across stock (including
+ * out-of-stock items) ranked by closest fit, with exact availability status.
+ */
+export function searchStockByDemand(
+  demandText: string,
+  items: InventoryItem[]
+): {
+  command: ParsedBillingCommand | null;
+  matches: BillingStockMatch[];
+} {
+  const command = parseVoiceBillingCommand(demandText);
+  if (!command) {
+    return { command: null, matches: [] };
+  }
+
+  const resolution = matchVoiceCommandToStock(command, items, [], {
+    includeOutOfStock: true,
+    maxAlternatives: 10,
+  });
+
+  // In stock-check mode, recompute true `hasEnoughStock` against actual stock
+  // (since includeOutOfStock sets hasEnoughStock=true for restocking).
+  const allMatches = [
+    ...(resolution.bestMatch ? [resolution.bestMatch] : []),
+    ...resolution.alternatives,
+  ].map((m) => ({
+    ...m,
+    hasEnoughStock:
+      m.availableInUnit > 0 && m.quantity <= m.availableInUnit + 1e-6,
+  }));
+
+  return {
+    command,
+    matches: allMatches,
+  };
+}

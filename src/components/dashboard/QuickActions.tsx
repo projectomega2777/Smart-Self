@@ -8,6 +8,7 @@ import {
   ScanBarcode,
   Share2,
   SlidersHorizontal,
+  PackageSearch,
 } from 'lucide-react';
 import { triggerHaptic } from '@/lib/utils';
 
@@ -124,6 +125,24 @@ export function QuickActions({
           );
         })}
       </div>
+
+      {/* Global Quick Stock Check Button */}
+      <button
+        type="button"
+        onClick={() => {
+          triggerHaptic(15);
+          window.dispatchEvent(new CustomEvent('kirana-open-stock-check'));
+        }}
+        className="mt-2 w-full px-3 py-2 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/40 text-[#14532D] dark:text-emerald-300 flex items-center justify-between text-xs font-semibold transition-colors active:scale-[0.98]"
+      >
+        <span className="flex items-center gap-1.5">
+          <PackageSearch className="w-3.5 h-3.5 stroke-[1.75px]" />
+          <span>Quick Stock Check (By Customer Demand)</span>
+        </span>
+        <kbd className="px-1.5 py-0.5 text-[9px] font-mono rounded bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-700 text-[#14532D] dark:text-emerald-300">
+          F2
+        </kbd>
+      </button>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { SyncEventPayload } from './types.ts';
+import { getSupabase, isSupabaseConfigured } from './supabase.ts';
 
 const SYNC_CHANNEL_NAME = 'kirana_assist_realtime_sync';
 type SyncCallback = (payload: SyncEventPayload) => void;
@@ -86,6 +87,65 @@ class RealTimeSyncEngine {
         console.error('Error in sync listener callback:', err);
       }
     });
+  }
+
+  /**
+   * Subscribes to Supabase Realtime changes for the active store so updates
+   * made on Mobile App, PC Software, or Website propagate across all devices.
+   */
+  public connectCloudSync(
+    storeId: string,
+    onRemoteChange: (table: string) => void
+  ): () => void {
+    if (!this.isClient || !isSupabaseConfigured || !storeId) {
+      return () => {};
+    }
+
+    const supabase = getSupabase();
+    if (!supabase || typeof supabase.channel !== 'function') {
+      return () => {};
+    }
+
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    const triggerDebounced = (table: string) => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        onRemoteChange(table);
+      }, 350);
+    };
+
+    const channel = supabase
+      .channel(`kirana-cloud-sync-${storeId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'inventory_items',
+          filter: `store_id=eq.${storeId}`,
+        },
+        () => triggerDebounced('inventory_items')
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'sales_transactions',
+          filter: `store_id=eq.${storeId}`,
+        },
+        () => triggerDebounced('sales_transactions')
+      )
+      .subscribe();
+
+    return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      try {
+        supabase.removeChannel(channel);
+      } catch {
+        // Ignore cleanup errors on teardown
+      }
+    };
   }
 }
 
