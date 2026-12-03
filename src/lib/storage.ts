@@ -178,25 +178,52 @@ export class StorageService {
           const { data, error } = await query;
 
           if (!error && Array.isArray(data)) {
+            const pendingInsertIds = new Set<string>();
+            if (isClient) {
+              try {
+                const rawQ = localStorage.getItem('kirana_assist_mutation_queue');
+                if (rawQ) {
+                  const parsedQ = JSON.parse(rawQ);
+                  if (Array.isArray(parsedQ)) {
+                    for (const mut of parsedQ) {
+                      if (
+                        mut?.type === 'INSERT' &&
+                        mut?.table === 'inventory_items' &&
+                        (mut?.status === 'PENDING' || mut?.status === 'RETRYING') &&
+                        typeof mut?.data?.id === 'string'
+                      ) {
+                        pendingInsertIds.add(mut.data.id);
+                      }
+                    }
+                  }
+                }
+              } catch {
+                // Ignore malformed queue cache
+              }
+            }
+
             if (data.length > 0) {
-              this.setLocalItems(data as InventoryItem[]);
-              return data as InventoryItem[];
-            }
-
-            // Cloud returned zero rows. Keep only real, locally-created rows
-            // (never the demo fixtures) so unsynced offline work survives.
-            const localReal = this.getLocalItems().filter(
-              (item) => item.data_source !== 'demo'
-            );
-            if (localReal.length > 0) {
-              this.setLocalItems(localReal);
+              const cloudIds = new Set(data.map((row: any) => row.id));
+              const unsyncedInserts = this.getLocalItems().filter(
+                (item) => pendingInsertIds.has(item.id) && !cloudIds.has(item.id)
+              );
+              const merged = [...unsyncedInserts, ...(data as InventoryItem[])];
+              this.setLocalItems(merged);
               return storeId
-                ? localReal.filter((item) => item.store_id === storeId)
-                : localReal;
+                ? merged.filter((item) => item.store_id === storeId)
+                : merged;
             }
 
-            this.setLocalItems([]);
-            return [];
+            // Cloud returned zero rows. Keep only items with a pending INSERT
+            // in the offline mutation queue; items deleted on other devices
+            // must be removed from local cache.
+            const unsyncedOnly = this.getLocalItems().filter(
+              (item) => item.data_source !== 'demo' && pendingInsertIds.has(item.id)
+            );
+            this.setLocalItems(unsyncedOnly);
+            return storeId
+              ? unsyncedOnly.filter((item) => item.store_id === storeId)
+              : unsyncedOnly;
           }
 
           if (error) {

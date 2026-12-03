@@ -119,7 +119,7 @@ class RealTimeSyncEngine {
       .on(
         'postgres_changes',
         {
-          event: '*',
+          event: 'INSERT',
           schema: 'public',
           table: 'inventory_items',
           filter: `store_id=eq.${storeId}`,
@@ -129,12 +129,31 @@ class RealTimeSyncEngine {
       .on(
         'postgres_changes',
         {
-          event: '*',
+          event: 'UPDATE',
           schema: 'public',
-          table: 'sales_transactions',
+          table: 'inventory_items',
           filter: `store_id=eq.${storeId}`,
         },
-        () => triggerDebounced('sales_transactions')
+        () => triggerDebounced('inventory_items')
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'inventory_items',
+        },
+        () => triggerDebounced('inventory_items')
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'sales',
+          filter: `store_id=eq.${storeId}`,
+        },
+        () => triggerDebounced('sales')
       )
       .subscribe();
 
