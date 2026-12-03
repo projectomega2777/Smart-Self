@@ -1,4 +1,4 @@
-# KiranaAssist — Phase 4.4.1.3 Security Verification & Gate Decision
+﻿# Smart Self — Phase 4.4.1.3 Security Verification & Gate Decision
 
 **Verification Date:** 2026-11-25  
 **Target Branch:** `phase-4.4.1.3-security-fixes`  

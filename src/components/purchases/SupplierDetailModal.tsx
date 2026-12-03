@@ -84,7 +84,7 @@ export function SupplierDetailModal({
             <div
               className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
                 supplier.is_active
-                  ? 'bg-emerald-50 dark:bg-emerald-950 text-[#14532D] dark:text-emerald-300 border border-emerald-100 dark:border-emerald-800'
+                  ? 'bg-blue-50 dark:bg-blue-950 text-[#1E3A8A] dark:text-blue-300 border border-blue-100 dark:border-blue-800'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700'
               }`}
             >
@@ -96,7 +96,7 @@ export function SupplierDetailModal({
               </h2>
               <span
                 className={`text-[10px] font-medium ${
-                  supplier.is_active ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'
+                  supplier.is_active ? 'text-blue-700 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'
                 }`}
               >
                 {supplier.is_active ? 'Active Supplier' : 'Inactive'}
@@ -124,7 +124,7 @@ export function SupplierDetailModal({
                   onClick={() => triggerHaptic(10)}
                   className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium text-[#1E293B] dark:text-slate-200 flex items-center gap-1.5 shadow-2xs transition-colors"
                 >
-                  <Phone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <Phone className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                   <span>Call {supplier.phone}</span>
                 </a>
                 {cleanPhone && (
@@ -133,7 +133,7 @@ export function SupplierDetailModal({
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => triggerHaptic(10)}
-                    className="h-8 px-3 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-xs font-medium text-[#14532D] dark:text-emerald-300 flex items-center gap-1.5 shadow-2xs transition-colors"
+                    className="h-8 px-3 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900 text-xs font-medium text-[#1E3A8A] dark:text-blue-300 flex items-center gap-1.5 shadow-2xs transition-colors"
                   >
                     <MessageSquare className="w-3.5 h-3.5" />
                     <span>WhatsApp</span>
@@ -162,7 +162,7 @@ export function SupplierDetailModal({
                 </span>
                 <span
                   className={`text-base font-bold ${
-                    outstandingBalance > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
+                    outstandingBalance > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-blue-700 dark:text-blue-400'
                   }`}
                 >
                   {formatCurrency(outstandingBalance)}
@@ -375,7 +375,7 @@ export function SupplierDetailModal({
                     triggerHaptic(20);
                     onCreatePo(supplier);
                   }}
-                  className="h-8 px-3.5 rounded-lg bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors"
+                  className="h-8 px-3.5 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600 text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors"
                 >
                   <Package className="w-3.5 h-3.5" />
                   <span>Create Order</span>

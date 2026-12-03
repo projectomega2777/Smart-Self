@@ -14,8 +14,8 @@ test('1. Android Project & Capacitor Configuration Integrity', () => {
   assert.ok(existsSync(capConfigFile), 'capacitor.config.ts must exist');
 
   const capConfigContent = readFileSync(capConfigFile, 'utf8');
-  assert.match(capConfigContent, /appId:\s*['"]com\.kiranaassist\.app['"]/, 'appId must be com.kiranaassist.app');
-  assert.match(capConfigContent, /appName:\s*['"]KiranaAssist['"]/, 'appName must be KiranaAssist');
+  assert.match(capConfigContent, /appId:\s*['"]com\.smartself\.app['"]/, 'appId must be com.smartself.app');
+  assert.match(capConfigContent, /appName:\s*['"]Smart Self['"]/, 'appName must be Smart Self');
   assert.match(capConfigContent, /webDir:\s*['"]out['"]/, 'webDir must point to out');
   assert.match(capConfigContent, /androidScheme:\s*['"]https['"]/, 'androidScheme must be https');
   assert.match(capConfigContent, /cleartext:\s*false/, 'cleartext must be disabled for security');
@@ -175,7 +175,7 @@ test('8. Offline Kirana FMCG Heuristic OCR Parser Accuracy', async () => {
   assert.ok(existsSync(parserFile), 'src/lib/ocr-parser.ts must exist');
 
   const parserUrl = pathToFileURL(parserFile).href;
-  const { parseKiranaOcrText } = await import(parserUrl);
+  const { parseSmartSelfOcrText } = await import(parserUrl);
 
   const milkText = `AMUL TAAZA
 Homogenised Toned Milk
@@ -184,7 +184,7 @@ BATCH NO: MLK-8812
 USE BY: 12/11/2026
 MRP Rs. 28.00`;
 
-  const parsedMilk = parseKiranaOcrText(milkText, 'test-runner');
+  const parsedMilk = parseSmartSelfOcrText(milkText, 'test-runner');
   assert.equal(parsedMilk.title, 'Amul Taaza Milk 500ml', 'Should extract brand title with quantity');
   assert.equal(parsedMilk.expiry_date, '2026-11-12', 'Should parse DD/MM/YYYY into ISO YYYY-MM-DD');
   assert.equal(parsedMilk.mrp, 28, 'Should extract MRP correctly');
@@ -196,7 +196,7 @@ NET WEIGHT: 400g
 EXP DATE: 11/11/2026
 MRP Rs. 50.00`;
 
-  const parsedBread = parseKiranaOcrText(breadText, 'test-runner');
+  const parsedBread = parseSmartSelfOcrText(breadText, 'test-runner');
   assert.equal(parsedBread.title, 'Britannia Brown Bread 400g');
   assert.equal(parsedBread.expiry_date, '2026-11-11');
   assert.equal(parsedBread.mrp, 50);
@@ -229,14 +229,14 @@ test('10. Theme System: Light, Dark & System Persistence Contract', () => {
   const themeContextFile = join(WORKSPACE, 'src/context/ThemeContext.tsx');
   assert.ok(existsSync(themeContextFile), 'src/context/ThemeContext.tsx must exist');
   const themeContent = readFileSync(themeContextFile, 'utf8');
-  assert.match(themeContent, /kirana_theme_preference/, 'Theme preference key must be kirana_theme_preference');
+  assert.match(themeContent, /smart_self_theme_preference/, 'Theme preference key must be smart_self_theme_preference');
   assert.match(themeContent, /classList\.add\('dark'\)/, 'ThemeContext must apply class dark');
   assert.match(themeContent, /classList\.remove\('dark'\)/, 'ThemeContext must remove class dark');
 
   // 3. Verify synchronous head script in layout.tsx for zero-flash startup
   const layoutFile = join(WORKSPACE, 'src/app/layout.tsx');
   const layoutContent = readFileSync(layoutFile, 'utf8');
-  assert.match(layoutContent, /kirana_theme_preference/, 'layout.tsx must read kirana_theme_preference synchronously');
+  assert.match(layoutContent, /smart_self_theme_preference/, 'layout.tsx must read smart_self_theme_preference synchronously');
   assert.match(layoutContent, /classList\.add\('dark'\)/, 'layout.tsx must apply dark class in inline script before React hydrate');
 });
 

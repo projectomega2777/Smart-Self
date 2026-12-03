@@ -1,7 +1,7 @@
-# KiranaAssist — Universal Agent Instructions
+﻿# Smart Self — Universal Agent Instructions
 
 **Target Audience:** Autonomous Coding Agents, AI Assistants, and LLM Engineering Tools  
-**Repository:** KiranaAssist  
+**Repository:** Smart Self  
 **Technology Stack:** Next.js 14 (App Router, Static Export), React 18, TypeScript 5, Tailwind CSS, Capacitor 8, Supabase PostgreSQL  
 
 ---

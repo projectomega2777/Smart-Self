@@ -1,4 +1,4 @@
-# KiranaAssist — Target Architectural Specification
+﻿# Smart Self — Target Architectural Specification
 
 **Document Version:** 1.0.0  
 **Date:** 2026-11-22  
@@ -9,7 +9,7 @@
 
 ## 1. Architectural Principles
 
-The target architecture is built around foundational software engineering principles designed to make KiranaAssist robust, secure, and easy to maintain by both engineers and AI coding agents:
+The target architecture is built around foundational software engineering principles designed to make Smart Self robust, secure, and easy to maintain by both engineers and AI coding agents:
 
 1. **Simplicity over Unnecessary Abstraction:** Avoid deep inheritance hierarchies, superfluous wrapper classes, or multiple layers of indirection. Every abstraction must solve a verified problem.
 2. **Clear Separation of Concerns:** Enforce unidirectional dependency flow across Presentation, Application, Domain, and Infrastructure layers.

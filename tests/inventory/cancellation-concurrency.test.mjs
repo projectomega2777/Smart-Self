@@ -1,7 +1,7 @@
-/**
+﻿/**
  * cancellation-concurrency.test.mjs
  *
- * KiranaAssist — Phase 4.4.1.2 Workstream E Concurrency & Multi-Session Test Suite
+ * Smart Self — Phase 4.4.1.2 Workstream E Concurrency & Multi-Session Test Suite
  *
  * Requirements (Workstream E):
  * - Test 1: Same key, same sale (atomic reservation, exactly one stock restoration, cached response)

@@ -1,4 +1,4 @@
-# KiranaAssist — Purchases Authenticated RLS Test Report
+﻿# Smart Self — Purchases Authenticated RLS Test Report
 
 **Target Environment:** Smart Self Staging Supabase (`https://upnyfzqdrbshmewceuyj.supabase.co`)  
 **Database Migration Verified:** `supabase/migrations/20261115_purchases_module.sql`  
@@ -170,7 +170,7 @@ All tests were executed using the deterministic authenticated test harness (`tes
 
 #### Recommendation & Next Step
 > **Recommendation:**  
-> **Keep Option A (Current Behavior)** if KiranaAssist stores operate counter-level receiving where cashiers verify delivery bills.  
+> **Keep Option A (Current Behavior)** if Smart Self stores operate counter-level receiving where cashiers verify delivery bills.  
 > **Switch to Option B** if store owners require strict wage/cost privacy where counter staff must never see wholesale margins or supplier payment terms.  
 > *Awaiting User/Product Owner decision on whether to retain Option A or update policies to Option B.*
 

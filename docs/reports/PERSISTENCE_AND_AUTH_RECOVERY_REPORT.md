@@ -1,6 +1,6 @@
-# KiranaAssist — Persistence & Auth Recovery Report
+﻿# Smart Self — Persistence & Auth Recovery Report
 
-**Project:** KiranaAssist (Next.js 14 + Supabase + Capacitor)
+**Project:** Smart Self (Next.js 14 + Supabase + Capacitor)
 **Supabase Project:** `https://upnyfzqdrbshmewceuyj.supabase.co`
 **Audit Date:** 2026-11-16
 **Auditor:** Antigravity AI Agent
@@ -10,7 +10,7 @@
 
 ## Executive Summary
 
-A 7-phase comprehensive audit of the KiranaAssist codebase was completed. **No active data-loss bugs were found.** All previously reported critical issues (DEMO_USER injection, fake Google/OTP auth, logout-that-recreated-demo-state) had already been remediated in a prior engagement.
+A 7-phase comprehensive audit of the Smart Self codebase was completed. **No active data-loss bugs were found.** All previously reported critical issues (DEMO_USER injection, fake Google/OTP auth, logout-that-recreated-demo-state) had already been remediated in a prior engagement.
 
 Five lower-priority architectural gaps were identified and are documented below. The application is architecturally sound. Authentication persistence, RLS enforcement, and mutation queuing all function correctly for the core data paths. The browser-close-and-reopen test passes at the **architecture level** (code-verified); a live browser test is blocked on email confirmation for the staging test account.
 
@@ -263,7 +263,7 @@ RESULT: 13/13 PASS (14.8s)
 
 | Test | Status | Notes |
 |---|---|---|
-| A. Login + create staging test record | ⏳ BLOCKED | Email confirmation required for `kiranaassist.staging.test2777@gmail.com` |
+| A. Login + create staging test record | ⏳ BLOCKED | Email confirmation required for `Smart Self.staging.test2777@gmail.com` |
 | B. Navigate Dashboard/Inventory/Purchases | ⏳ BLOCKED | Depends on A |
 | C. Close browser completely | ⏳ BLOCKED | Depends on B |
 | D. Reopen browser, access localhost:3000 | ⏳ BLOCKED | Depends on C |
@@ -278,10 +278,10 @@ RESULT: 13/13 PASS (14.8s)
 | M. Role enforcement (Owner/Manager/Cashier/Staff) | ✅ CONDITIONAL PASS | Role derived from DB, 52 RLS policies active |
 
 > [!IMPORTANT]
-> **CONDITIONAL PASS:** Live browser tests A–D could not be completed because the staging test account `kiranaassist.staging.test2777@gmail.com` requires email confirmation in the Supabase dashboard. All architecture checks pass. To complete live verification:
+> **CONDITIONAL PASS:** Live browser tests A–D could not be completed because the staging test account `Smart Self.staging.test2777@gmail.com` requires email confirmation in the Supabase dashboard. All architecture checks pass. To complete live verification:
 >
 > 1. Go to Supabase dashboard → Authentication → Users
-> 2. Find `kiranaassist.staging.test2777@gmail.com`
+> 2. Find `Smart Self.staging.test2777@gmail.com`
 > 3. Click "Confirm email" or use the CLI: `supabase auth admin update-user <uid> --email-confirm`
 > 4. Run the manual checklist at `http://localhost:3000`
 
@@ -293,7 +293,7 @@ RESULT: 13/13 PASS (14.8s)
 | `backup02977@gmail.com` | Manager | Confirmed ✅ |
 | `projectomega2777@gmail.com` | Cashier | Confirmed ✅ |
 | `nicris07system@gmail.com` | Staff | Confirmed ✅ |
-| `kiranaassist.staging.test2777@gmail.com` | Test | ❌ Email not confirmed |
+| `Smart Self.staging.test2777@gmail.com` | Test | ❌ Email not confirmed |
 
 ---
 
@@ -408,7 +408,7 @@ npm test
 ### Priority 1 — Complete Live Browser Tests (Unblocked by Email Confirmation)
 
 1. Go to `https://app.supabase.com/project/upnyfzqdrbshmewceuyj/auth/users`
-2. Find `kiranaassist.staging.test2777@gmail.com` → confirm email
+2. Find `Smart Self.staging.test2777@gmail.com` → confirm email
 3. Run manual checklist A–M at `http://localhost:3000`
 4. Update this report with actual live test results
 

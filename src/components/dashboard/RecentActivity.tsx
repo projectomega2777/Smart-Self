@@ -78,7 +78,7 @@ export function RecentActivity({ loading }: RecentActivityProps) {
       {/* Header */}
       <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1E293B] dark:text-white">
-          <Clock className="w-3.5 h-3.5 text-[#14532D] dark:text-emerald-400 stroke-[1.5px]" />
+          <Clock className="w-3.5 h-3.5 text-[#1E3A8A] dark:text-blue-400 stroke-[1.5px]" />
           <span>Counter Ledger Log</span>
         </div>
         <span className="text-[10px] font-mono text-[#64748B] dark:text-slate-400">

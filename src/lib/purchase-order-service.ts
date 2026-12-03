@@ -22,7 +22,7 @@ import {
   toPaise,
 } from './currency.ts';
 
-const STORAGE_KEY = 'kirana_assist_purchase_orders';
+const STORAGE_KEY = 'smart_self_purchase_orders';
 const isClient = typeof window !== 'undefined';
 
 function toDbOrderRow(order: PurchaseOrder): Record<string, unknown> {

@@ -58,9 +58,9 @@ const STATUS_CONFIG: Record<
   },
   completed: {
     label: 'Completed',
-    bg: 'bg-emerald-50',
-    text: 'text-emerald-700',
-    border: 'border-emerald-200',
+    bg: 'bg-blue-50',
+    text: 'text-blue-700',
+    border: 'border-blue-200',
     icon: CheckCircle2,
   },
   cancelled: {
@@ -158,7 +158,7 @@ export function PurchaseOrderList({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by PO#, supplier, or product name..."
-            className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-[#1E293B] dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#14532D]/20 focus:border-[#14532D] transition-colors"
+            className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-[#1E293B] dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A] transition-colors"
           />
         </div>
 
@@ -167,7 +167,7 @@ export function PurchaseOrderList({
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-[#1E293B] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#14532D]/20 focus:border-[#14532D] transition-colors"
+            className="h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-[#1E293B] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A] transition-colors"
           >
             <option value="all">All Statuses</option>
             <option value="draft">Draft</option>
@@ -182,7 +182,7 @@ export function PurchaseOrderList({
             <select
               value={supplierFilter}
               onChange={(e) => setSupplierFilter(e.target.value)}
-              className="h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-[#1E293B] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#14532D]/20 focus:border-[#14532D] transition-colors max-w-[160px] truncate"
+              className="h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-[#1E293B] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A] transition-colors max-w-[160px] truncate"
             >
               <option value="all">All Suppliers</option>
               {suppliers.map((s) => (
@@ -201,7 +201,7 @@ export function PurchaseOrderList({
                 triggerHaptic(15);
                 onAdd();
               }}
-              className="h-9 px-3.5 rounded-lg bg-[#14532D] hover:bg-[#166534] text-white font-semibold text-xs flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors shrink-0"
+              className="h-9 px-3.5 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] text-white font-semibold text-xs flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors shrink-0"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.5px]" />
               <span>Create PO</span>
@@ -241,7 +241,7 @@ export function PurchaseOrderList({
                 triggerHaptic(15);
                 onAdd();
               }}
-              className="h-9 px-4 rounded-lg bg-[#14532D] hover:bg-[#166534] text-white font-semibold text-xs shadow-2xs active:scale-[0.98] transition-colors inline-flex items-center gap-1.5"
+              className="h-9 px-4 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] text-white font-semibold text-xs shadow-2xs active:scale-[0.98] transition-colors inline-flex items-center gap-1.5"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.5px]" />
               <span>Create Your First Order</span>
@@ -270,7 +270,7 @@ export function PurchaseOrderList({
                   }}
                   className="flex-1 min-w-0 text-left flex items-start sm:items-center gap-3 w-full sm:w-auto"
                 >
-                  <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-[#14532D] dark:text-emerald-300 border border-emerald-100 dark:border-emerald-800 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0 font-bold">
+                  <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-950 text-[#1E3A8A] dark:text-blue-300 border border-blue-100 dark:border-blue-800 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0 font-bold">
                     <FileText className="w-4 h-4" />
                   </div>
 
@@ -327,7 +327,7 @@ export function PurchaseOrderList({
                           triggerHaptic(10);
                           onSendWhatsApp(order);
                         }}
-                        className="h-8 px-2.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-xs font-semibold text-[#14532D] dark:text-emerald-300 flex items-center gap-1 shadow-2xs transition-colors"
+                        className="h-8 px-2.5 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900 text-xs font-semibold text-[#1E3A8A] dark:text-blue-300 flex items-center gap-1 shadow-2xs transition-colors"
                         title="Send via WhatsApp"
                       >
                         <MessageSquare className="w-3.5 h-3.5" />
@@ -342,7 +342,7 @@ export function PurchaseOrderList({
                           triggerHaptic(10);
                           onReceiveGoods(order);
                         }}
-                        className="h-8 px-2.5 rounded-lg bg-[#14532D] hover:bg-[#166534] text-xs font-semibold text-white flex items-center gap-1 shadow-2xs transition-colors"
+                        className="h-8 px-2.5 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] text-xs font-semibold text-white flex items-center gap-1 shadow-2xs transition-colors"
                         title="Record Goods Delivery"
                       >
                         <PackageCheck className="w-3.5 h-3.5" />

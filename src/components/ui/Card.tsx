@@ -22,7 +22,7 @@ export function Card({
     warning:
       'bg-amber-50/40 dark:bg-amber-950/20 border-2 border-amber-400 dark:border-amber-700 text-slate-900 dark:text-white',
     ok:
-      'bg-emerald-50/40 dark:bg-emerald-950/20 border-2 border-emerald-400 dark:border-emerald-800 text-slate-900 dark:text-white',
+      'bg-blue-50/40 dark:bg-blue-950/20 border-2 border-blue-400 dark:border-blue-800 text-slate-900 dark:text-white',
   }[variant];
 
   return (

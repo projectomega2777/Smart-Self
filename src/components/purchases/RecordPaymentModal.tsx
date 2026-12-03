@@ -138,7 +138,7 @@ export function RecordPaymentModal({
         {/* Header */}
         <div className="sticky top-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-5 py-3.5 flex items-center justify-between rounded-t-xl z-10">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-[#14532D] dark:text-emerald-400 border border-emerald-100 dark:border-emerald-800/60 flex items-center justify-center font-bold">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-[#1E3A8A] dark:text-blue-400 border border-blue-100 dark:border-blue-800/60 flex items-center justify-center font-bold">
               <CreditCard className="w-4 h-4" />
             </div>
             <div>
@@ -177,7 +177,7 @@ export function RecordPaymentModal({
             </div>
             <div className="flex items-center justify-between text-xs">
               <span className="text-[#64748B] dark:text-slate-400">Already Paid</span>
-              <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+              <span className="text-blue-700 dark:text-blue-400 font-medium">
                 {formatCurrency(Number(invoice.amount_paid || 0))}
               </span>
             </div>
@@ -185,7 +185,7 @@ export function RecordPaymentModal({
               <span className="text-xs font-bold text-[#1E293B] dark:text-white">
                 Remaining Balance
               </span>
-              <span className="text-sm font-bold text-[#14532D] dark:text-emerald-400">
+              <span className="text-sm font-bold text-[#1E3A8A] dark:text-blue-400">
                 {formatCurrency(remainingBalance)}
               </span>
             </div>
@@ -206,7 +206,7 @@ export function RecordPaymentModal({
                   }}
                   className={`h-8 px-2 rounded-lg text-xs font-semibold border transition-colors flex items-center justify-center gap-1 ${
                     Number(amount) === remainingBalance
-                      ? 'bg-[#14532D] dark:bg-emerald-700 text-white border-[#14532D] dark:border-emerald-600'
+                      ? 'bg-[#1E3A8A] dark:bg-blue-700 text-white border-[#1E3A8A] dark:border-blue-600'
                       : 'bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[#1E293B] dark:text-slate-200 border-slate-200 dark:border-slate-700'
                   }`}
                 >
@@ -221,7 +221,7 @@ export function RecordPaymentModal({
                   }}
                   className={`h-8 px-2 rounded-lg text-xs font-semibold border transition-colors flex items-center justify-center gap-1 ${
                     Number(amount) === Number((remainingBalance / 2).toFixed(2))
-                      ? 'bg-[#14532D] dark:bg-emerald-700 text-white border-[#14532D] dark:border-emerald-600'
+                      ? 'bg-[#1E3A8A] dark:bg-blue-700 text-white border-[#1E3A8A] dark:border-blue-600'
                       : 'bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[#1E293B] dark:text-slate-200 border-slate-200 dark:border-slate-700'
                   }`}
                 >
@@ -260,7 +260,7 @@ export function RecordPaymentModal({
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="0.00"
                 required
-                className="w-full h-10 pl-8 pr-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-base font-bold text-[#1E293B] dark:text-white focus:outline-hidden focus:ring-1 focus:ring-[#14532D] dark:focus:ring-emerald-600 focus:border-[#14532D] dark:focus:border-emerald-600 transition-colors"
+                className="w-full h-10 pl-8 pr-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-base font-bold text-[#1E293B] dark:text-white focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] dark:focus:ring-blue-600 focus:border-[#1E3A8A] dark:focus:border-blue-600 transition-colors"
               />
             </div>
           </div>
@@ -283,20 +283,20 @@ export function RecordPaymentModal({
                     }}
                     className={`p-2.5 rounded-lg border text-left transition-all ${
                       isSelected
-                        ? 'border-[#14532D] dark:border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 shadow-2xs'
+                        ? 'border-[#1E3A8A] dark:border-blue-500 bg-blue-50/50 dark:bg-blue-950/30 shadow-2xs'
                         : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700'
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <span
                         className={`text-xs font-bold ${
-                          isSelected ? 'text-[#14532D] dark:text-emerald-400' : 'text-[#1E293B] dark:text-slate-200'
+                          isSelected ? 'text-[#1E3A8A] dark:text-blue-400' : 'text-[#1E293B] dark:text-slate-200'
                         }`}
                       >
                         {pm.label}
                       </span>
                       {isSelected && (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#14532D] dark:text-emerald-400" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#1E3A8A] dark:text-blue-400" />
                       )}
                     </div>
                     <span className="text-[10px] text-[#64748B] dark:text-slate-400 block mt-0.5">
@@ -319,7 +319,7 @@ export function RecordPaymentModal({
                 value={paymentDate}
                 onChange={(e) => setPaymentDate(e.target.value)}
                 required
-                className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] dark:focus:ring-emerald-600 focus:border-[#14532D] dark:focus:border-emerald-600"
+                className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] dark:focus:ring-blue-600 focus:border-[#1E3A8A] dark:focus:border-blue-600"
               />
             </div>
 
@@ -332,7 +332,7 @@ export function RecordPaymentModal({
                 value={reference}
                 onChange={(e) => setReference(e.target.value)}
                 placeholder="e.g. UPI Ref / Cheque 1024"
-                className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] dark:focus:ring-emerald-600 focus:border-[#14532D] dark:focus:border-emerald-600"
+                className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] dark:focus:ring-blue-600 focus:border-[#1E3A8A] dark:focus:border-blue-600"
               />
             </div>
           </div>
@@ -347,7 +347,7 @@ export function RecordPaymentModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g. Paid via GPay at counter"
-              className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] dark:focus:ring-emerald-600 focus:border-[#14532D] dark:focus:border-emerald-600"
+              className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] dark:focus:ring-blue-600 focus:border-[#1E3A8A] dark:focus:border-blue-600"
             />
           </div>
 
@@ -364,7 +364,7 @@ export function RecordPaymentModal({
             <button
               type="submit"
               disabled={submitting || remainingBalance <= 0}
-              className="h-9 px-4 rounded-lg bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-xs font-semibold text-white flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors disabled:opacity-50"
+              className="h-9 px-4 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600 text-xs font-semibold text-white flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors disabled:opacity-50"
             >
               {submitting ? (
                 <>

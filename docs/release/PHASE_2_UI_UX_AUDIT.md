@@ -1,7 +1,7 @@
-# KiranaAssist — Phase 2 UI/UX Comprehensive Audit Report
+﻿# Smart Self — Phase 2 UI/UX Comprehensive Audit Report
 ## Document ID: `PHASE_2_UI_UX_AUDIT.md`
 **Author:** Lead UI/UX Engineer, Mobile Product Architect & Accessibility Specialist  
-**Project:** KiranaAssist Retail Ecosystem  
+**Project:** Smart Self Retail Ecosystem  
 **Target Platform:** Mobile-First Android PWA & Desktop Owner Portal  
 **Status:** Audit Completed — Architecture Remediation Approved  
 **Date:** November 2026  
@@ -10,7 +10,7 @@
 
 ## 1. Executive Summary
 
-This audit assesses the visual design, user experience, ergonomic usability, responsiveness, and accessibility of **KiranaAssist Phase 1**.
+This audit assesses the visual design, user experience, ergonomic usability, responsiveness, and accessibility of **Smart Self Phase 1**.
 
 While the functional engine (Next.js 14, Capacitor 8, Supabase sync, offline mutation queue, camera OCR scanner, WhatsApp deals, financial metrics) is verified and operational, the presentation layer exhibits characteristic "prototype-era" visual artifacts:
 - Excessive decorative borders and harsh glow animations.

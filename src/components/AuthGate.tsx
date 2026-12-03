@@ -19,7 +19,7 @@ function isPublicRoute(pathname: string): boolean {
 function AuthLoading({ label }: { label: string }) {
   return (
     <div className="min-h-[50vh] flex flex-col items-center justify-center gap-3 p-6 text-center">
-      <Loader2 className="w-6 h-6 animate-spin text-emerald-700 dark:text-emerald-400" />
+      <Loader2 className="w-6 h-6 animate-spin text-blue-700 dark:text-blue-400" />
       <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
         {label}
       </p>
@@ -48,7 +48,7 @@ function AuthTimeoutRecovery({ onRetry }: { onRetry: () => void }) {
           <button
             type="button"
             onClick={onRetry}
-            className="w-full sm:w-auto min-h-[44px] px-4 rounded-xl bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-xs font-bold text-white flex items-center justify-center gap-1.5 transition-colors"
+            className="w-full sm:w-auto min-h-[44px] px-4 rounded-xl bg-[#1E3A8A] hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600 text-xs font-bold text-white flex items-center justify-center gap-1.5 transition-colors"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>{t('auth.retrySession')}</span>

@@ -1,8 +1,8 @@
-/**
+﻿/**
 -- ============================================================================
 -- phase4.4.1-security-corrections.test.mjs
 --
--- KiranaAssist — Phase 4.4.1 Security Remediation & Verification Suite
+-- Smart Self — Phase 4.4.1 Security Remediation & Verification Suite
 --
 -- Independent verification of all seven Phase 4.4.1 remediation scopes:
 --   Scope A: Offline authorization ticket security (identity verification, device-binding, direct-access revocation)
@@ -939,7 +939,7 @@ test('Phase 4.4.1 Security Remediation & Engineering Verification Suite', async 
         mutationQueue.enqueue('RPC', 'post_sale_atomic', { p_sale_id: 'sale-bad-status', p_idempotency_key: 'idem-bad' });
         await mutationQueue.processQueue();
 
-        const stored = JSON.parse(storageMap.get('kirana_assist_mutation_queue') || '[]');
+        const stored = JSON.parse(storageMap.get('smart_self_mutation_queue') || '[]');
         assert.equal(stored.length, 1);
         assert.ok(stored[0].lastError?.includes('unexpected status'));
       } finally {
@@ -968,7 +968,7 @@ test('Phase 4.4.1 Security Remediation & Engineering Verification Suite', async 
 
         // Must not retry 5 times; should terminate after attempt 1
         assert.equal(callAttempts, 1);
-        const stored = JSON.parse(storageMap.get('kirana_assist_mutation_queue') || '[]');
+        const stored = JSON.parse(storageMap.get('smart_self_mutation_queue') || '[]');
         assert.equal(stored[0].status, 'FAILED');
       } finally {
         setSupabaseInstance(null);

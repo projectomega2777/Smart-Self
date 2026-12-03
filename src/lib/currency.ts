@@ -1,5 +1,5 @@
 /**
- * KiranaAssist — Centralized INR Currency Standardization & Arithmetic Engine
+ * Smart Self — Centralized INR Currency Standardization & Arithmetic Engine
  *
  * Monetary Arithmetic & Integrity Policy (Phase 4.4.1.3):
  * 1. ISO Currency Code: 'INR'

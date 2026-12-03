@@ -1,4 +1,4 @@
-# KiranaAssist — Database Security Audit Report
+﻿# Smart Self — Database Security Audit Report
 ## Phase 4.4.1.2 Baseline Catalog Inspection & Phase 4.4.1.3 Remediation Addendum
 
 **Date (Updated):** 2026-11-25 (Reconciling original Phase 4.4.1.2 report dated 2026-11-22 prior to `20261127` / `165d5b9`)  

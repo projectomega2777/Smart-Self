@@ -43,8 +43,8 @@ export interface SyncStatus {
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
-const QUEUE_KEY = 'kirana_assist_mutation_queue';
-const SYNC_STATUS_KEY = 'kirana_assist_sync_status';
+const QUEUE_KEY = 'smart_self_mutation_queue';
+const SYNC_STATUS_KEY = 'smart_self_sync_status';
 const MAX_RETRIES = 5;
 const isTestRunner = typeof process !== 'undefined' && (
   process.env?.NODE_ENV === 'test' ||

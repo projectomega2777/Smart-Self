@@ -107,7 +107,7 @@ export function TopNav({
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={handleSearchKeyDown}
             placeholder={t('dashboard.topSearchPlaceholder') || 'Search items or barcode…'}
-            className="w-full h-9 pl-9 pr-16 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-[#1E293B] dark:text-white placeholder:text-[#64748B] dark:placeholder:text-slate-400 outline-none focus:border-[#14532D] dark:focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-800 transition-colors"
+            className="w-full h-9 pl-9 pr-16 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-[#1E293B] dark:text-white placeholder:text-[#64748B] dark:placeholder:text-slate-400 outline-none focus:border-[#1E3A8A] dark:focus:border-blue-500 focus:bg-white dark:focus:bg-slate-800 transition-colors"
           />
           <div className="absolute inset-y-0 right-0 pr-2 flex items-center gap-1">
             <button
@@ -116,7 +116,7 @@ export function TopNav({
                 triggerHaptic(15);
                 if (onOpenScanner) onOpenScanner();
               }}
-              className="p-1 text-slate-400 hover:text-[#14532D] dark:hover:text-emerald-400 transition-colors"
+              className="p-1 text-slate-400 hover:text-[#1E3A8A] dark:hover:text-blue-400 transition-colors"
               title={t('nav.scan') || 'Scan Barcode'}
               aria-label="Scan barcode"
             >
@@ -136,9 +136,9 @@ export function TopNav({
           type="button"
           onClick={() => {
             triggerHaptic(15);
-            window.dispatchEvent(new CustomEvent('kirana-open-stock-check'));
+            window.dispatchEvent(new CustomEvent('smartself-open-stock-check'));
           }}
-          className="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-[#14532D] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors"
+          className="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-semibold bg-[#EFF6FF] dark:bg-blue-950/50 text-[#1E3A8A] dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors"
           title={t('voice.stockCheckTitle') || 'Quick Stock Check (F2)'}
         >
           <PackageSearch className="w-3.5 h-3.5 stroke-[1.75px]" />
@@ -178,12 +178,12 @@ export function TopNav({
                   }}
                   className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-left transition-colors ${
                     language === lang.code
-                      ? 'bg-[#14532D]/10 text-[#14532D] dark:text-emerald-400 font-medium'
+                      ? 'bg-[#1E3A8A]/10 text-[#1E3A8A] dark:text-blue-400 font-medium'
                       : 'text-[#64748B] dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-[#1E293B] dark:hover:text-white'
                   }`}
                 >
                   <span>{lang.label}</span>
-                  {language === lang.code && <Check className="w-3 h-3 text-[#14532D] dark:text-emerald-400" />}
+                  {language === lang.code && <Check className="w-3 h-3 text-[#1E3A8A] dark:text-blue-400" />}
                 </button>
               ))}
             </div>

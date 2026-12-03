@@ -4,11 +4,13 @@ const fs = require('fs');
 const http = require('http');
 const { spawn } = require('child_process');
 const { autoUpdater } = require('electron-updater');
+const sherpaVoice = require('./sherpa-voice.cjs');
 
 const IS_DEV = Boolean(process.env.ELECTRON_DEV_URL);
 const DEV_URL = process.env.ELECTRON_DEV_URL || 'http://localhost:3000';
 
 let mainWindow = null;
+let liveCounterWindow = null;
 let tray = null;
 let staticServer = null;
 let serverPort = null;
@@ -18,7 +20,7 @@ let updateStatus = { state: 'idle' };
 function broadcastUpdateStatus(nextStatus) {
   updateStatus = nextStatus;
   if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('kirana:update-status', updateStatus);
+    mainWindow.webContents.send('smartself:update-status', updateStatus);
   }
 }
 
@@ -208,7 +210,7 @@ function startStaticServer() {
 
 function sendShortcut(action) {
   if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('kirana:shortcut', action);
+    mainWindow.webContents.send('smartself:shortcut', action);
   }
 }
 
@@ -220,6 +222,9 @@ function registerKeyboardShortcuts(win) {
     if (input.key === 'F1') {
       event.preventDefault();
       sendShortcut('new-bill');
+    } else if (input.key === 'F3') {
+      event.preventDefault();
+      void openLiveCounterWindow();
     } else if (input.key === 'F11') {
       event.preventDefault();
       win.setFullScreen(!win.isFullScreen());
@@ -259,11 +264,11 @@ function createTray(iconPath) {
     const icon = nativeImage.createFromPath(iconPath);
     if (icon.isEmpty()) return;
     tray = new Tray(icon.resize({ width: 16, height: 16 }));
-    tray.setToolTip('KiranaAssist Desktop POS');
+    tray.setToolTip('Smart Self Desktop POS');
     tray.setContextMenu(
       Menu.buildFromTemplate([
         {
-          label: 'Open KiranaAssist',
+          label: 'Open Smart Self',
           click: () => {
             if (mainWindow) {
               if (mainWindow.isMinimized()) mainWindow.restore();
@@ -312,14 +317,14 @@ async function createWindow() {
     y: state.y,
     minWidth: 1024,
     minHeight: 680,
-    title: 'KiranaAssist POS',
+    title: 'Smart Self POS',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     backgroundColor: '#0f172a',
     autoHideMenuBar: true,
     titleBarStyle: 'hidden',
     titleBarOverlay: {
-      color: '#0f172a',
-      symbolColor: '#e2e8f0',
+      color: '#1E3A8A',
+      symbolColor: '#ffffff',
       height: 34,
     },
     webPreferences: {
@@ -360,6 +365,45 @@ async function createWindow() {
   }
 }
 
+async function openLiveCounterWindow() {
+  if (liveCounterWindow && !liveCounterWindow.isDestroyed()) {
+    if (liveCounterWindow.isMinimized()) liveCounterWindow.restore();
+    liveCounterWindow.show();
+    liveCounterWindow.focus();
+    return { ok: true };
+  }
+
+  const iconPath = path.join(__dirname, 'icon.png');
+  const baseUrl = IS_DEV
+    ? DEV_URL
+    : serverPort
+      ? `http://127.0.0.1:${serverPort}`
+      : await startStaticServer(path.join(__dirname, '..', 'out'));
+
+  liveCounterWindow = new BrowserWindow({
+    width: 980,
+    height: 740,
+    minWidth: 520,
+    minHeight: 480,
+    title: 'Smart Self — Live Counter',
+    icon: fs.existsSync(iconPath) ? iconPath : undefined,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+
+  liveCounterWindow.on('closed', () => {
+    liveCounterWindow = null;
+  });
+
+  await liveCounterWindow.loadURL(`${baseUrl}/counter?popout=1`);
+  return { ok: true };
+}
+
 // Single-instance lock so shopkeepers don't open duplicate POS windows
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -384,17 +428,17 @@ if (!gotLock) {
       });
     }
 
-    ipcMain.handle('kirana:get-info', () => ({
+    ipcMain.handle('smartself:get-info', () => ({
       version: app.getVersion(),
       platform: process.platform,
       isPackaged: app.isPackaged,
     }));
 
-    ipcMain.handle('kirana:check-for-updates', () => checkForAppUpdates());
+    ipcMain.handle('smartself:check-for-updates', () => checkForAppUpdates());
 
-    ipcMain.handle('kirana:get-update-status', () => updateStatus);
+    ipcMain.handle('smartself:get-update-status', () => updateStatus);
 
-    ipcMain.handle('kirana:install-update', () => {
+    ipcMain.handle('smartself:install-update', () => {
       if (!app.isPackaged || updateStatus.state !== 'downloaded') {
         return { ok: false };
       }
@@ -402,7 +446,18 @@ if (!gotLock) {
       return { ok: true };
     });
 
-    ipcMain.handle('kirana:voice-stop', () => {
+    ipcMain.handle('smartself:open-live-counter', () => openLiveCounterWindow());
+
+    ipcMain.handle('smartself:set-always-on-top', (event, enabled) => {
+      const win = BrowserWindow.fromWebContents(event.sender);
+      if (win && !win.isDestroyed()) {
+        win.setAlwaysOnTop(Boolean(enabled));
+        return { ok: true };
+      }
+      return { ok: false };
+    });
+
+    ipcMain.handle('smartself:voice-stop', () => {
       if (activeVoiceProc) {
         try {
           activeVoiceProc.kill();
@@ -414,7 +469,14 @@ if (!gotLock) {
       return { ok: true };
     });
 
-    ipcMain.handle('kirana:voice-listen', async (_event, lang) => {
+    ipcMain.handle('smartself:voice-listen', async (_event, lang, rawHints) => {
+      if (sherpaVoice.hasBundledModel()) {
+        const sherpaRes = await sherpaVoice.recognizeWithSherpa(4500);
+        if (sherpaRes && (sherpaRes.ok || sherpaRes.error === 'no-speech')) {
+          return sherpaRes;
+        }
+      }
+
       if (process.platform !== 'win32') {
         return { ok: false, error: 'unsupported' };
       }
@@ -429,6 +491,35 @@ if (!gotLock) {
       }
 
       const requestedLang = typeof lang === 'string' && lang.trim() ? lang.trim() : 'en-IN';
+      const sanitizedHints = Array.isArray(rawHints)
+        ? Array.from(
+            new Set(
+              rawHints
+                .flatMap((h) => {
+                  const clean = String(h || '')
+                    .replace(/[^a-zA-Z0-9\s-]/g, ' ')
+                    .trim();
+                  if (!clean) return [];
+                  const words = clean.split(/\s+/).filter((w) => w.length >= 2);
+                  return [clean, ...words];
+                })
+                .slice(0, 120)
+            )
+          )
+        : [];
+
+      const defaultKiranaWords = [
+        'milk', 'dudh', 'atta', 'flour', 'rice', 'chawal', 'sugar', 'chini',
+        'salt', 'namak', 'oil', 'tel', 'tea', 'chai', 'coffee', 'biscuit',
+        'soap', 'maggi', 'noodles', 'butter', 'bread', 'dal', 'paneer',
+        'curd', 'dahi', 'ghee', 'chips', 'masala', 'shampoo', 'toothpaste',
+        'water', 'juice', 'chocolate', 'parle', 'amul', 'tata', 'fortune',
+      ];
+      const productList = Array.from(new Set([...sanitizedHints, ...defaultKiranaWords]));
+      const psProductArray = productList
+        .map((w) => `'${w.replace(/'/g, "''")}'`)
+        .join(',');
+
       const psScript = [
         'Add-Type -AssemblyName System.Speech;',
         '$OutputEncoding = [System.Text.Encoding]::UTF8;',
@@ -439,11 +530,27 @@ if (!gotLock) {
         '  if (-not $match) { $match = $installed | Where-Object { $_.Culture.TwoLetterISOLanguageName -eq "en" } | Select-Object -First 1; }',
         '  $rec = if ($match) { New-Object System.Speech.Recognition.SpeechRecognitionEngine($match) } else { New-Object System.Speech.Recognition.SpeechRecognitionEngine };',
         '  $rec.SetInputToDefaultAudioDevice();',
-        '  $rec.LoadGrammar((New-Object System.Speech.Recognition.DictationGrammar));',
+        '  $nums = New-Object System.Speech.Recognition.Choices;',
+        '  $nums.Add([string[]]@("half","quarter","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","fifteen","twenty","twenty five","thirty","forty","fifty","hundred","1","2","3","4","5","6","7","8","9","10","12","15","20","25","30","50","100","200","500"));',
+        '  $units = New-Object System.Speech.Recognition.Choices;',
+        '  $units.Add([string[]]@("kg","kilo","kilogram","gram","grams","g","litre","liter","lit","ml","pack","packet","packets","piece","pieces","pcs","bottle","box","dozen","rupees","rs"));',
+        '  $prods = New-Object System.Speech.Recognition.Choices;',
+        `  $prods.Add([string[]]@(${psProductArray}));`,
+        '  $cmds = New-Object System.Speech.Recognition.Choices;',
+        '  $cmds.Add([string[]]@("clear","undo","checkout","done","cancel","cash","upi","pay"));',
+        '  $gb1 = New-Object System.Speech.Recognition.GrammarBuilder; $gb1.Append($nums); $gb1.Append($units); $gb1.Append($prods);',
+        '  $gb2 = New-Object System.Speech.Recognition.GrammarBuilder; $gb2.Append($nums); $gb2.Append($prods);',
+        '  $gb3 = New-Object System.Speech.Recognition.GrammarBuilder; $gb3.Append($prods); $gb3.Append($nums);',
+        '  $gb4 = New-Object System.Speech.Recognition.GrammarBuilder($prods);',
+        '  $gb5 = New-Object System.Speech.Recognition.GrammarBuilder($cmds);',
+        '  $root = New-Object System.Speech.Recognition.Choices($gb1, $gb2, $gb3, $gb4, $gb5);',
+        '  $gram = New-Object System.Speech.Recognition.Grammar($root);',
+        '  $gram.Weight = 1.0;',
+        '  $rec.LoadGrammar($gram);',
         '  $rec.InitialSilenceTimeout = [TimeSpan]::FromSeconds(6);',
-        '  $rec.EndSilenceTimeout = [TimeSpan]::FromSeconds(1.2);',
-        '  $res = $rec.Recognize([TimeSpan]::FromSeconds(12));',
-        '  if ($res -and $res.Text) {',
+        '  $rec.EndSilenceTimeout = [TimeSpan]::FromSeconds(1.0);',
+        '  $res = $rec.Recognize([TimeSpan]::FromSeconds(10));',
+        '  if ($res -and $res.Text -and $res.Confidence -ge 0.42) {',
         '    @{ ok = $true; transcript = $res.Text; confidence = [Math]::Round($res.Confidence, 3) } | ConvertTo-Json -Compress',
         '  } else {',
         '    @{ ok = $false; error = "no-speech" } | ConvertTo-Json -Compress',
@@ -493,7 +600,7 @@ if (!gotLock) {
       });
     });
 
-    ipcMain.handle('kirana:print-receipt', async () => {
+    ipcMain.handle('smartself:print-receipt', async () => {
       if (!mainWindow || mainWindow.isDestroyed()) {
         return { ok: false, error: 'Window unavailable' };
       }
@@ -518,7 +625,7 @@ if (!gotLock) {
         }
       })
       .catch((err) => {
-        console.error('Failed to start KiranaAssist Desktop:', err);
+        console.error('Failed to start Smart Self Desktop:', err);
         app.quit();
       });
   });

@@ -82,7 +82,7 @@ export function ExecutiveMetricsRow({ items }: ExecutiveMetricsRowProps) {
           <span className="text-xs font-semibold text-[#64748B] dark:text-slate-400 uppercase tracking-wider">
             {t('portal.valWholesale')}
           </span>
-          <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-[#14532D] dark:text-emerald-400 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-[#1E3A8A] dark:text-blue-400 flex items-center justify-center">
             <IndianRupee className="w-4 h-4 stroke-[2.2px]" />
           </div>
         </div>
@@ -91,7 +91,7 @@ export function ExecutiveMetricsRow({ items }: ExecutiveMetricsRowProps) {
           <span className="text-2xl font-black text-[#1E293B] dark:text-white tabular-nums font-mono">
             {formatCurrency(metrics.totalWholesaleValuation)}
           </span>
-          <span className="text-xs text-emerald-700 dark:text-emerald-400 font-bold">
+          <span className="text-xs text-blue-700 dark:text-blue-400 font-bold">
             +{metrics.grossMargin}% Markup
           </span>
         </div>
@@ -161,13 +161,13 @@ export function ExecutiveMetricsRow({ items }: ExecutiveMetricsRowProps) {
           <span className="text-xs font-semibold text-[#64748B] dark:text-slate-400 uppercase tracking-wider">
             Restock Needed
           </span>
-          <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-[#14532D] dark:text-emerald-400 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-[#1E3A8A] dark:text-blue-400 flex items-center justify-center">
             <PackageCheck className="w-4 h-4 stroke-[2.2px]" />
           </div>
         </div>
 
         <div className="flex items-baseline gap-2">
-          <span className="text-2xl font-black text-[#14532D] dark:text-emerald-400 tabular-nums font-mono">
+          <span className="text-2xl font-black text-[#1E3A8A] dark:text-blue-400 tabular-nums font-mono">
             {metrics.lowStockItemsCount + metrics.outOfStockCount}
           </span>
           <span className="text-xs text-[#64748B] dark:text-slate-400 font-semibold">

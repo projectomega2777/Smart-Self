@@ -1,4 +1,4 @@
-# KiranaAssist — Phase 4.1 Final Architecture Verification & Security Audit
+﻿# Smart Self — Phase 4.1 Final Architecture Verification & Security Audit
 
 **Date:** November 22, 2026  
 **Status:** Audit Completed & Hardened Locally  
@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary
 
-As required prior to authorizing Phase 5, an adversarial security, conversion-integrity, and data-protection audit was conducted across the entire Phase 1 through Phase 4 implementation of KiranaAssist.
+As required prior to authorizing Phase 5, an adversarial security, conversion-integrity, and data-protection audit was conducted across the entire Phase 1 through Phase 4 implementation of Smart Self.
 
 This audit targeted the vulnerability surface of POS dispensation, atomic stock movement, transaction snapshot immutability, multi-tenant isolation, price list resolution, and offline sync replay. Multiple architectural vulnerabilities were discovered and resolved:
 1. **Conversion Integrity Vulnerability (CRITICAL):** Database relied on client-supplied `unit_factor`, allowing a forged client payload to alter stock deductions (e.g. deducting 0.010 g instead of 10,000 g for 10 kg). Corrected with server-side authoritative factor verification.

@@ -1,4 +1,4 @@
-import { getSupabase, isSupabaseConfigured } from './supabase.ts';
+﻿import { getSupabase, isSupabaseConfigured } from './supabase.ts';
 import type {
   InventoryItem,
   Store,
@@ -17,10 +17,10 @@ import { applyStockDelta, clampQuantity } from './quantity.ts';
 import { deriveUnitFields } from './units.ts';
 
 const STORAGE_KEYS = {
-  CURRENT_STORE_ID: 'kirana_assist_current_store_id',
-  STORES: 'kirana_assist_stores',
-  ITEMS: 'kirana_assist_items',
-  OFFLINE_QUEUE: 'kirana_assist_offline_queue',
+  CURRENT_STORE_ID: 'smart_self_current_store_id',
+  STORES: 'smart_self_stores',
+  ITEMS: 'smart_self_items',
+  OFFLINE_QUEUE: 'smart_self_offline_queue',
 };
 
 const isClient = typeof window !== 'undefined';
@@ -181,7 +181,7 @@ export class StorageService {
             const pendingInsertIds = new Set<string>();
             if (isClient) {
               try {
-                const rawQ = localStorage.getItem('kirana_assist_mutation_queue');
+                const rawQ = localStorage.getItem('smart_self_mutation_queue');
                 if (rawQ) {
                   const parsedQ = JSON.parse(rawQ);
                   if (Array.isArray(parsedQ)) {
@@ -287,16 +287,16 @@ export class StorageService {
       STORAGE_KEYS.STORES,
       STORAGE_KEYS.ITEMS,
       STORAGE_KEYS.OFFLINE_QUEUE,
-      'kirana_assist_activities',
-      'kirana_assist_sales',
-      'kirana_assist_price_tiers',
-      'kirana_assist_pricing_policies',
-      'kirana_assist_offline_ticket',
-      'kirana_assist_grns',
-      'kirana_assist_stock_movements',
-      'kirana_assist_purchase_orders',
-      'kirana_assist_suppliers',
-      'kirana_assist_sync_event',
+      'smart_self_activities',
+      'smart_self_sales',
+      'smart_self_price_tiers',
+      'smart_self_pricing_policies',
+      'smart_self_offline_ticket',
+      'smart_self_grns',
+      'smart_self_stock_movements',
+      'smart_self_purchase_orders',
+      'smart_self_suppliers',
+      'smart_self_sync_event',
     ];
     for (const key of keysToClear) {
       try {
@@ -308,12 +308,12 @@ export class StorageService {
 
     // Clear per-store prefixed caches (returns, invoices, payments) while preserving device_id
     const dynamicPrefixes = [
-      'kirana_returns_',
-      'kirana_invoices_',
-      'kirana_payments_',
-      'kirana_assist_purchase_returns_',
-      'kirana_assist_purchase_invoices_',
-      'kirana_assist_purchase_payments_',
+      'smart_self_returns_',
+      'smart_self_invoices_',
+      'smart_self_payments_',
+      'smart_self_purchase_returns_',
+      'smart_self_purchase_invoices_',
+      'smart_self_purchase_payments_',
     ];
     try {
       const dynamicKeys: string[] = [];
@@ -573,8 +573,8 @@ export class StorageService {
     this.setStores(STORE_BRANCHES);
     this.setCurrentStoreId(STORE_BRANCHES[0].id);
     if (isClient) {
-      localStorage.removeItem('kirana_assist_activities');
-      localStorage.removeItem('kirana_assist_sales');
+      localStorage.removeItem('smart_self_activities');
+      localStorage.removeItem('smart_self_sales');
     }
     syncEngine.broadcast({ type: 'BULK_STOCK_RESTORE' });
     return INITIAL_ITEMS;
@@ -586,7 +586,7 @@ export class StorageService {
   static getActivities(): DashboardActivity[] {
     if (!isClient) return [];
     try {
-      const stored = localStorage.getItem('kirana_assist_activities');
+      const stored = localStorage.getItem('smart_self_activities');
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) return parsed;
@@ -612,7 +612,7 @@ export class StorageService {
       try {
         const current = this.getActivities();
         const updated = [newActivity, ...current].slice(0, 50);
-        localStorage.setItem('kirana_assist_activities', JSON.stringify(updated));
+        localStorage.setItem('smart_self_activities', JSON.stringify(updated));
       } catch (e) {
         console.error('Error saving activity to localStorage', e);
       }
@@ -626,7 +626,7 @@ export class StorageService {
   static getSalesTransactions(): SaleTransaction[] {
     if (!isClient) return [];
     try {
-      const stored = localStorage.getItem('kirana_assist_sales');
+      const stored = localStorage.getItem('smart_self_sales');
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) return parsed;
@@ -654,7 +654,7 @@ export class StorageService {
       try {
         const current = this.getSalesTransactions();
         const updated = [newSale, ...current];
-        localStorage.setItem('kirana_assist_sales', JSON.stringify(updated));
+        localStorage.setItem('smart_self_sales', JSON.stringify(updated));
 
         // Also automatically add a recent activity record!
         this.addActivity({
@@ -678,7 +678,7 @@ export class StorageService {
   static getPriceTiers(storeId?: string): ProductPriceTier[] {
     if (!isClient) return [];
     try {
-      const stored = localStorage.getItem('kirana_assist_price_tiers');
+      const stored = localStorage.getItem('smart_self_price_tiers');
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) {
@@ -694,7 +694,7 @@ export class StorageService {
   static savePriceTiers(tiers: ProductPriceTier[]): void {
     if (!isClient) return;
     try {
-      localStorage.setItem('kirana_assist_price_tiers', JSON.stringify(tiers));
+      localStorage.setItem('smart_self_price_tiers', JSON.stringify(tiers));
     } catch (e) {
       console.error('Error saving price tiers to localStorage', e);
     }
@@ -710,7 +710,7 @@ export class StorageService {
     };
     if (!isClient || !storeId) return defaultPolicy;
     try {
-      const stored = localStorage.getItem('kirana_assist_pricing_policies');
+      const stored = localStorage.getItem('smart_self_pricing_policies');
       if (stored) {
         const parsed = JSON.parse(stored);
         if (parsed && typeof parsed === 'object') {
@@ -726,10 +726,10 @@ export class StorageService {
   static savePricingPolicy(policy: StorePricingPolicy): void {
     if (!isClient || !policy.store_id) return;
     try {
-      const stored = localStorage.getItem('kirana_assist_pricing_policies');
+      const stored = localStorage.getItem('smart_self_pricing_policies');
       const policies = stored ? JSON.parse(stored) : {};
       policies[policy.store_id] = policy;
-      localStorage.setItem('kirana_assist_pricing_policies', JSON.stringify(policies));
+      localStorage.setItem('smart_self_pricing_policies', JSON.stringify(policies));
     } catch (e) {
       console.error('Error saving pricing policy to localStorage', e);
     }

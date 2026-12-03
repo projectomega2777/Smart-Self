@@ -1,6 +1,6 @@
 export const en = {
   common: {
-    appName: 'KiranaAssist',
+    appName: 'Smart Self',
     save: 'Save',
     saving: 'Saving...',
     cancel: 'Cancel',
@@ -251,7 +251,7 @@ export const en = {
     genericError: 'Something went wrong',
   },
   dashboard: {
-    title: 'Kirana Inventory',
+    title: 'Smart Self Inventory',
     searchPlaceholder: 'Search items by name, category, batch...',
     showingItems: 'Showing {{count}} of {{total}} items',
     resetFilters: 'Reset Filters',
@@ -259,7 +259,7 @@ export const en = {
     noItemsFoundDesc:
       'Try searching with another keyword or add a new stock item.',
     addNewItem: 'Add Stock Item',
-    loadingInventory: 'Loading Kirana inventory...',
+    loadingInventory: 'Loading Smart Self inventory...',
     subtitle: 'Daily stock, expiry and pricing at a glance',
     statTotal: 'Items in store',
     statLow: 'Low stock',
@@ -289,7 +289,7 @@ export const en = {
     minStockLabel: 'Minimum stock: {{count}}',
     left: 'left',
     countLeft: '{{count}} left',
-    promoTitle: 'KiranaAssist',
+    promoTitle: 'Smart Self',
     promoSubtitle: 'Growing Your Business Together',
     getHelp: 'Get Help →',
     topSearchPlaceholder: 'Search products, barcode or scan... (Ctrl + K)',
@@ -362,7 +362,7 @@ export const en = {
   },
   addItem: {
     titleAdd: 'Add Item to Inventory',
-    titleEdit: 'Edit Kirana Item',
+    titleEdit: 'Edit Store Item',
     subtitle: 'Enter product details, pricing, and expiry date',
     nameLabel: 'Item Name',
     namePlaceholder: 'e.g. Amul Taaza Milk 500ml',
@@ -544,7 +544,15 @@ export const en = {
     originalPriceLabel: 'Regular price',
   },
   portal: {
-    title: 'KiranaAssist Owner Executive Portal',
+    // Sidebar Navigation
+    inventoryManagement: 'Inventory Management',
+    liveCounter: 'Live Counter',
+    purchasesSuppliers: 'Purchases & Suppliers',
+    memberManagement: 'Member Management',
+    settings: 'Settings',
+
+    // Page Content
+    title: 'Smart Self Owner Executive Portal',
     subtitle:
       'Financial metrics, expiry risk and wholesale purchase orders across your store',
     activeBranch: 'Active Branch',
@@ -620,7 +628,7 @@ export const en = {
     userPhone: 'Phone Number',
     userRole: 'Role',
     logout: 'Log Out',
-    logoutConfirm: 'Are you sure you want to log out of KiranaAssist?',
+    logoutConfirm: 'Are you sure you want to log out of Smart Self?',
     notLoggedIn: 'You are not signed in.',
     goToLogin: 'Go to Login',
     authProvider: 'Sign-in method',
@@ -680,8 +688,8 @@ export const en = {
     privacyPolicy: 'Privacy Policy',
     termsOfService: 'Terms of Service',
     helpSupport: 'Help & Owner Support',
-    aboutApp: 'About KiranaAssist',
-    privacyTitle: 'KiranaAssist privacy commitment',
+    aboutApp: 'About Smart Self',
+    privacyTitle: 'Smart Self privacy commitment',
     privacyBody1:
       'Your store data (items, costs, selling prices and purchase orders) belongs to your business. It is never sold or shared with advertisers.',
     privacyBody2:
@@ -692,15 +700,15 @@ export const en = {
       'Customer phone numbers entered for WhatsApp deals stay on this device and are only used to open WhatsApp.',
     privacyFullLink: 'Open the full privacy policy',
     deletionPortalLink: 'Open the account deletion portal',
-    termsTitle: 'KiranaAssist commercial terms',
+    termsTitle: 'Smart Self commercial terms',
     termsBody1:
-      'KiranaAssist supports retail inventory management, expiry loss prevention and supplier ordering.',
+      'Smart Self supports retail inventory management, expiry loss prevention and supplier ordering.',
     termsBody2:
       'OCR and barcode matching can be wrong. The store operator must verify the physical package, price and expiry before saving or billing.',
     termsBody3:
       'Stock and price records are only as accurate as the data entered. Keep regular backups and review sync status.',
     aboutBody:
-      'KiranaAssist is a dual-interface retail workspace for Indian grocery stores and multi-branch owners. It combines a mobile stock floor with an owner analytics portal.',
+      'Smart Self is a dual-interface retail workspace for Indian grocery stores and multi-branch owners. It combines a mobile stock floor with an owner analytics portal.',
     aboutVersion: 'Version',
     aboutFramework: 'Framework',
     aboutSync: 'Sync',
@@ -760,7 +768,7 @@ export const en = {
     profileSaved: 'Store profile saved',
     or: 'or',
     brandEyebrow: 'Retail operations, simplified',
-    brandTitle: 'Run your kirana store with clarity.',
+    brandTitle: 'Run your Smart Self store with clarity.',
     brandSubtitle:
       'One secure workspace for stock, purchases, team access and daily store operations.',
     featureSecureTitle: 'Secure by design',
@@ -777,7 +785,7 @@ export const en = {
     emailLabel: 'Email address',
     continueToApp: 'Continue to app',
     secureNote:
-      'Your password is handled by Supabase Auth and is never stored by KiranaAssist.',
+      'Your password is handled by Supabase Auth and is never stored by Smart Self.',
     sessionRecoveryTitle: 'Still checking your session',
     sessionRecoveryBody:
       'Your saved sign-in could not be verified, usually because the connection is slow. You are not signed out. Retry when the connection is stable.',
@@ -795,7 +803,7 @@ export const en = {
     confirmEmailNotice:
       'Account created! Check your email inbox to confirm your address, then sign in.',
     alreadyHaveAccount: 'Already have an account?',
-    needAnAccount: 'New to KiranaAssist?',
+    needAnAccount: 'New to Smart Self?',
   },
   onboarding: {
     badge: 'Quick Setup',
@@ -975,7 +983,7 @@ export const en = {
     title: 'Billing & Checkout',
     unavailableTitle: 'Billing is not available in this build',
     unavailableDesc:
-      'KiranaAssist currently manages inventory and WhatsApp deals. There is no cart, checkout, GST invoice or payment recording screen, so no billing totals are reported as verified.',
+      'Smart Self currently manages inventory and WhatsApp deals. There is no cart, checkout, GST invoice or payment recording screen, so no billing totals are reported as verified.',
   },
   pricing: {
     tierApplied: 'Tier Applied',
@@ -1013,11 +1021,56 @@ export const en = {
     cloudSyncMeta: 'Synced {{time}} · Mobile · PC · Web',
   },
   remoteConfig: {
-    updateDownloading: 'Downloading KiranaAssist Desktop update ({{percent}}%)…',
-    updateReady: 'KiranaAssist v{{version}} is ready to install.',
+    updateDownloading: 'Downloading Smart Self Desktop update ({{percent}}%)…',
+    updateReady: 'Smart Self v{{version}} is ready to install.',
     restartNow: 'Restart & Update',
     maintenanceTitle: 'Maintenance Notice',
     dismiss: 'Dismiss',
+  },
+  counter: {
+    navLabel: 'Live Counter',
+    title: 'Live Multi-Customer Counter',
+    subtitle: 'Passive keyword capture · Tap a customer or say "Customer 2"',
+    addCustomer: 'New Customer',
+    pinTop: 'Pin',
+    popout: 'Separate Window',
+    activeTarget: 'Listening for: {{customer}}',
+    ignoredChatter: 'Ignored chatter:',
+    listenerTitle: 'Passive Keyword Listener (Hands-Free)',
+    listenerPlaceholder: 'Say e.g. "hair color do packet" or "customer 2, paint brush 20 wala"',
+    activeBadge: 'LISTENING',
+    emptyActive: 'Speak an item to add to this customer',
+    emptyIdle: 'Tap to select or say customer number',
+    billNow: 'Bill Now',
+    cash: 'Cash',
+    upi: 'UPI',
+    undo: 'Undo',
+    clear: 'Clear',
+    undone: 'Last change undone.',
+    mobileBtn: 'Live Multi-Customer Counter (Passive Voice)',
+  },
+  addStock: {
+    navLabel: 'Add Stock',
+    pageTitle: 'Add Stock (Incoming Goods)',
+    pageSubtitle: 'Scan supplier purchase bill photo or enter items, preview, and add to stock',
+    backToBilling: 'Main Billing (POS)',
+    scanSectionTitle: '1. Scan Supplier Purchase Bill (Optional)',
+    scanSectionDesc: 'Take a photo of your wholesale/supplier bill to auto-fill items into the preview below.',
+    takeBillPhoto: 'Take Bill Photo',
+    uploadPhoto: 'Upload Photo',
+    pasteText: 'Paste Bill Text',
+    photoAttached: 'Bill photo attached. Review extracted items below before saving.',
+    manualFallbackNotice: 'Bill photo captured. Could not auto-read text—enter or paste bill lines below to preview.',
+    offlineFallbackNotice: 'Offline mode: bill photo saved for reference. Enter or paste bill lines below to preview.',
+    extractToPreview: 'Extract to Preview',
+    previewTitle: '2. Preview Before Adding to Stock',
+    previewDesc: 'Verify Item Name, Stock Qty, Cost Price, and Selling Price. Existing items will have stock added automatically.',
+    addRow: 'Add Row',
+    confirmAdd: 'Confirm & Add to Stock',
+    extractedCount: '{{count}} items fetched from bill photo.',
+    noLinesParsed: 'No item lines found. Try one item per line, e.g. "Hair Color 10 28 35".',
+    fillRequired: 'Enter Item Name, Stock Qty (> 0), and Selling Price (> ₹0) for at least one row.',
+    savedSuccess: 'Stock updated! Added {{added}} new, updated {{updated}} existing.',
   },
 };
 

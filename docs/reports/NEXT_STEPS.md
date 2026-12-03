@@ -1,4 +1,4 @@
-# KiranaAssist — RLS Migration Next Steps
+﻿# Smart Self — RLS Migration Next Steps
 
 **Current state:** the secure migration is written and locally verified. It has **not** been applied to staging or production. Cloud sync will be denied for the current client until Supabase Auth is connected.
 

@@ -287,7 +287,7 @@ export function PurchaseReturnFormModal({
         {/* Header */}
         <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-5 py-3.5 flex items-center justify-between rounded-t-xl shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-[#14532D] dark:text-emerald-400 border border-emerald-100 dark:border-emerald-800/60 flex items-center justify-center font-bold">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-[#1E3A8A] dark:text-blue-400 border border-blue-100 dark:border-blue-800/60 flex items-center justify-center font-bold">
               <RotateCcw className="w-4 h-4" />
             </div>
             <div>
@@ -331,7 +331,7 @@ export function PurchaseReturnFormModal({
                   setPoId('');
                 }}
                 required
-                className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] dark:focus:ring-emerald-600"
+                className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] dark:focus:ring-blue-600"
               >
                 <option value="">Select supplier...</option>
                 {suppliers.map((s) => (
@@ -349,7 +349,7 @@ export function PurchaseReturnFormModal({
               <select
                 value={poId}
                 onChange={(e) => handlePoChange(e.target.value)}
-                className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] dark:focus:ring-emerald-600"
+                className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] dark:focus:ring-blue-600"
               >
                 <option value="">None / Direct Return</option>
                 {supplierPos.map((po) => (
@@ -371,7 +371,7 @@ export function PurchaseReturnFormModal({
               value={returnNumber}
               onChange={(e) => setReturnNumber(e.target.value)}
               required
-              className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-mono font-bold text-[#1E293B] dark:text-white focus:outline-hidden focus:ring-1 focus:ring-[#14532D] dark:focus:ring-emerald-600"
+              className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-mono font-bold text-[#1E293B] dark:text-white focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] dark:focus:ring-blue-600"
             />
           </div>
 
@@ -384,7 +384,7 @@ export function PurchaseReturnFormModal({
               <button
                 type="button"
                 onClick={handleAddItem}
-                className="h-7 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[11px] font-semibold text-[#14532D] dark:text-emerald-400 flex items-center gap-1 shadow-2xs transition-colors"
+                className="h-7 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[11px] font-semibold text-[#1E3A8A] dark:text-blue-400 flex items-center gap-1 shadow-2xs transition-colors"
               >
                 <Plus className="w-3 h-3" />
                 <span>Add Item</span>
@@ -423,7 +423,7 @@ export function PurchaseReturnFormModal({
                         onChange={(e) =>
                           handleProductSelect(item.id, e.target.value)
                         }
-                        className="w-full h-8 px-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] dark:focus:ring-emerald-600"
+                        className="w-full h-8 px-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] dark:focus:ring-blue-600"
                       >
                         <option value="">Custom / Not in inventory</option>
                         {inventoryItems.map((inv) => (
@@ -446,7 +446,7 @@ export function PurchaseReturnFormModal({
                         }
                         placeholder="Item name"
                         required
-                        className="w-full h-8 px-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] dark:focus:ring-emerald-600"
+                        className="w-full h-8 px-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] dark:focus:ring-blue-600"
                       />
                     </div>
                   </div>
@@ -470,7 +470,7 @@ export function PurchaseReturnFormModal({
                           )
                         }
                         required
-                        className="w-full h-8 px-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] dark:focus:ring-emerald-600"
+                        className="w-full h-8 px-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] dark:focus:ring-blue-600"
                       />
                     </div>
 
@@ -491,7 +491,7 @@ export function PurchaseReturnFormModal({
                           )
                         }
                         required
-                        className="w-full h-8 px-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] dark:focus:ring-emerald-600"
+                        className="w-full h-8 px-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] dark:focus:ring-blue-600"
                       />
                     </div>
 
@@ -508,7 +508,7 @@ export function PurchaseReturnFormModal({
                             e.target.value as PurchaseReturnReason
                           )
                         }
-                        className="w-full h-8 px-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] dark:focus:ring-emerald-600"
+                        className="w-full h-8 px-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] dark:focus:ring-blue-600"
                       >
                         {REASONS.map((r) => (
                           <option key={r.id} value={r.id}>
@@ -524,22 +524,22 @@ export function PurchaseReturnFormModal({
           </div>
 
           {/* Automatic Inventory Reduction Checkbox */}
-          <div className="p-3 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-xl flex items-start gap-2.5">
+          <div className="p-3 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 rounded-xl flex items-start gap-2.5">
             <input
               type="checkbox"
               id="adjustStockCheckbox"
               checked={adjustStock}
               onChange={(e) => setAdjustStock(e.target.checked)}
-              className="mt-0.5 rounded text-[#14532D] focus:ring-[#14532D]"
+              className="mt-0.5 rounded text-[#1E3A8A] focus:ring-[#1E3A8A]"
             />
             <label
               htmlFor="adjustStockCheckbox"
-              className="text-xs text-[#14532D] dark:text-emerald-300 cursor-pointer"
+              className="text-xs text-[#1E3A8A] dark:text-blue-300 cursor-pointer"
             >
               <span className="font-bold block">
                 Automatically decrement store inventory stock
               </span>
-              <span className="text-[11px] text-emerald-800 dark:text-emerald-400 mt-0.5 block">
+              <span className="text-[11px] text-blue-800 dark:text-blue-400 mt-0.5 block">
                 When enabled, returns reduce active store stock and write traceable movement audit records.
               </span>
             </label>
@@ -555,7 +555,7 @@ export function PurchaseReturnFormModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g. Returned with delivery driver Mohan"
-              className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] dark:focus:ring-emerald-600"
+              className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] dark:focus:ring-blue-600"
             />
           </div>
 
@@ -564,7 +564,7 @@ export function PurchaseReturnFormModal({
             <span className="text-xs font-bold text-[#1E293B] dark:text-white">
               Total Return Credit Value
             </span>
-            <span className="text-base font-bold text-[#14532D] dark:text-emerald-400">
+            <span className="text-base font-bold text-[#1E3A8A] dark:text-blue-400">
               {formatCurrency(totalReturnValue)}
             </span>
           </div>
@@ -582,7 +582,7 @@ export function PurchaseReturnFormModal({
             <button
               type="submit"
               disabled={submitting || items.length === 0}
-              className="h-9 px-4 rounded-lg bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-xs font-semibold text-white flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors disabled:opacity-50"
+              className="h-9 px-4 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600 text-xs font-semibold text-white flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors disabled:opacity-50"
             >
               {submitting ? (
                 <>

@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { parseKiranaOcrText } from '@/lib/ocr-parser';
+import {
+  parseSmartSelfOcrText,
+  parsePurchaseBillLines,
+} from '@/lib/ocr-parser';
 import { SAMPLE_OCR_PAYLOADS } from '@/lib/ocr-samples';
 
 export async function POST(request: NextRequest) {
@@ -23,19 +26,21 @@ export async function POST(request: NextRequest) {
 
     // 1. Check if direct text override or sample requested
     if (sampleType && SAMPLE_OCR_PAYLOADS[sampleType]) {
-      const parsed = parseKiranaOcrText(SAMPLE_OCR_PAYLOADS[sampleType], 'kirana-ocr-engine');
+      const parsed = parseSmartSelfOcrText(SAMPLE_OCR_PAYLOADS[sampleType], 'smartself-ocr-engine');
       return NextResponse.json({
         success: true,
         result: parsed,
-        note: `Processed sample package (${sampleType}) via Kirana OCR Engine`,
+        note: `Processed sample package (${sampleType}) via Smart Self OCR Engine`,
       });
     }
 
     if (textOverride) {
-      const parsed = parseKiranaOcrText(textOverride, 'kirana-ocr-engine');
+      const parsed = parseSmartSelfOcrText(textOverride, 'smartself-ocr-engine');
+      const billItems = parsePurchaseBillLines(textOverride);
       return NextResponse.json({
         success: true,
         result: parsed,
+        billItems,
       });
     }
 
@@ -81,10 +86,12 @@ export async function POST(request: NextRequest) {
             '';
 
           if (detectedText.trim()) {
-            const parsed = parseKiranaOcrText(detectedText, 'google-vision-api');
+            const parsed = parseSmartSelfOcrText(detectedText, 'google-vision-api');
+            const billItems = parsePurchaseBillLines(detectedText);
             return NextResponse.json({
               success: true,
               result: parsed,
+              billItems,
               source: 'google-cloud-vision',
             });
           }

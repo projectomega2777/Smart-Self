@@ -1,4 +1,4 @@
-# KiranaAssist — Android Packaging & Capacitor Architecture Audit
+﻿# Smart Self — Android Packaging & Capacitor Architecture Audit
 ## Document ID: `PHASE_1_ARCHITECTURE_AUDIT.md`
 **Author:** Senior Android Engineer & Next.js Architect  
 **Date:** November 2026  
@@ -8,9 +8,9 @@
 
 ## 1. Executive Summary & Purpose
 
-This audit evaluates the codebase of **KiranaAssist** to establish an enterprise-grade, dependable Android mobile application packaging strategy using **Capacitor**. 
+This audit evaluates the codebase of **Smart Self** to establish an enterprise-grade, dependable Android mobile application packaging strategy using **Capacitor**. 
 
-KiranaAssist is an active retail grocery ecosystem designed for Indian Kirana store operators. This document analyzes the existing Next.js App Router architecture, state persistence model, browser-specific APIs, camera/OCR pipelines, security boundaries, and Android runtime risks.
+Smart Self is an active retail grocery ecosystem designed for Indian Kirana store operators. This document analyzes the existing Next.js App Router architecture, state persistence model, browser-specific APIs, camera/OCR pipelines, security boundaries, and Android runtime risks.
 
 ---
 
@@ -142,7 +142,7 @@ The repository contains 3 dynamic route handlers:
 
 1. **Capacitor Configuration:**
    - Install `@capacitor/core`, `@capacitor/cli`, `@capacitor/android`, `@capacitor/app`, `@capacitor/haptics`, `@capacitor/camera`, `@capacitor/local-notifications`, `@capacitor/network`.
-   - Initialize `capacitor.config.ts` with `appId: 'com.kiranaassist.app'` and `appName: 'KiranaAssist'`.
+   - Initialize `capacitor.config.ts` with `appId: 'com.Smart Self.app'` and `appName: 'Smart Self'`.
 2. **Native Android Platform Scaffolding:**
    - Generate `android/` native project.
    - Configure `AndroidManifest.xml` with proper permissions (`CAMERA`, `VIBRATE`, `INTERNET`, `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`).

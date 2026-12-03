@@ -1,4 +1,4 @@
-# KiranaAssist — Member Management Security Remediation Report
+﻿# Smart Self — Member Management Security Remediation Report
 
 **Report date:** 2026-11-17  
 **Status:** STAGED — NOT APPLIED TO PRODUCTION  

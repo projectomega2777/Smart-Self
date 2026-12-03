@@ -1,8 +1,8 @@
-# KiranaAssist — Phase 2: Final Release Readiness Report
+﻿# Smart Self — Phase 2: Final Release Readiness Report
 
 ## Executive Summary
 
-KiranaAssist has been transformed from an early hybrid concept into a polished, production-grade Android application tailored specifically for Indian Kirana store owners. Every screen, component, dialog, and gesture was systematically refactored to align with authentic Kirana retail workflows, high-contrast usability, offline resilience, and Android design principles.
+Smart Self has been transformed from an early hybrid concept into a polished, production-grade Android application tailored specifically for Indian Kirana store owners. Every screen, component, dialog, and gesture was systematically refactored to align with authentic Kirana retail workflows, high-contrast usability, offline resilience, and Android design principles.
 
 ---
 
@@ -48,7 +48,7 @@ KiranaAssist has been transformed from an early hybrid concept into a polished, 
   2. **Store & Branch Configuration**: Multi-store branch selector chips, editable profile (store name, locality, address, UPI ID for WhatsApp payments).
   3. **Application Preferences**: Instant theme switching (System, Light, Dark) without reload, language toggle (English, Hindi), notification preferences hooked into Capacitor Local Notifications.
   4. **Data & Synchronization**: Supabase Postgres connection badge, offline SKU cache count, pending mutation queue counter, manual "Sync Now" trigger, demo inventory reset modal.
-  5. **App Information & Support**: Production version tag (`v1.1.0-prod`), About KiranaAssist modal, Privacy Policy modal, Terms of Service modal, direct 1-tap WhatsApp owner support link.
+  5. **App Information & Support**: Production version tag (`v1.1.0-prod`), About Smart Self modal, Privacy Policy modal, Terms of Service modal, direct 1-tap WhatsApp owner support link.
 
 ### Phase 6: Screen-by-Screen UI/UX Overhaul
 - **Shopkeeper Mobile Dashboard (`/` & `/mobile`)**:
@@ -116,8 +116,8 @@ All 12 automated test suites in `tests/android/android-suite.test.mjs` execute w
 
 ## 4. Google Play Store Pre-Flight Checklist
 
-- [x] **Application ID**: `com.kiranaassist.app`
-- [x] **App Name**: `KiranaAssist`
+- [x] **Application ID**: `com.Smart Self.app`
+- [x] **App Name**: `Smart Self`
 - [x] **Version Code**: `1`
 - [x] **Version Name**: `1.1.0`
 - [x] **Target SDK**: `35` (Meets Google Play August 2025/2026 requirement)

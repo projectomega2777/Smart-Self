@@ -41,7 +41,7 @@ export function GoodsReceivedListModal({
         {/* Header */}
         <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-5 py-3.5 flex items-center justify-between rounded-t-xl shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-[#14532D] dark:text-emerald-300 border border-emerald-100 dark:border-emerald-800 flex items-center justify-center font-bold">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950 text-[#1E3A8A] dark:text-blue-300 border border-blue-100 dark:border-blue-800 flex items-center justify-center font-bold">
               <PackageCheck className="w-4 h-4" />
             </div>
             <div>
@@ -98,7 +98,7 @@ export function GoodsReceivedListModal({
                         <span
                           className={`text-[10px] font-semibold px-2 py-0.2 rounded-full border ${
                             grn.status === 'completed'
-                              ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                              ? 'bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
                               : 'bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
                           }`}
                         >
@@ -120,7 +120,7 @@ export function GoodsReceivedListModal({
                     </div>
 
                     <div className="text-right text-xs">
-                      <div className="font-mono font-bold text-[#14532D] dark:text-emerald-400">
+                      <div className="font-mono font-bold text-[#1E3A8A] dark:text-blue-400">
                         +{formatQuantity(totalRecv)} units
                       </div>
                       {totalDamaged > 0 && (
@@ -157,7 +157,7 @@ export function GoodsReceivedListModal({
                               <td className="py-1.5 px-2 font-medium text-[#1E293B] dark:text-slate-200">
                                 {poItem?.product_name || 'Item'}
                               </td>
-                              <td className="py-1.5 px-2 text-center font-mono font-semibold text-[#14532D] dark:text-emerald-400">
+                              <td className="py-1.5 px-2 text-center font-mono font-semibold text-[#1E3A8A] dark:text-blue-400">
                                 {formatQuantity(item.received_qty)} {poItem?.unit || 'pcs'}
                               </td>
                               <td className="py-1.5 px-2 text-center font-mono text-red-600 dark:text-red-400">

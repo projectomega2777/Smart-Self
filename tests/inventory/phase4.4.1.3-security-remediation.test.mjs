@@ -1,7 +1,7 @@
-/**
+﻿/**
  * phase4.4.1.3-security-remediation.test.mjs
  *
- * KiranaAssist — Phase 4.4.1.3 Security Remediation Verification Suite
+ * Smart Self — Phase 4.4.1.3 Security Remediation Verification Suite
  *
  * Verifies Remediations B, C, D, and E against the full schema + all migrations
  * (20261109 through 20261128) using real PostgreSQL role transitions (SET LOCAL ROLE):

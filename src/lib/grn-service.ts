@@ -64,8 +64,8 @@ function sanitizeDbError(error: any, fallback: string): string {
   return fallback;
 }
 
-const GRN_STORAGE_KEY = 'kirana_assist_grns';
-const MOVEMENTS_STORAGE_KEY = 'kirana_assist_stock_movements';
+const GRN_STORAGE_KEY = 'smart_self_grns';
+const MOVEMENTS_STORAGE_KEY = 'smart_self_stock_movements';
 const isClient = typeof window !== 'undefined';
 
 function toDbGrnRow(grn: GoodsReceivedNote): Record<string, unknown> {

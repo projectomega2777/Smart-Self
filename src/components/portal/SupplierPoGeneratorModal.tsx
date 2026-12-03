@@ -129,7 +129,7 @@ export function SupplierPoGeneratorModal({
   const whatsappPoText = useMemo(() => {
     let msg = `📦 *${t('po.title').toUpperCase()}: ${poNumber}*\n`;
     msg += `🏢 *From:* ${store.name.toUpperCase()} (${store.branch_name || 'Main'})\n`;
-    msg += `📍 *Delivery To:* ${store.address || 'Kirana Store'}\n`;
+    msg += `📍 *Delivery To:* ${store.address || 'Store'}\n`;
     msg += `📞 *Store Contact:* ${store.phone}\n`;
     msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
     msg += `🏭 *${t('po.distributor')}:* ${distributor.name}\n`;
@@ -181,7 +181,7 @@ export function SupplierPoGeneratorModal({
         {/* Modal Top Header */}
         <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/80">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-[#14532D] text-white flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-[#1E3A8A] text-white flex items-center justify-center">
               <FileText className="w-5 h-5 stroke-[2.4px]" />
             </div>
             <div>
@@ -189,7 +189,7 @@ export function SupplierPoGeneratorModal({
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">
                   {t('po.title')}
                 </h2>
-                <span className="text-xs font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 px-2 py-0.5 rounded">
+                <span className="text-xs font-mono font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 px-2 py-0.5 rounded">
                   {poNumber}
                 </span>
               </div>
@@ -260,7 +260,7 @@ export function SupplierPoGeneratorModal({
           <div id="printable-po" className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 bg-white dark:bg-slate-900 space-y-3">
             <div className="flex flex-col sm:flex-row justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
               <div>
-                <span className="text-[10px] font-bold text-[#14532D] dark:text-emerald-400 uppercase tracking-widest">
+                <span className="text-[10px] font-bold text-[#1E3A8A] dark:text-blue-400 uppercase tracking-widest">
                   PURCHASE ORDER
                 </span>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -358,7 +358,7 @@ export function SupplierPoGeneratorModal({
                 <span className="text-xs text-slate-500 font-bold block">
                   {t('po.totalAmount')}
                 </span>
-                <span className="text-xl font-bold text-emerald-800 dark:text-emerald-400">
+                <span className="text-xl font-bold text-blue-800 dark:text-blue-400">
                   {formatCurrency(totalPoAmount)}
                 </span>
               </div>
@@ -375,7 +375,7 @@ export function SupplierPoGeneratorModal({
           >
             {copied ? (
               <>
-                <Check className="w-4 h-4 text-emerald-600" />
+                <Check className="w-4 h-4 text-blue-600" />
                 <span>Copied to Clipboard!</span>
               </>
             ) : (
@@ -392,7 +392,7 @@ export function SupplierPoGeneratorModal({
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => triggerHaptic(30)}
-              className="flex-1 sm:flex-none min-h-[48px] px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs active:scale-95 transition-all"
+              className="flex-1 sm:flex-none min-h-[48px] px-5 rounded-xl bg-blue-700 hover:bg-blue-800 active:bg-blue-900 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs active:scale-95 transition-all"
             >
               <MessageCircle className="w-4 h-4 fill-current stroke-none" />
               <span>{t('po.sendWhatsApp')}</span>

@@ -1,4 +1,4 @@
-# KiranaAssist — Phase 4.5 Independent Security Verification Report
+﻿# Smart Self — Phase 4.5 Independent Security Verification Report
 
 **Date:** 2026-12-01  
 **Reviewer:** Independent Principal Security Reviewer  

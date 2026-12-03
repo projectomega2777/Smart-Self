@@ -181,7 +181,7 @@ export function CameraScanner() {
 
     try {
       if (!scannerRef.current) {
-        scannerRef.current = new Html5Qrcode('kirana-qr-reader', {
+        scannerRef.current = new Html5Qrcode('smartself-qr-reader', {
           formatsToSupport: [
             Html5QrcodeSupportedFormats.QR_CODE,
             Html5QrcodeSupportedFormats.EAN_13,
@@ -386,7 +386,7 @@ export function CameraScanner() {
       const result = await takeNativePhoto();
       if (result && result.dataUrl) {
         if (!scannerRef.current) {
-          scannerRef.current = new Html5Qrcode('kirana-qr-reader', {
+          scannerRef.current = new Html5Qrcode('smartself-qr-reader', {
             verbose: false,
           });
         }
@@ -415,7 +415,7 @@ export function CameraScanner() {
     try {
       await stopScanner();
       if (!scannerRef.current) {
-        scannerRef.current = new Html5Qrcode('kirana-qr-reader', {
+        scannerRef.current = new Html5Qrcode('smartself-qr-reader', {
           formatsToSupport: [
             Html5QrcodeSupportedFormats.QR_CODE,
             Html5QrcodeSupportedFormats.EAN_13,
@@ -617,7 +617,9 @@ export function CameraScanner() {
           setOcrSuggestedFields(suggested);
           setOcrPackSize(
             result.quantity
-              ? `${result.quantity} ${t(unitTranslationKey(result.unit))}`
+              ? `${result.quantity} ${t(
+                  unitTranslationKey(result.pack_size_unit || result.unit)
+                )}`
               : ''
           );
 
@@ -729,7 +731,7 @@ export function CameraScanner() {
             <Icon
               className={`h-4 w-4 ${
                 activeTab === id
-                  ? 'text-emerald-700 dark:text-emerald-400'
+                  ? 'text-blue-700 dark:text-blue-400'
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             />
@@ -743,7 +745,7 @@ export function CameraScanner() {
         <div className="space-y-3">
           <div className="relative flex min-h-[320px] w-full flex-col items-center justify-center overflow-hidden rounded-3xl border-2 border-slate-700 bg-slate-950 shadow-2xl">
             <div
-              id="kirana-qr-reader"
+              id="smartself-qr-reader"
               className="h-full max-h-[380px] w-full overflow-hidden"
               style={{ minHeight: '300px' }}
             />
@@ -752,7 +754,7 @@ export function CameraScanner() {
               <span className="flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-slate-900/80 px-3 py-1 text-[11px] font-bold text-white backdrop-blur-md">
                 <span
                   className={`h-2 w-2 rounded-full ${
-                    isScanning ? 'animate-pulse bg-emerald-400' : 'bg-slate-500'
+                    isScanning ? 'animate-pulse bg-blue-400' : 'bg-slate-500'
                   }`}
                 />
                 {isScanning ? t('scanner.liveReader') : t('scanner.cameraIdle')}
@@ -775,19 +777,19 @@ export function CameraScanner() {
             </div>
 
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div className="relative flex h-64 w-64 flex-col justify-between rounded-2xl border-2 border-dashed border-emerald-400/80 p-2">
+              <div className="relative flex h-64 w-64 flex-col justify-between rounded-2xl border-2 border-dashed border-blue-400/80 p-2">
                 <div className="flex justify-between">
-                  <div className="h-5 w-5 border-l-4 border-t-4 border-emerald-400" />
-                  <div className="h-5 w-5 border-r-4 border-t-4 border-emerald-400" />
+                  <div className="h-5 w-5 border-l-4 border-t-4 border-blue-400" />
+                  <div className="h-5 w-5 border-r-4 border-t-4 border-blue-400" />
                 </div>
                 <div className="text-center">
-                  <span className="rounded-full border border-emerald-500/30 bg-slate-950/80 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-300 backdrop-blur-sm">
+                  <span className="rounded-full border border-blue-500/30 bg-slate-950/80 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-blue-300 backdrop-blur-sm">
                     {t('scanner.alignCode')}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <div className="h-5 w-5 border-b-4 border-l-4 border-emerald-400" />
-                  <div className="h-5 w-5 border-b-4 border-r-4 border-emerald-400" />
+                  <div className="h-5 w-5 border-b-4 border-l-4 border-blue-400" />
+                  <div className="h-5 w-5 border-b-4 border-r-4 border-blue-400" />
                 </div>
               </div>
             </div>
@@ -802,7 +804,7 @@ export function CameraScanner() {
               }}
               className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-800 shadow-sm transition-all hover:bg-slate-50 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700"
             >
-              <Upload className="h-4 w-4 text-emerald-600" />
+              <Upload className="h-4 w-4 text-blue-600" />
               <span>{t('scanner.scanFromImage')}</span>
             </button>
 
@@ -988,10 +990,10 @@ export function CameraScanner() {
       {/* SCANNED RESULT / PRODUCT CONFIRMATION SHEET               */}
       {/* ========================================================= */}
       {scanResult && (
-        <div className="space-y-4 rounded-3xl border-2 border-emerald-500 bg-white p-5 shadow-xl dark:bg-slate-900">
+        <div className="space-y-4 rounded-3xl border-2 border-blue-500 bg-white p-5 shadow-xl dark:bg-slate-900">
           <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
                 <CheckCircle className="h-6 w-6 stroke-[2.2px]" />
               </span>
               <div className="min-w-0">
@@ -1032,7 +1034,7 @@ export function CameraScanner() {
 
           {/* Online Barcode Lookup Indicator */}
           {isLookingUpOnline && (
-            <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-xs font-semibold text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+            <div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/80 px-3 py-2 text-xs font-semibold text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300">
               <RefreshCw className="h-3.5 w-3.5 animate-spin shrink-0" />
               <span>Looking up product details for {scanResult.rawCode}…</span>
             </div>
@@ -1040,8 +1042,8 @@ export function CameraScanner() {
 
           {/* UPI QR */}
           {scanResult.kind === 'upi_qr' && scanResult.upi && (
-            <div className="space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950/40">
-              <div className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
+            <div className="space-y-2 rounded-2xl border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-950/40">
+              <div className="text-xs font-bold text-blue-900 dark:text-blue-200">
                 {t('scanner.upiPayee')}:{' '}
                 <strong className="text-base">{scanResult.upi.pn || '—'}</strong>
               </div>
@@ -1049,12 +1051,12 @@ export function CameraScanner() {
                 {t('scanner.upiVpa')}: {scanResult.upi.pa}
               </div>
               {scanResult.upi.am && (
-                <div className="text-sm font-bold text-emerald-700 dark:text-emerald-300">
+                <div className="text-sm font-bold text-blue-700 dark:text-blue-300">
                   {t('scanner.upiAmount')}:{' '}
                   {formatCurrency(Number(scanResult.upi.am) || 0)}
                 </div>
               )}
-              <p className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80">
+              <p className="text-[11px] text-blue-800/80 dark:text-blue-300/80">
                 {t('scanner.upiNote')}
               </p>
             </div>
@@ -1162,9 +1164,9 @@ export function CameraScanner() {
 
           {/* Bundled suggestion banner */}
           {scanResult.kind === 'catalog_match' && (
-            <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-800 dark:bg-emerald-950/40">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <div className="text-xs leading-relaxed text-emerald-900 dark:text-emerald-200">
+            <div className="flex items-start gap-2.5 rounded-2xl border border-blue-200 bg-blue-50 p-3 dark:border-blue-800 dark:bg-blue-950/40">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
+              <div className="text-xs leading-relaxed text-blue-900 dark:text-blue-200">
                 <span className="font-bold">
                   {t('scanner.catalogBannerTitle')}
                 </span>{' '}
@@ -1258,7 +1260,7 @@ export function CameraScanner() {
                     type="button"
                     onClick={() => handleQuickAdjust(1)}
                     aria-label={t('scanner.increaseStock')}
-                    className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-600 font-bold text-white shadow-md active:scale-90"
+                    className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 font-bold text-white shadow-md active:scale-90"
                   >
                     <Plus className="h-5 w-5 stroke-[2.5px]" />
                   </button>
@@ -1271,7 +1273,7 @@ export function CameraScanner() {
           {showProductForm && (
             <div className="space-y-3">
               <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-semibold text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
-                <CheckCircle className="h-3.5 w-3.5 text-emerald-600" />
+                <CheckCircle className="h-3.5 w-3.5 text-blue-600" />
                 <span>{t('scanner.confirmHint')}</span>
               </div>
 
@@ -1288,7 +1290,7 @@ export function CameraScanner() {
                   value={editName}
                   onChange={(event) => setEditName(event.target.value)}
                   placeholder={t('scanner.productNamePlaceholder')}
-                  className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm font-bold text-slate-900 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm font-bold text-slate-900 outline-none focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
 
@@ -1314,7 +1316,7 @@ export function CameraScanner() {
                     onChange={(event) =>
                       setEditPrice(Number(event.target.value))
                     }
-                    className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm font-black text-slate-900 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm font-black text-slate-900 outline-none focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
 
@@ -1339,7 +1341,7 @@ export function CameraScanner() {
                     onChange={(event) =>
                       setEditCostPrice(Number(event.target.value))
                     }
-                    className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm font-black text-slate-900 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm font-black text-slate-900 outline-none focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
               </div>
@@ -1356,7 +1358,7 @@ export function CameraScanner() {
                     id="scan-category"
                     value={editCategory}
                     onChange={(event) => setEditCategory(event.target.value)}
-                    className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-900 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-900 outline-none focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   >
                     {CATEGORIES.filter((category) => category !== 'All').map(
                       (category) => (
@@ -1379,7 +1381,7 @@ export function CameraScanner() {
                     id="scan-unit"
                     value={editUnit}
                     onChange={(event) => setEditUnit(event.target.value)}
-                    className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-900 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-900 outline-none focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   >
                     {UNIT_OPTIONS.map((unit) => (
                       <option key={unit} value={unit}>
@@ -1406,7 +1408,7 @@ export function CameraScanner() {
                     inputMode="decimal"
                     value={editStock}
                     onChange={(event) => setEditStock(event.target.value)}
-                    className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm font-black text-slate-900 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm font-black text-slate-900 outline-none focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
 
@@ -1426,7 +1428,7 @@ export function CameraScanner() {
                     onChange={(event) =>
                       setEditMinStock(Number(event.target.value))
                     }
-                    className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm font-black text-slate-900 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm font-black text-slate-900 outline-none focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
               </div>
@@ -1443,7 +1445,7 @@ export function CameraScanner() {
                   type="date"
                   value={editExpiry}
                   onChange={(event) => setEditExpiry(event.target.value)}
-                  className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-900 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-900 outline-none focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
                 {!editExpiry && (
                   <p className="mt-1 text-[11px] leading-relaxed text-amber-700 dark:text-amber-400">
@@ -1465,7 +1467,7 @@ export function CameraScanner() {
                     type="text"
                     value={editBarcode}
                     onChange={(event) => setEditBarcode(event.target.value)}
-                    className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 font-mono text-xs text-slate-700 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 font-mono text-xs text-slate-700 outline-none focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                   />
                 </div>
 
@@ -1481,7 +1483,7 @@ export function CameraScanner() {
                     type="text"
                     value={editBatch}
                     onChange={(event) => setEditBatch(event.target.value)}
-                    className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 font-mono text-xs text-slate-700 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 font-mono text-xs text-slate-700 outline-none focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                   />
                 </div>
               </div>
@@ -1491,7 +1493,7 @@ export function CameraScanner() {
                   type="button"
                   onClick={handleSaveToInventory}
                   disabled={isSaving}
-                  className="flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-black text-white shadow-md transition-all hover:bg-emerald-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-black text-white shadow-md transition-all hover:bg-blue-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Check className="h-5 w-5 stroke-[2.5px]" />
                   <span>
@@ -1513,12 +1515,12 @@ export function CameraScanner() {
               </div>
 
               {saveSuccess && (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-400 bg-emerald-50 p-3 text-xs font-bold text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200">
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-blue-400 bg-blue-50 p-3 text-xs font-bold text-blue-900 dark:bg-blue-950/60 dark:text-blue-200">
                   <span>{t('scanner.savedSuccess')}</span>
                   <button
                     type="button"
                     onClick={handleResetScan}
-                    className="font-black text-emerald-800 underline dark:text-emerald-300"
+                    className="font-black text-blue-800 underline dark:text-blue-300"
                   >
                     {t('scanner.scanNext')} &rarr;
                   </button>

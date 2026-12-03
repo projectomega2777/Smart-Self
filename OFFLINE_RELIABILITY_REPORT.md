@@ -1,4 +1,4 @@
-# KiranaAssist — Offline-First Reliability & Synchronization Report
+﻿# Smart Self — Offline-First Reliability & Synchronization Report
 
 **Audit Date:** November 22, 2026  
 **Auditor:** Independent Database Reliability Engineer & Application QA Architect  
@@ -8,7 +8,7 @@
 
 ## 1. Offline-First Architecture Overview
 
-KiranaAssist is engineered around an **Offline-First, Optimistic Local-Write** architectural pattern. Indian retail kirana stores frequently encounter spotty cellular network coverage, power fluctuations, and temporary ISP interruptions. The application must guarantee that billing, inventory management, and customer checkouts proceed uninhibited without network connectivity.
+Smart Self is engineered around an **Offline-First, Optimistic Local-Write** architectural pattern. Indian retail kirana stores frequently encounter spotty cellular network coverage, power fluctuations, and temporary ISP interruptions. The application must guarantee that billing, inventory management, and customer checkouts proceed uninhibited without network connectivity.
 
 ### The Write Boundary Contract
 Every state-mutating operation follows a strict lifecycle:
@@ -89,7 +89,7 @@ The offline queue is implemented in `src/lib/mutation-queue.ts`.
 
 A critical flaw in standard offline sync engines is infinite retrying of permanent errors (e.g. permission denied or constraint violations), causing battery drain and server retry storms.
 
-KiranaAssist resolves this with **SQLSTATE-Aware Error Classification**:
+Smart Self resolves this with **SQLSTATE-Aware Error Classification**:
 
 ```
                               Mutation Fails
@@ -129,7 +129,7 @@ Inventory updates and procurement GRN receipts employ optimistic locking using a
 3. If another cashier modified the item in the interim, 0 rows are affected. The service catches the mismatch, re-fetches the latest balance, and recalculates stock.
 
 ### Deadlock Detection & Retry
-In concurrent multi-item sales transactions, KiranaAssist enforces **deterministic row lock ordering**:
+In concurrent multi-item sales transactions, Smart Self enforces **deterministic row lock ordering**:
 - `post_sale_atomic` sorts line items deterministically by `inventory_item_id` before acquiring row-level locks via `FOR UPDATE`.
 - If an unavoidable PostgreSQL serialization failure or deadlock occurs (`40001` or `40P01`), `SalesService` catches the conflict and automatically retries the operation up to 3 times with backoff.
 

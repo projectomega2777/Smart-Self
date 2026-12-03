@@ -1,4 +1,4 @@
-# KiranaAssist — Final Security Audit Summary
+﻿# Smart Self — Final Security Audit Summary
 
 **Audit Date:** 2026-12-02  
 **Branch / Commit:** `main` (`7553319` + post-Phase 4.5 audit hardening)  
@@ -8,7 +8,7 @@
 
 ## 1. Executive Summary
 
-KiranaAssist has completed Phase 4.4.1.3 and Phase 4.5 security remediation, plus a full application and retail-logic audit:
+Smart Self has completed Phase 4.4.1.3 and Phase 4.5 security remediation, plus a full application and retail-logic audit:
 - **Zero Critical or High unresolved security vulnerabilities** remain in source code or SQL migrations.
 - **Database Isolation:** All 21 `public` and `private` tables have RLS enabled; 6 sensitive tables (`private.cancellation_idempotency`, `private.store_security_settings`, `public.offline_authorization_tickets`, `public.sales`, `public.sale_items`, `public.stock_movements`) enforce `FORCE ROW LEVEL SECURITY`. `private` schema `USAGE` is revoked from `PUBLIC`, `anon`, and `authenticated`.
 - **RPC & `SECURITY DEFINER` Hardening:** All 20 `SECURITY DEFINER` functions pin `search_path = ""`. `post_sale_atomic`, `cancel_sale_atomic`, `issue_offline_authorization_ticket`, `post_grn_receipt_atomic`, and `post_purchase_return_atomic` enforce caller identity, store membership/role, idempotency, and deterministic `ORDER BY id ASC FOR UPDATE` locking.

@@ -1,4 +1,4 @@
-# KiranaAssist — Developer & Contributor Guide
+﻿# Smart Self — Developer & Contributor Guide
 
 **Document Version:** 1.2.0  
 **Status:** Canonical Development Manual  
@@ -30,7 +30,7 @@ cp .env.example .env.local
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes (Cloud) | Public anonymous key for client-side API requests. |
 | `NEXT_PUBLIC_GOOGLE_CLOUD_VISION_API_KEY` | Optional | Google Vision API key for enhanced cloud OCR parsing. |
 
-*Note: KiranaAssist operates gracefully in local offline mode even when Supabase environment variables are omitted or offline.*
+*Note: Smart Self operates gracefully in local offline mode even when Supabase environment variables are omitted or offline.*
 
 ---
 
@@ -52,7 +52,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## 4. Automated Testing
 
-KiranaAssist features comprehensive test coverage across 3 dedicated test suites:
+Smart Self features comprehensive test coverage across 3 dedicated test suites:
 
 ### 4.1 System & Android Suite (123 Tests)
 Verifies authentication lifecycle, session recovery, RLS database policies, hardware back button, native camera contracts, and scanner accuracy:

@@ -41,9 +41,9 @@ import {
   type PricingLineResult,
 } from './pricing-engine.ts';
 
-const SALES_STORAGE_KEY = 'kirana_assist_sales';
-const DEVICE_ID_STORAGE_KEY = 'kirana_assist_device_id';
-const OFFLINE_TICKET_STORAGE_KEY = 'kirana_assist_offline_ticket';
+const SALES_STORAGE_KEY = 'smart_self_sales';
+const DEVICE_ID_STORAGE_KEY = 'smart_self_device_id';
+const OFFLINE_TICKET_STORAGE_KEY = 'smart_self_offline_ticket';
 const isClient = typeof window !== 'undefined';
 
 function sanitizeDbError(error: any, fallback: string): string {

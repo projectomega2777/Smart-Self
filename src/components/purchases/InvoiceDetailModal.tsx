@@ -60,9 +60,9 @@ const STATUS_CONFIG: Record<
   },
   paid: {
     label: 'Fully Paid',
-    bg: 'bg-emerald-50',
-    text: 'text-emerald-700',
-    border: 'border-emerald-200',
+    bg: 'bg-blue-50',
+    text: 'text-blue-700',
+    border: 'border-blue-200',
     icon: CheckCircle2,
   },
 };
@@ -141,7 +141,7 @@ export function InvoiceDetailModal({
         {/* Header */}
         <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-5 py-3.5 flex items-center justify-between rounded-t-xl shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-[#14532D] dark:text-emerald-300 border border-emerald-100 dark:border-emerald-800 flex items-center justify-center font-bold">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950 text-[#1E3A8A] dark:text-blue-300 border border-blue-100 dark:border-blue-800 flex items-center justify-center font-bold">
               <FileText className="w-4 h-4" />
             </div>
             <div>
@@ -240,7 +240,7 @@ export function InvoiceDetailModal({
               <span className="font-semibold text-[#1E293B] dark:text-white">
                 Payment Realization
               </span>
-              <span className="text-xs font-mono font-bold text-[#14532D] dark:text-emerald-400">
+              <span className="text-xs font-mono font-bold text-[#1E3A8A] dark:text-blue-400">
                 {percentPaid}% Paid
               </span>
             </div>
@@ -249,7 +249,7 @@ export function InvoiceDetailModal({
               <div
                 className={`h-full transition-all duration-300 ${
                   percentPaid >= 100
-                    ? 'bg-emerald-600'
+                    ? 'bg-blue-600'
                     : percentPaid > 0
                     ? 'bg-amber-500'
                     : 'bg-slate-200 dark:bg-slate-600'
@@ -266,8 +266,8 @@ export function InvoiceDetailModal({
                 </span>
               </div>
               <div>
-                <span className="text-[10px] text-emerald-700 dark:text-emerald-400 block">Paid So Far</span>
-                <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                <span className="text-[10px] text-blue-700 dark:text-blue-400 block">Paid So Far</span>
+                <span className="text-xs font-bold text-blue-700 dark:text-blue-400">
                   {formatCurrency(amountPaid)}
                 </span>
               </div>
@@ -296,7 +296,7 @@ export function InvoiceDetailModal({
             </div>
             <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs font-bold">
               <span className="text-[#1E293B] dark:text-white">Invoice Total</span>
-              <span className="text-sm font-mono text-[#14532D] dark:text-emerald-400">
+              <span className="text-sm font-mono text-[#1E3A8A] dark:text-blue-400">
                 {formatCurrency(totalAmount)}
               </span>
             </div>
@@ -315,7 +315,7 @@ export function InvoiceDetailModal({
                     triggerHaptic(10);
                     onOpenRecordPayment(invoice);
                   }}
-                  className="h-7 px-2.5 rounded-lg bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-[11px] font-semibold flex items-center gap-1 shadow-2xs transition-colors"
+                  className="h-7 px-2.5 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600 text-white text-[11px] font-semibold flex items-center gap-1 shadow-2xs transition-colors"
                 >
                   <Plus className="w-3 h-3" />
                   <span>Record Payment</span>
@@ -333,7 +333,7 @@ export function InvoiceDetailModal({
                   <button
                     type="button"
                     onClick={() => onOpenRecordPayment(invoice)}
-                    className="mt-2 text-xs font-semibold text-[#14532D] dark:text-emerald-400 hover:underline"
+                    className="mt-2 text-xs font-semibold text-[#1E3A8A] dark:text-blue-400 hover:underline"
                   >
                     + Record First Payment
                   </button>
@@ -347,7 +347,7 @@ export function InvoiceDetailModal({
                     className="flex items-center justify-between p-2.5 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 text-xs"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="w-6 h-6 rounded bg-emerald-50 dark:bg-emerald-950 text-[#14532D] dark:text-emerald-300 font-bold text-[10px] flex items-center justify-center uppercase">
+                      <span className="w-6 h-6 rounded bg-blue-50 dark:bg-blue-950 text-[#1E3A8A] dark:text-blue-300 font-bold text-[10px] flex items-center justify-center uppercase">
                         {p.payment_method === 'upi'
                           ? 'UPI'
                           : p.payment_method === 'cash'
@@ -484,7 +484,7 @@ export function InvoiceDetailModal({
                   triggerHaptic(15);
                   onOpenRecordPayment(invoice);
                 }}
-                className="h-8 px-3.5 rounded-lg bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-xs font-semibold text-white flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors"
+                className="h-8 px-3.5 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600 text-xs font-semibold text-white flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors"
               >
                 <CreditCard className="w-3.5 h-3.5" />
                 <span>Record Payment ({formatCurrency(remainingBalance)})</span>

@@ -7,6 +7,7 @@
 /.next/
 /out/
 /dist-desktop/
+/dist-desktop-new/
 
 # Android build outputs
 /android/.gradle
@@ -21,7 +22,17 @@
 tsconfig.tsbuildinfo
 
 # Local env files
-.env*.local
+.env
+.env.*
+!.env.example
+
+# Supabase temp
+/supabase/.temp/
+
+# Large binary / archive folders
+/models/
+/zip/
+*.zip
 
 # Debug logs
 npm-debug.log*

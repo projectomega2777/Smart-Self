@@ -147,7 +147,7 @@ export function PurchasesOverview({
         amount: Number(o.total_amount),
         statusBadge:
           o.status === 'completed'
-            ? { label: 'Completed', bg: 'bg-emerald-50', text: 'text-emerald-700' }
+            ? { label: 'Completed', bg: 'bg-blue-50', text: 'text-blue-700' }
             : o.status === 'partially_received'
             ? { label: 'Partial', bg: 'bg-amber-50', text: 'text-amber-700' }
             : o.status === 'submitted'
@@ -183,7 +183,7 @@ export function PurchasesOverview({
         amount: Number(inv.total_amount),
         statusBadge:
           inv.status === 'paid'
-            ? { label: 'Paid', bg: 'bg-emerald-50', text: 'text-emerald-700' }
+            ? { label: 'Paid', bg: 'bg-blue-50', text: 'text-blue-700' }
             : inv.status === 'partially_paid'
             ? { label: 'Partial', bg: 'bg-amber-50', text: 'text-amber-700' }
             : { label: 'Unpaid', bg: 'bg-red-50', text: 'text-red-700' },
@@ -215,7 +215,7 @@ export function PurchasesOverview({
         amount: Number(r.total_amount),
         statusBadge:
           r.status === 'credited'
-            ? { label: 'Credited', bg: 'bg-emerald-50', text: 'text-emerald-700' }
+            ? { label: 'Credited', bg: 'bg-blue-50', text: 'text-blue-700' }
             : { label: 'Pending', bg: 'bg-amber-50', text: 'text-amber-700' },
         onClick: () => onSelectReturn(r),
       });
@@ -253,9 +253,9 @@ export function PurchasesOverview({
             <span className="text-[11px] font-medium text-[#64748B] dark:text-slate-400">
               This Month
             </span>
-            <TrendingUp className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <TrendingUp className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
           </div>
-          <span className="text-xl font-bold text-[#14532D] dark:text-emerald-400 mt-1 block">
+          <span className="text-xl font-bold text-[#1E3A8A] dark:text-blue-400 mt-1 block">
             {formatCurrency(purchasesThisMonth)}
           </span>
           <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 block">
@@ -339,7 +339,7 @@ export function PurchasesOverview({
                 triggerHaptic(10);
                 onTabChange('suppliers');
               }}
-              className="text-xs font-semibold text-[#14532D] dark:text-emerald-400 hover:underline flex items-center gap-1"
+              className="text-xs font-semibold text-[#1E3A8A] dark:text-blue-400 hover:underline flex items-center gap-1"
             >
               <span>All ({suppliers.length})</span>
               <ChevronRight className="w-3 h-3" />
@@ -353,7 +353,7 @@ export function PurchasesOverview({
               <button
                 type="button"
                 onClick={onAddSupplier}
-                className="mt-2 text-xs font-semibold text-[#14532D] dark:text-emerald-400 hover:underline"
+                className="mt-2 text-xs font-semibold text-[#1E3A8A] dark:text-blue-400 hover:underline"
               >
                 + Register First Supplier
               </button>
@@ -373,7 +373,7 @@ export function PurchasesOverview({
                     }}
                     className="flex items-center gap-2.5 text-left min-w-0"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-[#14532D] dark:text-emerald-300 font-bold text-xs flex items-center justify-center shrink-0 border border-emerald-100 dark:border-emerald-800">
+                    <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950 text-[#1E3A8A] dark:text-blue-300 font-bold text-xs flex items-center justify-center shrink-0 border border-blue-100 dark:border-blue-800">
                       {entry.supplier.name.charAt(0).toUpperCase()}
                     </div>
                     <div className="min-w-0">
@@ -396,7 +396,7 @@ export function PurchasesOverview({
                     </span>
                     <span
                       className={`text-xs font-bold ${
-                        entry.dues > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
+                        entry.dues > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-blue-700 dark:text-blue-400'
                       }`}
                     >
                       {formatCurrency(entry.dues)}
@@ -408,7 +408,7 @@ export function PurchasesOverview({
           )}
         </div>
 
-        {/* Quick Kirana Workflows Card */}
+        {/* Quick Store Workflows Card */}
         <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 shadow-2xs space-y-2.5 flex flex-col justify-between">
           <div>
             <h3 className="text-sm font-bold text-[#1E293B] dark:text-white mb-1">
@@ -428,7 +428,7 @@ export function PurchasesOverview({
                 className="w-full h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold text-[#1E293B] dark:text-slate-200 flex items-center justify-between shadow-2xs transition-colors"
               >
                 <div className="flex items-center gap-2">
-                  <FileText className="w-3.5 h-3.5 text-[#14532D] dark:text-emerald-400" />
+                  <FileText className="w-3.5 h-3.5 text-[#1E3A8A] dark:text-blue-400" />
                   <span>New Purchase Order</span>
                 </div>
                 <Plus className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
@@ -443,7 +443,7 @@ export function PurchasesOverview({
                 className="w-full h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold text-[#1E293B] dark:text-slate-200 flex items-center justify-between shadow-2xs transition-colors"
               >
                 <div className="flex items-center gap-2">
-                  <Receipt className="w-3.5 h-3.5 text-[#14532D] dark:text-emerald-400" />
+                  <Receipt className="w-3.5 h-3.5 text-[#1E3A8A] dark:text-blue-400" />
                   <span>Record Supplier Bill</span>
                 </div>
                 <Plus className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
@@ -473,7 +473,7 @@ export function PurchasesOverview({
                 className="w-full h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold text-[#1E293B] dark:text-slate-200 flex items-center justify-between shadow-2xs transition-colors"
               >
                 <div className="flex items-center gap-2">
-                  <Users className="w-3.5 h-3.5 text-[#14532D] dark:text-emerald-400" />
+                  <Users className="w-3.5 h-3.5 text-[#1E3A8A] dark:text-blue-400" />
                   <span>Add Distributor / Vendor</span>
                 </div>
                 <Plus className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
@@ -482,7 +482,7 @@ export function PurchasesOverview({
           </div>
 
           <div className="pt-2 border-t border-slate-100 dark:border-slate-700 flex items-center gap-2 text-[10px] text-slate-400 dark:text-slate-500">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <ShieldCheck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
             <span>Authenticated multi-tenant store isolation enabled</span>
           </div>
         </div>
@@ -523,11 +523,11 @@ export function PurchasesOverview({
                 act.type === 'order'
                   ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-100 dark:border-blue-900/50'
                   : act.type === 'grn'
-                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-[#14532D] dark:text-emerald-300 border-emerald-100 dark:border-emerald-900/50'
+                  ? 'bg-blue-50 dark:bg-blue-950/50 text-[#1E3A8A] dark:text-blue-300 border-blue-100 dark:border-blue-900/50'
                   : act.type === 'invoice'
                   ? 'bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border-purple-100 dark:border-purple-900/50'
                   : act.type === 'payment'
-                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-100 dark:border-emerald-900/50'
+                  ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-100 dark:border-blue-900/50'
                   : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-100 dark:border-amber-900/50';
 
               return (

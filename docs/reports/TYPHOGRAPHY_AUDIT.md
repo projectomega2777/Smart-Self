@@ -1,7 +1,7 @@
-# KiranaAssist — Typography Audit & Remediation Plan
+﻿# Smart Self — Typography Audit & Remediation Plan
 
 **Audit date:** 2026-11-17  
-**Scope:** Entire KiranaAssist web application  
+**Scope:** Entire Smart Self web application  
 **Font system:** Inter (already declared in Tailwind config & globals.css)  
 **Brand color:** Forest green (`emerald` palette: `#052e16`, `#14532d`, `#166534`, `#16a34a`)  
 

@@ -43,7 +43,7 @@ export function ConfirmDialog({
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
             tone === 'danger'
               ? 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-              : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+              : 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
           }`}
           aria-hidden="true"
         >

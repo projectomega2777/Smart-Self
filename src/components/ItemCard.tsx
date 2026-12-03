@@ -54,7 +54,7 @@ export function ItemCard({
     },
     ok: {
       cardClass: 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900',
-      badgeClass: 'bg-emerald-700 text-white font-bold',
+      badgeClass: 'bg-blue-700 text-white font-bold',
       label: `${t('itemCard.daysLeft', { days: daysUntilExpiry })} (${t('itemCard.safeBadge')})`,
     },
   }[expiryStatus];
@@ -98,7 +98,7 @@ export function ItemCard({
       <div className="mb-2">
         <h3
           onClick={() => onEdit && onEdit(item)}
-          className="text-base font-bold text-slate-950 dark:text-white leading-snug cursor-pointer hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors"
+          className="text-base font-bold text-slate-950 dark:text-white leading-snug cursor-pointer hover:text-blue-700 dark:hover:text-blue-400 transition-colors"
         >
           {item.name}
         </h3>
@@ -106,7 +106,7 @@ export function ItemCard({
         {/* Financial Realization Breakdown: Selling Price (MRP), Cost Price, Margin % */}
         <div className="flex items-center flex-wrap gap-x-3 gap-y-1 mt-1 text-xs">
           <div className="flex items-baseline gap-1">
-            <span className="text-lg font-black text-emerald-800 dark:text-emerald-400">
+            <span className="text-lg font-black text-blue-800 dark:text-blue-400">
               {formatCurrency(item.selling_price)}
             </span>
             <span className="text-[11px] text-slate-500 font-medium">
@@ -121,7 +121,7 @@ export function ItemCard({
           </div>
 
           {marginPercent > 0 && (
-            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
               +{marginPercent}% {t('itemCard.margin')}
             </span>
           )}
@@ -139,7 +139,7 @@ export function ItemCard({
           <button
             type="button"
             onClick={() => setShowQuickExpiry(!showQuickExpiry)}
-            className="text-[11px] font-bold text-[#14532D] hover:underline flex items-center gap-1 shrink-0"
+            className="text-[11px] font-bold text-[#1E3A8A] hover:underline flex items-center gap-1 shrink-0"
           >
             <CalendarPlus className="w-3.5 h-3.5" />
             <span>{showQuickExpiry ? t('common.close') : `+ ${t('itemCard.expiry')}`}</span>
@@ -171,7 +171,7 @@ export function ItemCard({
             <button
               type="button"
               onClick={() => handleApplyQuickExpiry(14)}
-              className="min-h-[32px] px-2.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[11px] font-bold border border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-900 active:scale-95"
+              className="min-h-[32px] px-2.5 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-800 text-[11px] font-bold border border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-900 active:scale-95"
             >
               {t('addItem.quickDays', { days: 14 })}
             </button>
@@ -202,7 +202,7 @@ export function ItemCard({
           ? 'bg-red-500'
           : isLowStock
           ? 'bg-amber-500'
-          : 'bg-emerald-600 dark:bg-emerald-500';
+          : 'bg-blue-600 dark:bg-blue-500';
         return (
           <div className="mb-2.5 h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
             <div
@@ -256,7 +256,7 @@ export function ItemCard({
               triggerHaptic(20);
               onAdjustStock(item.id, 1);
             }}
-            className="w-12 h-12 rounded-lg bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white flex items-center justify-center font-bold shadow-xs active:scale-90 transition-transform"
+            className="w-12 h-12 rounded-lg bg-blue-800 hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-700 text-white flex items-center justify-center font-bold shadow-xs active:scale-90 transition-transform"
             aria-label={`${t('itemCard.increaseStock')}: ${item.name}`}
           >
             <Plus className="w-4 h-4 stroke-[3px]" />
@@ -272,7 +272,7 @@ export function ItemCard({
                 triggerHaptic(20);
                 onSelectForDeal(item);
               }}
-              className="min-h-[48px] px-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-600 text-emerald-800 dark:text-emerald-300 font-bold text-xs flex items-center gap-1 active:scale-95 transition-transform"
+              className="min-h-[48px] px-3.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-600 text-blue-800 dark:text-blue-300 font-bold text-xs flex items-center gap-1 active:scale-95 transition-transform"
             >
               <span>+ {t('itemCard.dealOffer')}</span>
             </button>

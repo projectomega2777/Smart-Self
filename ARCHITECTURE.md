@@ -1,4 +1,4 @@
-# KiranaAssist — System Architecture Reference
+﻿# Smart Self — System Architecture Reference
 
 **Version:** 1.2.0  
 **Status:** Production-Grade / Hardened  
@@ -8,7 +8,7 @@
 
 ## 1. System Overview
 
-KiranaAssist is an offline-first retail operations and Point-of-Sale (POS) application architected specifically for small Indian retail (*kirana*) grocers. It combines real-time bilingual interfaces (Hindi & English), physical hardware camera and barcode scanning, and multi-unit inventory accounting with database-enforced Row Level Security (RLS) on Supabase PostgreSQL.
+Smart Self is an offline-first retail operations and Point-of-Sale (POS) application architected specifically for small Indian retail (*kirana*) grocers. It combines real-time bilingual interfaces (Hindi & English), physical hardware camera and barcode scanning, and multi-unit inventory accounting with database-enforced Row Level Security (RLS) on Supabase PostgreSQL.
 
 ### Core Capabilities
 - **Unit-Aware Multi-Dimensional Inventory:** Lossless tracking in canonical base units ($g$, $ml$, $pcs$) with automated conversions ($kg \leftrightarrow g$, $L \leftrightarrow ml$) and configurable packaging units.
@@ -21,7 +21,7 @@ KiranaAssist is an offline-first retail operations and Point-of-Sale (POS) appli
 
 ## 2. Layered Architecture & Module Boundaries
 
-KiranaAssist strictly adheres to a **4-layer architectural boundary**:
+Smart Self strictly adheres to a **4-layer architectural boundary**:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐

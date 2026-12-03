@@ -1,8 +1,8 @@
-// KiranaAssist Progressive Web App Service Worker
+// Smart Self Progressive Web App Service Worker
 // Cache Versioning: Bump version on deployment to invalidate obsolete assets
 const CACHE_VERSION = 'v2';
-const STATIC_CACHE = `kirana-static-${CACHE_VERSION}`;
-const RUNTIME_CACHE = `kirana-runtime-${CACHE_VERSION}`;
+const STATIC_CACHE = `smartself-static-${CACHE_VERSION}`;
+const RUNTIME_CACHE = `smartself-runtime-${CACHE_VERSION}`;
 const ALL_CACHES = [STATIC_CACHE, RUNTIME_CACHE];
 
 // Immutable static public assets (icons and manifest only)
@@ -114,7 +114,7 @@ if (isLocalhost) {
             if (cachedPage) return cachedPage;
             const fallbackHome = await caches.match('/');
             if (fallbackHome) return fallbackHome;
-            return new Response('Offline - KiranaAssist is unavailable', {
+            return new Response('Offline - Smart Self is unavailable', {
               status: 503,
               statusText: 'Service Unavailable',
               headers: { 'Content-Type': 'text/plain' },

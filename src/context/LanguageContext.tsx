@@ -16,7 +16,7 @@ export interface LanguageContextType {
   formatDate: (dateStr?: string) => string;
 }
 
-const STORAGE_KEY = 'kirana_language_preference';
+const STORAGE_KEY = 'smart_self_language_preference';
 
 const dictionaries: Record<LanguageCode, TranslationKeys> = {
   en,

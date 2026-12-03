@@ -12,6 +12,7 @@ import { DesktopTitleBar } from './desktop/DesktopTitleBar';
 import { QuickStockCheckModal } from './inventory/QuickStockCheckModal';
 import { setupBackButtonHandler, onAppStateChange, isNativePlatform } from '@/lib/capacitor-bridge';
 import { getDesktopBridge } from '@/lib/desktop-bridge';
+import { PortalLayout } from './portal/PortalLayout';
 
 export function ClientShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -29,10 +30,10 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
         setShowStockCheck((prev) => !prev);
       }
     };
-    window.addEventListener('kirana-open-stock-check', openHandler);
+    window.addEventListener('smartself-open-stock-check', openHandler);
     window.addEventListener('keydown', keyHandler);
     return () => {
-      window.removeEventListener('kirana-open-stock-check', openHandler);
+      window.removeEventListener('smartself-open-stock-check', openHandler);
       window.removeEventListener('keydown', keyHandler);
     };
   }, []);
@@ -49,14 +50,20 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
         if (pathname !== '/') {
           router.push('/?bill=1');
         } else {
-          window.dispatchEvent(new CustomEvent('kirana-open-billing'));
+          window.dispatchEvent(new CustomEvent('smartself-open-billing'));
         }
       }
     });
   }, [pathname, router]);
 
-  const isPortal =
-    pathname.startsWith('/portal') || pathname.startsWith('/members');
+  // Routes that should use the Owner Portal layout (with sidebar navigation)
+  const isPortalRoute =
+    pathname.startsWith('/portal') ||
+    pathname.startsWith('/members') ||
+    pathname === '/counter' ||
+    pathname === '/purchases' ||
+    pathname === '/settings' ||
+    pathname.startsWith('/settings/');
 
   // Android back button & lifecycle handling
   useEffect(() => {
@@ -68,7 +75,7 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
 
     const cleanupState = onAppStateChange((isActive) => {
       if (isActive) {
-        window.dispatchEvent(new CustomEvent('kirana-app-resume'));
+        window.dispatchEvent(new CustomEvent('smartself-app-resume'));
       }
     });
 
@@ -92,20 +99,16 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (isPortal) {
+  // Owner Portal routes use the new PortalLayout with sidebar navigation
+  if (isPortalRoute) {
     return (
-      <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex flex-col">
-        <DesktopTitleBar />
-        <DualModeHeader />
-        <RemoteStatusBanner />
-        <div className="flex-1">
-          <AuthGate>{children}</AuthGate>
-        </div>
+      <>
+        <PortalLayout>{children}</PortalLayout>
         <QuickStockCheckModal
           isOpen={showStockCheck}
           onClose={() => setShowStockCheck(false)}
         />
-      </div>
+      </>
     );
   }
 
@@ -129,6 +132,7 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  // Other pages (scan, etc.) use the DualModeHeader layout
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
       <DesktopTitleBar />

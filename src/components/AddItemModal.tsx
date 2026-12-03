@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { X, Check, Trash2, AlertCircle, Package, Barcode } from 'lucide-react';
+import { X, Check, Trash2, AlertCircle, Package } from 'lucide-react';
 import { InventoryItem } from '@/lib/types';
 import {
   CATEGORIES,
@@ -31,7 +31,6 @@ type FieldErrors = {
   sellingPrice?: string;
   costPrice?: string;
   stock?: string;
-  minStock?: string;
   unit?: string;
 };
 
@@ -48,13 +47,9 @@ export function AddItemModal({
   const [name, setName] = useState('');
   const [category, setCategory] = useState('Other');
   const [currentStock, setCurrentStock] = useState<string>('0');
-  const [minStock, setMinStock] = useState<number>(0);
   const [unit, setUnit] = useState('pack');
   const [costPrice, setCostPrice] = useState<number>(0);
   const [sellingPrice, setSellingPrice] = useState<number>(0);
-  const [expiryDate, setExpiryDate] = useState('');
-  const [batchNumber, setBatchNumber] = useState('');
-  const [barcode, setBarcode] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [isSaving, setIsSaving] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -70,24 +65,16 @@ export function AddItemModal({
       setName(initialItem.name);
       setCategory(normalizeCategory(initialItem.category));
       setCurrentStock(String(initialItem.current_stock));
-      setMinStock(initialItem.min_stock_threshold);
       setUnit(normalizeUnitSafe(initialItem.unit));
       setCostPrice(initialItem.cost_price);
       setSellingPrice(initialItem.selling_price);
-      setExpiryDate(initialItem.expiry_date || '');
-      setBatchNumber(initialItem.batch_number || '');
-      setBarcode(initialItem.barcode || '');
     } else {
       setName('');
       setCategory('Other');
       setCurrentStock('0');
-      setMinStock(0);
       setUnit('pack');
       setCostPrice(0);
       setSellingPrice(0);
-      setExpiryDate('');
-      setBatchNumber('');
-      setBarcode('');
     }
     setErrors({});
     setIsSaving(false);
@@ -105,16 +92,6 @@ export function AddItemModal({
 
   if (!isOpen) return null;
 
-  const handleQuickExpiry = (daysOffset: number) => {
-    triggerHaptic(15);
-    const date = new Date();
-    date.setDate(date.getDate() + daysOffset);
-    const formatted = `${date.getFullYear()}-${String(
-      date.getMonth() + 1
-    ).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-    setExpiryDate(formatted);
-  };
-
   const validate = (): boolean => {
     const next: FieldErrors = {};
     if (!name.trim()) next.name = t('messages.requiredName') || 'Enter the product name';
@@ -126,9 +103,6 @@ export function AddItemModal({
     }
     if (!Number.isFinite(Number(currentStock)) || Number(currentStock) < 0) {
       next.stock = t('messages.invalidStock') || 'Stock quantity cannot be negative';
-    }
-    if (!Number.isFinite(minStock) || minStock < 0) {
-      next.minStock = t('messages.invalidMinStock') || 'Minimum stock cannot be negative';
     }
     if (!isUnitOption(unit)) {
       next.unit = 'Choose a supported unit';
@@ -149,13 +123,13 @@ export function AddItemModal({
         name: name.trim(),
         category,
         current_stock: clampQuantity(currentStock),
-        min_stock_threshold: Math.max(0, Math.round(Number(minStock) || 0)),
+        min_stock_threshold: initialItem?.min_stock_threshold ?? 0,
         unit,
         cost_price: Math.max(0, Number(costPrice) || 0),
         selling_price: Math.max(0, Number(sellingPrice) || 0),
-        expiry_date: expiryDate.trim() || undefined,
-        batch_number: batchNumber.trim() || undefined,
-        barcode: barcode.trim() || undefined,
+        expiry_date: initialItem?.expiry_date || undefined,
+        batch_number: initialItem?.batch_number || undefined,
+        barcode: initialItem?.barcode || undefined,
       });
       onClose();
     } catch {
@@ -180,7 +154,7 @@ export function AddItemModal({
   };
 
   const inputClass =
-    'w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-[#1E293B] dark:text-white placeholder:text-[#64748B] dark:placeholder:text-slate-500 outline-none focus:border-[#14532D] dark:focus:border-emerald-500 transition-colors';
+    'w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-[#1E293B] dark:text-white placeholder:text-[#64748B] dark:placeholder:text-slate-500 outline-none focus:border-[#1E3A8A] dark:focus:border-blue-500 transition-colors';
 
   return (
     <>
@@ -197,7 +171,7 @@ export function AddItemModal({
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-100 dark:border-emerald-800/50 flex items-center justify-center text-[#14532D] dark:text-emerald-400">
+              <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800/50 flex items-center justify-center text-[#1E3A8A] dark:text-blue-400">
                 <Package className="w-5 h-5 stroke-[2px]" />
               </div>
               <div>
@@ -307,59 +281,30 @@ export function AddItemModal({
               </div>
             </div>
 
-            {/* Current Stock & Min Threshold */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label
-                  htmlFor="add-item-stock"
-                  className="mb-1 block text-xs font-semibold text-[#1E293B] dark:text-slate-200"
-                >
-                  {t('addItem.stockLabel') || 'Available Stock'} *
-                </label>
-                <input
-                  id="add-item-stock"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  inputMode="decimal"
-                  value={currentStock}
-                  onChange={(event) => setCurrentStock(event.target.value)}
-                  aria-invalid={!!errors.stock}
-                  className={inputClass}
-                />
-                {errors.stock && (
-                  <p className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
-                    {errors.stock}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="add-item-min-stock"
-                  className="mb-1 block text-xs font-semibold text-[#1E293B] dark:text-slate-200"
-                >
-                  {t('addItem.minStockLabel') || 'Min Threshold'}
-                </label>
-                <input
-                  id="add-item-min-stock"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={minStock}
-                  onChange={(event) => setMinStock(Number(event.target.value))}
-                  aria-invalid={!!errors.minStock}
-                  className={inputClass}
-                />
-                <p className="mt-1 text-[10px] text-[#64748B] dark:text-slate-400">
-                  {t('addItem.minStockHint') || 'Alerts when stock falls to or below this level'}
+            {/* Current Stock */}
+            <div>
+              <label
+                htmlFor="add-item-stock"
+                className="mb-1 block text-xs font-semibold text-[#1E293B] dark:text-slate-200"
+              >
+                {t('addItem.stockLabel') || 'Available Stock'} *
+              </label>
+              <input
+                id="add-item-stock"
+                type="number"
+                min="0"
+                step="0.01"
+                inputMode="decimal"
+                value={currentStock}
+                onChange={(event) => setCurrentStock(event.target.value)}
+                aria-invalid={!!errors.stock}
+                className={inputClass}
+              />
+              {errors.stock && (
+                <p className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                  {errors.stock}
                 </p>
-                {errors.minStock && (
-                  <p className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
-                    {errors.minStock}
-                  </p>
-                )}
-              </div>
+              )}
             </div>
 
             {/* Pricing: Cost Price & Selling Price (MRP) */}
@@ -405,84 +350,13 @@ export function AddItemModal({
                     setSellingPrice(Number(event.target.value))
                   }
                   aria-invalid={!!errors.sellingPrice}
-                  className={`${inputClass} font-semibold text-[#14532D]`}
+                  className={`${inputClass} font-semibold text-[#1E3A8A]`}
                 />
                 {errors.sellingPrice && (
                   <p className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
                     {errors.sellingPrice}
                   </p>
                 )}
-              </div>
-            </div>
-
-            {/* Expiry Date & Quick Steppers */}
-            <div>
-              <label
-                htmlFor="add-item-expiry"
-                className="mb-1 block text-xs font-semibold text-[#1E293B] dark:text-slate-200"
-              >
-                {t('addItem.expiryDateLabel') || 'Expiry Date'}
-              </label>
-              <input
-                id="add-item-expiry"
-                type="date"
-                value={expiryDate}
-                onChange={(event) => setExpiryDate(event.target.value)}
-                className={`${inputClass} mb-2`}
-              />
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] text-[#64748B] dark:text-slate-400">
-                  Quick Expiry:
-                </span>
-                {[7, 15, 30, 90].map((days) => (
-                  <button
-                    key={days}
-                    type="button"
-                    onClick={() => handleQuickExpiry(days)}
-                    className="h-6 px-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-medium text-[#1E293B] dark:text-slate-200 transition-colors"
-                  >
-                    +{days}d
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* SKU / Batch & Barcode */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label
-                  htmlFor="add-item-batch"
-                  className="mb-1 block text-xs font-semibold text-[#1E293B] dark:text-slate-200"
-                >
-                  {t('addItem.batchLabel') || 'Batch / Lot Number'}
-                </label>
-                <input
-                  id="add-item-batch"
-                  type="text"
-                  value={batchNumber}
-                  onChange={(event) => setBatchNumber(event.target.value)}
-                  placeholder={t('addItem.batchPlaceholder') || 'e.g. B-2026-04'}
-                  className={inputClass}
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="add-item-barcode"
-                  className="mb-1 block text-xs font-semibold text-[#1E293B] dark:text-slate-200"
-                >
-                  {t('addItem.barcodeLabel') || 'Barcode / SKU'}
-                </label>
-                <input
-                  id="add-item-barcode"
-                  type="text"
-                  inputMode="numeric"
-                  value={barcode}
-                  onChange={(event) => setBarcode(event.target.value)}
-                  placeholder={t('addItem.barcodePlaceholder') || 'e.g. 8901030382345'}
-                  className={`${inputClass} font-mono`}
-                />
               </div>
             </div>
 
@@ -518,7 +392,7 @@ export function AddItemModal({
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="h-10 px-5 rounded-lg bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="h-10 px-5 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Check className="w-4 h-4 stroke-[2.5px]" />
                   <span>

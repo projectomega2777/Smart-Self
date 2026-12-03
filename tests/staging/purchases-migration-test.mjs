@@ -1,5 +1,5 @@
-/**
- * KiranaAssist — Purchases Module Migration & RLS Deployment Verification Harness
+﻿/**
+ * Smart Self — Purchases Module Migration & RLS Deployment Verification Harness
  *
  * Performs an end-to-end audit and execution test of `20261115_purchases_module.sql`:
  * 1. Schema & Migration static inspection

@@ -23,7 +23,7 @@ export function ThemeSelector({ className = '' }: ThemeSelectorProps) {
     {
       mode: 'light',
       label: 'Light',
-      sublabel: 'Clean paper & forest green',
+      sublabel: 'Clean paper & navy blue',
       icon: Sun,
     },
     {
@@ -59,7 +59,7 @@ export function ThemeSelector({ className = '' }: ThemeSelectorProps) {
               aria-checked={isSelected}
               className={`p-3 rounded-xl border-2 text-left transition-all flex flex-col justify-between min-h-[72px] relative ${
                 isSelected
-                  ? 'border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/40 dark:border-emerald-500 shadow-2xs'
+                  ? 'border-blue-700 bg-blue-50/70 dark:bg-blue-950/40 dark:border-blue-500 shadow-2xs'
                   : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:border-slate-300 dark:hover:border-slate-600'
               }`}
             >
@@ -67,12 +67,12 @@ export function ThemeSelector({ className = '' }: ThemeSelectorProps) {
                 <Icon
                   className={`w-4 h-4 ${
                     isSelected
-                      ? 'text-emerald-700 dark:text-emerald-400'
+                      ? 'text-blue-700 dark:text-blue-400'
                       : 'text-slate-400 dark:text-slate-500'
                   }`}
                 />
                 {isSelected && (
-                  <span className="w-4 h-4 rounded-full bg-emerald-700 dark:bg-emerald-500 text-white flex items-center justify-center">
+                  <span className="w-4 h-4 rounded-full bg-orange-500 text-white flex items-center justify-center">
                     <Check className="w-2.5 h-2.5 stroke-[3px]" />
                   </span>
                 )}
@@ -81,7 +81,7 @@ export function ThemeSelector({ className = '' }: ThemeSelectorProps) {
                 <div
                   className={`text-xs font-bold leading-tight ${
                     isSelected
-                      ? 'text-emerald-900 dark:text-emerald-200'
+                      ? 'text-blue-900 dark:text-blue-200'
                       : 'text-slate-800 dark:text-slate-200'
                   }`}
                 >

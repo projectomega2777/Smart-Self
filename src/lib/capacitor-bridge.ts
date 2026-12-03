@@ -8,7 +8,7 @@
  * All OCR processing goes through the hosted server endpoint.
  */
 
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 
 // ─── Platform Detection ──────────────────────────────────────────────────────
 
@@ -265,7 +265,7 @@ export async function scheduleExpiryNotification(
           body,
           schedule: { at: scheduledAt },
           sound: 'beep.wav',
-          smallIcon: 'ic_stat_kirana_notification',
+          smallIcon: 'ic_stat_smartself_notification',
           actionTypeId: 'EXPIRY_ALERT',
           extra: { type: 'expiry_alert' },
         },
@@ -299,14 +299,14 @@ export async function processOcrRequest(
 ): Promise<any> {
   // If we have a sampleType or textOverride, use the local parser directly
   if (payload.sampleType || payload.textOverride) {
-    const { parseKiranaOcrText } = await import('./ocr-parser');
+    const { parseSmartSelfOcrText } = await import('./ocr-parser');
     const { SAMPLE_OCR_PAYLOADS } = await import('./ocr-samples');
     
     const text = payload.textOverride || 
       (payload.sampleType && SAMPLE_OCR_PAYLOADS[payload.sampleType]) || '';
     
     if (text) {
-      const result = parseKiranaOcrText(text, 'kirana-ocr-engine');
+      const result = parseSmartSelfOcrText(text, 'smartself-ocr-engine');
       return { success: true, result };
     }
   }
@@ -332,4 +332,103 @@ export async function processOcrRequest(
       error: 'Could not process image text. Please use the QR & Barcode Scanner or enter details manually.',
     };
   }
+}
+
+// ─── Native Android Speech Recognition ───────────────────────────────────────
+
+interface NativeSpeechPluginInterface {
+  listen(options: { lang?: string }): Promise<{
+    ok: boolean;
+    transcript?: string;
+    confidence?: number;
+    error?: string;
+  }>;
+}
+
+const NativeSpeech = registerPlugin<NativeSpeechPluginInterface>('NativeSpeech');
+
+/**
+ * Provides a Web Speech API compatible adapter backed by Android's
+ * NativeSpeechPlugin (requests RECORD_AUDIO permission and launches
+ * RecognizerIntent.ACTION_RECOGNIZE_SPEECH).
+ */
+export function createAndroidSpeechRecognition() {
+  if (!isNativePlatform() || getPlatform() !== 'android') return null;
+
+  let active = false;
+
+  const adapter: {
+    lang: string;
+    continuous: boolean;
+    interimResults: boolean;
+    maxAlternatives: number;
+    start: () => void;
+    stop: () => void;
+    abort: () => void;
+    onstart: (() => void) | null;
+    onend: (() => void) | null;
+    onerror: ((event: { error: string; message?: string }) => void) | null;
+    onresult:
+      | ((event: {
+          resultIndex: number;
+          results: ArrayLike<
+            ArrayLike<{ transcript: string; confidence: number }> & {
+              isFinal: boolean;
+            }
+          >;
+        }) => void)
+      | null;
+  } = {
+    lang: 'en-IN',
+    continuous: false,
+    interimResults: false,
+    maxAlternatives: 1,
+    onstart: null,
+    onend: null,
+    onerror: null,
+    onresult: null,
+    start() {
+      if (active) return;
+      active = true;
+      adapter.onstart?.();
+
+      NativeSpeech.listen({ lang: adapter.lang })
+        .then((res) => {
+          if (!active) return;
+          active = false;
+          if (res.ok && res.transcript) {
+            const alt = {
+              transcript: res.transcript,
+              confidence: typeof res.confidence === 'number' ? res.confidence : 0.9,
+            };
+            const resultEntry = Object.assign([alt], { isFinal: true });
+            adapter.onresult?.({
+              resultIndex: 0,
+              results: [resultEntry],
+            });
+          } else {
+            adapter.onerror?.({ error: res.error || 'no-speech' });
+          }
+          adapter.onend?.();
+        })
+        .catch(() => {
+          if (!active) return;
+          active = false;
+          adapter.onerror?.({ error: 'audio-capture' });
+          adapter.onend?.();
+        });
+    },
+    stop() {
+      active = false;
+      adapter.onend?.();
+    },
+    abort() {
+      if (!active) return;
+      active = false;
+      adapter.onerror?.({ error: 'aborted' });
+      adapter.onend?.();
+    },
+  };
+
+  return adapter;
 }

@@ -159,7 +159,7 @@ export function KpiCards({ loading, onClickLowStock }: KpiCardsProps) {
             onClick={card.onClick}
             className={`group bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-800 shadow-xs transition-all ${
               card.onClick
-                ? 'cursor-pointer hover:border-[#14532D]/40 dark:hover:border-emerald-500/40 hover:shadow-sm active:scale-[0.99]'
+                ? 'cursor-pointer hover:border-[#1E3A8A]/40 dark:hover:border-blue-500/40 hover:shadow-sm active:scale-[0.99]'
                 : 'cursor-default'
             }`}
           >
@@ -184,7 +184,7 @@ export function KpiCards({ loading, onClickLowStock }: KpiCardsProps) {
                   <span
                     className={`text-[13px] font-mono tabular-nums shrink-0 ${
                       card.isPositive === true
-                        ? 'text-[#14532D] dark:text-emerald-400 font-medium'
+                        ? 'text-[#1E3A8A] dark:text-blue-400 font-medium'
                         : card.isPositive === false
                         ? 'text-amber-700 dark:text-amber-400'
                         : 'text-slate-400 dark:text-slate-500'

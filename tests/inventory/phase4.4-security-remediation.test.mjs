@@ -1,8 +1,8 @@
-/**
+﻿/**
 -- ============================================================================
 -- phase4.4-security-remediation.test.mjs
 --
--- KiranaAssist — Phase 4.4 Security Remediation & Independent Verification
+-- Smart Self — Phase 4.4 Security Remediation & Independent Verification
 --
 -- Evaluates all 7 audit findings:
 --   Finding A: Cryptographically secure offline authorization tickets (HMAC-SHA256, CSPRNG secret, constant-time compare)
@@ -801,7 +801,7 @@ test('Phase 4.4 Security Remediation & Independent Verification Test Suite', asy
 
     await tSub.test('C2: Queue persists durably across simulated application restart', () => {
       // Data in localStorage survives class / module re-reading
-      const storedJson = storageMap.get('kirana_assist_mutation_queue');
+      const storedJson = storageMap.get('smart_self_mutation_queue');
       assert.ok(storedJson);
       const parsed = JSON.parse(storedJson);
       assert.equal(parsed.length, 2);
@@ -836,7 +836,7 @@ test('Phase 4.4 Security Remediation & Independent Verification Test Suite', asy
         const result = await SalesService.recordSale(mockSale);
         assert.ok(result);
 
-        const storedQueue = JSON.parse(storageMap.get('kirana_assist_mutation_queue') || '[]');
+        const storedQueue = JSON.parse(storageMap.get('smart_self_mutation_queue') || '[]');
         assert.equal(storedQueue.length, 1);
         assert.equal(storedQueue[0].type, 'RPC');
         assert.equal(storedQueue[0].table, 'post_sale_atomic');

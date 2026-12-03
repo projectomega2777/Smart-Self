@@ -1,7 +1,7 @@
-/**
+﻿/**
  * postgres-concurrency-integration.test.mjs
  *
- * KiranaAssist — Phase 4.4.1.3 Genuine Multi-Session PostgreSQL Concurrency Suite (Remediation F)
+ * Smart Self — Phase 4.4.1.3 Genuine Multi-Session PostgreSQL Concurrency Suite (Remediation F)
  *
  * IMPORTANT:
  * - This suite MUST connect to a real, dedicated non-production PostgreSQL server

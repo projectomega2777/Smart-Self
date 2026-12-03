@@ -1,4 +1,4 @@
-# KiranaAssist — RLS Test Report
+﻿# Smart Self — RLS Test Report
 
 **Date:** 2026-11-11 (pre-staging refinement)
 **Migration under test:** `supabase/migrations/20261111_secure_rls_remediation.sql`

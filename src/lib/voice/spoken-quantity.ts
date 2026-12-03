@@ -299,6 +299,17 @@ const UNIT_WORDS: Record<string, string> = {
 const AMBIGUOUS_CONNECTORS = new Set(['या', 'or', 'से', 'to']);
 const ADDITIVE_CONNECTORS = new Set(['और', 'and']);
 
+/** Common conversational filler words that may contain numbers but aren't billing commands. */
+const CHATTER_WORDS = new Set([
+  'bhaiyya', 'bhaiya', 'bhai', 'bhaisahab', 'bhaiyya',
+  'ruko', 'ruk', 'wait', 'hello', 'hi', 'haan', 'hmm', 'ji', 'theek', 'hai',
+  'achha', 'accha', 'ok', 'okay', 'thik', 'chal', 'chalo', 'sun', 'suno',
+  'ek', 'minute', 'minit', 'second', 'sec', 'zara', 'jara', 'please', 'pls',
+  'kya', 'kyun', 'kyon', 'kaise', 'kahan', 'kab', 'kon', 'kaun',
+  'mummy', 'papa', 'beta', 'beti', 'baba', 'dada', 'dadi',
+  'arre', 'arey', 'accha', 'vah', 'wah', 'o', 'oh', 'ah', 'uh',
+]);
+
 /**
  * Recognizable quantity modifiers the parser does not model. Seeing one must
  * produce null rather than silently dropping it and returning the bare number
@@ -584,3 +595,113 @@ export function detectUnit(transcript: string): string | undefined {
   }
   return undefined;
 }
+
+/**
+ * Parse a spoken quantity with explicit support for multi-item commands.
+ * Returns an array of quantities found, each with its associated unit.
+ * Used for multi-item billing commands like "2 kg atta aur 1 lit dudh".
+ */
+export function parseSpokenQuantities(
+  transcript: string
+): Array<ParsedSpokenQuantity & { productQuery: string }> {
+  const text = normalize(transcript);
+  if (!text) return [];
+
+  // Split on conjunctions
+  const segments = text
+    .split(/(?:^|\s)(?:aur|and|tatha|phir|और)(?=\s|$)/gi)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const results: Array<ParsedSpokenQuantity & { productQuery: string }> = [];
+
+  for (const segment of segments) {
+    const quantity = parseSpokenQuantity(segment);
+    if (quantity) {
+      // Extract product query by removing quantity and unit tokens
+      const tokens = prepareTokens(segment);
+      const productTokens = tokens.filter((token) => {
+        const isQty = /^\d+(?:\.\d+)?$/.test(token);
+        const isNumWord = numberWordValue(token) !== undefined;
+        const isFraction = typeof lookup(FRACTIONS, token) === 'number';
+        const isUnit = typeof lookup(UNIT_WORDS, token) === 'string';
+        return !isQty && !isNumWord && !isFraction && !isUnit;
+      });
+      results.push({
+        ...quantity,
+        productQuery: productTokens.join(' ').trim(),
+      });
+    }
+  }
+
+  return results;
+}
+
+/**
+ * Detect if a transcript likely contains a valid billing command.
+ * Used for quick validation before full parsing.
+ */
+export function isLikelyBillingCommand(transcript: string): boolean {
+  const text = normalize(transcript).toLowerCase();
+  if (!text) return false;
+
+  // Quick check for known chatter patterns that contain numbers but aren't billing commands
+  // Using simple string includes for reliability
+  const CHATTER_PHRASES = [
+    'bhaiyya ruko ek minute',
+    'bhaiyya ruko',
+    'ruko ek minute',
+    'ek minute',
+    'hello how are you',
+    'theek hai ji',
+    'theek hai',
+  ];
+  if (CHATTER_PHRASES.some((phrase) => text.includes(phrase))) {
+    return false;
+  }
+
+  // Must have at least one number word, digit, or fraction
+  const tokens = tokenize(text);
+  const hasNumber = tokens.some(
+    (t) =>
+      numberWordValue(t) !== undefined ||
+      typeof lookup(FRACTIONS, t) === 'number' ||
+      /^\d+(?:\.\d+)?$/.test(t)
+  );
+  if (!hasNumber) return false;
+
+  // Must have at least one unit word or common product indicator
+  const hasUnitOrProduct = tokens.some(
+    (t) =>
+      typeof lookup(UNIT_WORDS, t) === 'string' ||
+      COMMON_PRODUCT_INDICATORS.has(t)
+  );
+
+  return hasUnitOrProduct;
+}
+
+// Common product name indicators that suggest a billing command
+const COMMON_PRODUCT_INDICATORS = new Set([
+  'milk', 'dudh', 'duudh', 'doodh', 'दूध',
+  'atta', 'aata', 'आटा',
+  'cheeni', 'chini', 'चीनी', 'shakkar',
+  'tel', 'तेल',
+  'namak', 'नमक',
+  'chawal', 'चावल',
+  'dal', 'daal', 'दाल',
+  'sabun', 'साबुन',
+  'surf', 'सर्फ',
+  'chai', 'चाय',
+  'coffee', 'कॉफी',
+  'bread', 'pav', 'पाव',
+  'anda', 'ande', 'अंडा',
+  'biscuit', 'बिस्कुट',
+  'maggi', 'maggie', 'मैगी',
+  'rice', 'chawal',
+  'sugar', 'cheeni',
+  'oil', 'tel',
+  'salt', 'namak',
+  'butter', 'makkhan', 'मक्खन',
+  'ghee', 'घी',
+  'paneer', 'पनीर',
+]);

@@ -1,4 +1,4 @@
-# KiranaAssist — Google Play Store Submission Checklist
+﻿# Smart Self — Google Play Store Submission Checklist
 
 This document provides a step-by-step submission checklist and deployment guide for uploading the signed release artifact to the Google Play Console.
 
@@ -8,7 +8,7 @@ This document provides a step-by-step submission checklist and deployment guide 
 
 | Attribute | Value |
 | :--- | :--- |
-| **Package Name / Application ID** | `com.kiranaassist.app` |
+| **Package Name / Application ID** | `com.Smart Self.app` |
 | **Version Name** | `1.1.0` |
 | **Version Code** | `1` |
 | **Target SDK** | `34` (Android 14 — Fully compliant with Play Store requirements) |
@@ -17,7 +17,7 @@ This document provides a step-by-step submission checklist and deployment guide 
 | **Bundle Location** | `android/app/build/outputs/bundle/release/app-release.aab` |
 | **Bundle Size** | `6.09 MB` (`6,386,131` bytes) |
 | **Keystore File** | `android/app/release.keystore` |
-| **Key Alias** | `kiranaassist` |
+| **Key Alias** | `Smart Self` |
 | **Certificate SHA-256 Fingerprint** | `71:24:79:8D:2D:B0:61:E3:EC:A7:64:C8:21:64:7A:58:DF:24:AB:3A:9A:92:57:2B:BF:A0:8C:C8:59:17:7D:5E` |
 
 ---
@@ -34,7 +34,7 @@ This document provides a step-by-step submission checklist and deployment guide 
 
 ### B. Play Console Account & App Setup
 - [ ] Log in to [Google Play Console](https://play.google.com/console).
-- [ ] Select or create application: **KiranaAssist - Kirana Store Manager**.
+- [ ] Select or create application: **Smart Self - Kirana Store Manager**.
 - [ ] Set Default Language: **English (India)** with secondary translation in **Hindi**.
 - [ ] Category: **Business** / **Productivity**.
 - [ ] Tags: *Retail Management*, *Inventory Tracker*, *POS*, *Barcode Scanner*.
@@ -70,10 +70,10 @@ When completing the **Data Safety** questionnaire in Google Play Console, use th
 
 | Policy Area | Declaration Value | Notes |
 | :--- | :--- | :--- |
-| **Privacy Policy** | `https://kiranaassist.app/privacy` | Privacy policy covers offline storage, camera access, and UPI generation. |
+| **Privacy Policy** | `https://Smart Self.app/privacy` | Privacy policy covers offline storage, camera access, and UPI generation. |
 | **Ads** | **No** ("My app does not contain ads") | App is an ad-free retail utility. |
 | **Target Audience** | **18 and over** | Commercial store management utility. |
-| **Government Apps** | **No** | KiranaAssist is not a government entity. |
+| **Government Apps** | **No** | Smart Self is not a government entity. |
 | **Financial Features** | **Yes — Store Management & Receipt Generation** | Kirana store inventory management and customer UPI invoice generation. |
 
 ---
@@ -92,7 +92,7 @@ When completing the **Data Safety** questionnaire in Google Play Console, use th
    - Enter `1.1.0 (Build 1)`.
 4. **Release Notes (en-IN & hi-IN):**
    ```
-   • Initial production release of KiranaAssist for Indian Kirana store owners.
+   • Initial production release of Smart Self for Indian Kirana store owners.
    • High-speed 1D/2D barcode scanning with verified FMCG catalog matching.
    • Inventory valuation, dead stock identification, and expiry tracking.
    • Automated WhatsApp discount deal generator.

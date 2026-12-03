@@ -38,7 +38,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     const variantClasses = {
       primary:
-        'bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm border border-emerald-800 active:bg-emerald-900',
+        'bg-[#1E3A8A] hover:bg-[#1D4ED8] text-white shadow-sm border border-[#1E40AF] active:bg-blue-950',
       secondary:
         'bg-slate-100 hover:bg-slate-200 text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-100 border border-slate-300 dark:border-slate-700',
       outline:
@@ -48,7 +48,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       ghost:
         'bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border-transparent',
       success:
-        'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm border border-emerald-700 active:bg-emerald-800',
+        'bg-blue-600 hover:bg-blue-700 text-white shadow-sm border border-blue-700 active:bg-blue-800',
     }[variant];
 
     const sizeClasses = {

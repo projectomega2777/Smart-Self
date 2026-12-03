@@ -147,13 +147,13 @@ export default function DashboardPage() {
       setIsBillingOpen(true);
     }
     document.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('kirana-open-billing', handleOpenBillingEvent);
+    window.addEventListener('smartself-open-billing', handleOpenBillingEvent);
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('bill') === '1') {
       setIsBillingOpen(true);
     }
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('kirana-open-billing', handleOpenBillingEvent);
+      window.removeEventListener('smartself-open-billing', handleOpenBillingEvent);
     };
   }, []);
 
@@ -213,7 +213,7 @@ export default function DashboardPage() {
                   }}
                   disabled={isSyncing}
                   title="Sync across Mobile, PC & Web"
-                  className="inline-flex items-center gap-1.5 text-[#14532D] dark:text-emerald-400 hover:underline disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 text-[#1E3A8A] dark:text-blue-400 hover:underline disabled:opacity-60"
                 >
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
@@ -221,7 +221,7 @@ export default function DashboardPage() {
                         ? 'bg-amber-500 animate-ping'
                         : !syncStatus.isOnline
                         ? 'bg-amber-500'
-                        : 'bg-[#14532D] dark:bg-emerald-400'
+                        : 'bg-[#1E3A8A] dark:bg-blue-400'
                     }`}
                   />
                   {isSyncing
@@ -244,7 +244,7 @@ export default function DashboardPage() {
                   }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                     activeTab === 'dashboard'
-                      ? 'bg-white dark:bg-slate-900 text-[#14532D] dark:text-emerald-400 shadow-2xs font-semibold'
+                      ? 'bg-white dark:bg-slate-900 text-[#1E3A8A] dark:text-blue-400 shadow-2xs font-semibold'
                       : 'text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white'
                   }`}
                 >
@@ -259,7 +259,7 @@ export default function DashboardPage() {
                   }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                     activeTab === 'inventory'
-                      ? 'bg-white dark:bg-slate-900 text-[#14532D] dark:text-emerald-400 shadow-2xs font-semibold'
+                      ? 'bg-white dark:bg-slate-900 text-[#1E3A8A] dark:text-blue-400 shadow-2xs font-semibold'
                       : 'text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white'
                   }`}
                 >
@@ -274,11 +274,11 @@ export default function DashboardPage() {
                   triggerHaptic(15);
                   setIsBillingOpen(true);
                 }}
-                className="flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-semibold shadow-2xs transition-colors active:scale-[0.98]"
+                className="flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600 text-white text-xs font-semibold shadow-2xs transition-colors active:scale-[0.98]"
               >
                 <Receipt className="w-3.5 h-3.5 stroke-[1.5px]" />
                 <span>New Bill</span>
-                <kbd className="hidden sm:inline-block ml-1 px-1 py-0.2 text-[9px] font-mono bg-[#166534] dark:bg-emerald-800 text-white rounded border border-white/20">
+                <kbd className="hidden sm:inline-block ml-1 px-1 py-0.2 text-[9px] font-mono bg-[#1D4ED8] dark:bg-blue-800 text-white rounded border border-white/20">
                   F1
                 </kbd>
               </button>
@@ -348,7 +348,7 @@ export default function DashboardPage() {
               <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-sm">
                 <div>
                   <h2 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                    <Package className="w-5 h-5 text-emerald-600" />
+                    <Package className="w-5 h-5 text-blue-600" />
                     {store?.name || t('nav.inventory')}
                     {store?.branch_code && (
                       <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono">
@@ -375,7 +375,7 @@ export default function DashboardPage() {
                   <button
                     type="button"
                     onClick={handleOpenAddModal}
-                    className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#14532D] hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors"
+                    className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#1E3A8A] hover:bg-blue-800 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors"
                   >
                     <Plus className="w-4 h-4" />
                     {t('header.addItem')}
@@ -402,7 +402,7 @@ export default function DashboardPage() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={t('dashboard.searchPlaceholder') || 'Search items by name, category, batch…'}
-                    className="w-full h-10 pl-9 pr-12 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#1E293B] dark:text-white text-xs placeholder:text-[#64748B] dark:placeholder:text-slate-500 outline-none focus:border-[#14532D] dark:focus:border-emerald-500 transition-colors"
+                    className="w-full h-10 pl-9 pr-12 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#1E293B] dark:text-white text-xs placeholder:text-[#64748B] dark:placeholder:text-slate-500 outline-none focus:border-[#1E3A8A] dark:focus:border-blue-500 transition-colors"
                   />
                   {searchQuery && (
                     <button
@@ -421,7 +421,7 @@ export default function DashboardPage() {
                     triggerHaptic(20);
                     setIsQuickAddOpen(true);
                   }}
-                  className="h-10 w-full sm:w-auto px-4 rounded-lg bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors shrink-0"
+                  className="h-10 w-full sm:w-auto px-4 rounded-lg bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors shrink-0"
                   aria-label="Open Quick Add Stock"
                 >
                   <Zap className="w-3.5 h-3.5 fill-white stroke-none" />
@@ -443,7 +443,7 @@ export default function DashboardPage() {
                       }}
                       className={`h-7 px-3 rounded-md text-xs font-medium whitespace-nowrap transition-colors border shrink-0 ${
                         isSelected
-                          ? 'bg-[#14532D] text-white border-[#14532D] dark:bg-emerald-700 dark:border-emerald-700 shadow-2xs'
+                          ? 'bg-[#1E3A8A] text-white border-[#1E3A8A] dark:bg-blue-700 dark:border-blue-700 shadow-2xs'
                           : 'bg-white dark:bg-slate-850 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
                       }`}
                     >
@@ -467,7 +467,7 @@ export default function DashboardPage() {
                       setAlertFilter('all');
                       setSearchQuery('');
                     }}
-                    className="text-[#14532D] dark:text-emerald-400 font-medium hover:underline"
+                    className="text-[#1E3A8A] dark:text-blue-400 font-medium hover:underline"
                   >
                     Reset filters
                   </button>
@@ -496,7 +496,7 @@ export default function DashboardPage() {
                   <button
                     type="button"
                     onClick={handleOpenAddModal}
-                    className="h-8 px-3 bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors active:scale-[0.98] shadow-2xs"
+                    className="h-8 px-3 bg-[#1E3A8A] hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600 text-white text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors active:scale-[0.98] shadow-2xs"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{t('dashboard.addNewItem')}</span>
@@ -623,7 +623,7 @@ function MobileBottomNav({
               }}
               className={`flex flex-col items-center justify-center min-h-[48px] rounded-lg transition-colors relative select-none ${
                 item.isActive
-                  ? 'text-[#14532D] dark:text-emerald-400 font-semibold'
+                  ? 'text-[#1E3A8A] dark:text-blue-400 font-semibold'
                   : 'text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300'
               }`}
             >

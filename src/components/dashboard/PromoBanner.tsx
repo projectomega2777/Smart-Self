@@ -21,7 +21,7 @@ export function PromoBanner() {
             {nearExpiryCount > 0 ? (
               <ShieldAlert className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 stroke-[1.5px]" />
             ) : (
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#14532D] dark:text-emerald-400 stroke-[1.5px]" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-blue-400 stroke-[1.5px]" />
             )}
             <span>Expiry & Clearance Radar</span>
           </div>
@@ -67,7 +67,7 @@ export function PromoBanner() {
             triggerHaptic(15);
             router.push('/deal-generator');
           }}
-          className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-semibold shadow-2xs transition-colors active:scale-[0.98]"
+          className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600 text-white text-xs font-semibold shadow-2xs transition-colors active:scale-[0.98]"
         >
           <div className="flex items-center gap-1.5">
             <MessageSquare className="w-3.5 h-3.5 stroke-[1.5px]" />

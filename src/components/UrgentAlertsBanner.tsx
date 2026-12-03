@@ -23,15 +23,15 @@ export function UrgentAlertsBanner({
 
   if (!hasUrgentIssues) {
     return (
-      <div className="bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 rounded-2xl p-4 flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900 flex items-center justify-center shrink-0">
-          <CheckCircle2 className="w-6 h-6 text-emerald-700 dark:text-emerald-400 stroke-[2.2px]" />
+      <div className="bg-blue-50/80 dark:bg-blue-950/40 border border-blue-300 dark:border-blue-800 rounded-2xl p-4 flex items-center gap-3">
+        <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900 flex items-center justify-center shrink-0">
+          <CheckCircle2 className="w-6 h-6 text-blue-700 dark:text-blue-400 stroke-[2.2px]" />
         </div>
         <div>
-          <h2 className="text-[14px] font-semibold leading-[1.4] text-emerald-950 dark:text-emerald-200">
+          <h2 className="text-[14px] font-semibold leading-[1.4] text-blue-950 dark:text-blue-200">
             {t('alerts.allGoodTitle')}
           </h2>
-          <p className="text-[13px] text-emerald-800/80 dark:text-emerald-400 mt-1">
+          <p className="text-[13px] text-blue-800/80 dark:text-blue-400 mt-1">
             {t('alerts.allGoodDesc')}
           </p>
         </div>

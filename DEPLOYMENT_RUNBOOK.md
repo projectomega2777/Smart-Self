@@ -1,4 +1,4 @@
-# KiranaAssist — Deployment Runbook
+﻿# Smart Self — Deployment Runbook
 
 **Target Stack:** Next.js 14 Static Export (`out/`) on Vercel (or Capacitor 8 Android) + Supabase PostgreSQL 17  
 **References:** `DATABASE_MIGRATION_GUIDE.md`, `ROLLBACK_GUIDE.md`, `ENVIRONMENT_VARIABLES.md`

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">KiranaAssist</string>
-    <string name="title_activity_main">KiranaAssist</string>
-    <string name="package_name">com.kiranaassist.app</string>
-    <string name="custom_url_scheme">com.kiranaassist.app</string>
+    <string name="app_name">Smart Self</string>
+    <string name="title_activity_main">Smart Self</string>
+    <string name="package_name">com.smartself.app</string>
+    <string name="custom_url_scheme">com.smartself.app</string>
 </resources>

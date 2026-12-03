@@ -564,13 +564,13 @@ export function QuickAddStockModal({
         {/* Modal Header */}
         <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/40">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 flex items-center justify-center font-bold">
-              <Zap className="w-4 h-4 fill-emerald-600 dark:fill-emerald-400 stroke-none" />
+            <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950/60 border border-blue-300 dark:border-blue-800 text-blue-800 dark:text-blue-300 flex items-center justify-center font-bold">
+              <Zap className="w-4 h-4 fill-blue-600 dark:fill-blue-400 stroke-none" />
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                 <span>Quick Add Stock</span>
-                <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                   Instant Stock-In
                 </span>
               </h3>
@@ -634,11 +634,11 @@ export function QuickAddStockModal({
                 }}
                 onFocus={() => setIsDropdownOpen(true)}
                 placeholder="Search product name or barcode..."
-                className="w-full h-10 pl-9 pr-16 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white font-medium focus:border-emerald-600 dark:focus:border-emerald-500 outline-none transition-colors"
+                className="w-full h-10 pl-9 pr-16 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white font-medium focus:border-blue-600 dark:focus:border-blue-500 outline-none transition-colors"
                 required
               />
               {selectedItem && (
-                <div className="pointer-events-none absolute inset-y-0 right-10 flex items-center text-emerald-600">
+                <div className="pointer-events-none absolute inset-y-0 right-10 flex items-center text-blue-600">
                   <CheckCircle className="w-4 h-4" />
                 </div>
               )}
@@ -659,17 +659,17 @@ export function QuickAddStockModal({
             </div>
 
             {voiceNote && (
-              <p className="text-[10px] text-emerald-700 dark:text-emerald-400">
+              <p className="text-[10px] text-blue-700 dark:text-blue-400">
                 {t('voice.voiceFilled')} — {t('voice.editBeforeSaving')}
               </p>
             )}
 
             {/* Selected item status pill */}
             {selectedItem && (
-              <div className="mt-1.5 p-2 rounded-lg bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between text-xs">
+              <div className="mt-1.5 p-2 rounded-lg bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
-                  <Package className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
-                  <span className="font-semibold text-emerald-950 dark:text-emerald-200">
+                  <Package className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400" />
+                  <span className="font-semibold text-blue-950 dark:text-blue-200">
                     {selectedItem.name}
                   </span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -677,7 +677,7 @@ export function QuickAddStockModal({
                   </span>
                 </div>
                 <div className="text-right font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                  Current: <strong className="text-emerald-800 dark:text-emerald-300">{formatQuantity(selectedItem.current_stock)} {selectedItem.unit}</strong>
+                  Current: <strong className="text-blue-800 dark:text-blue-300">{formatQuantity(selectedItem.current_stock)} {selectedItem.unit}</strong>
                 </div>
               </div>
             )}
@@ -713,7 +713,7 @@ export function QuickAddStockModal({
                   <button
                     type="button"
                     onClick={handleStartCreateNew}
-                    className="w-full px-3 py-2.5 text-left bg-emerald-50/50 dark:bg-emerald-950/40 hover:bg-emerald-50 dark:hover:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 flex items-center gap-2 text-xs font-semibold"
+                    className="w-full px-3 py-2.5 text-left bg-blue-50/50 dark:bg-blue-950/40 hover:bg-blue-50 dark:hover:bg-blue-950/70 text-blue-800 dark:text-blue-300 flex items-center gap-2 text-xs font-semibold"
                   >
                     <Plus className="w-4 h-4 stroke-[2.5px]" />
                     <span>Create new product: &ldquo;{searchQuery.trim()}&rdquo;</span>
@@ -745,7 +745,7 @@ export function QuickAddStockModal({
                   inputMode="decimal"
                   value={quantity}
                   onChange={(e) => setQuantity(e.target.value)}
-                  className="w-full h-10 pl-3 pr-11 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-bold font-mono text-slate-900 dark:text-white focus:border-emerald-600 outline-none"
+                  className="w-full h-10 pl-3 pr-11 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-bold font-mono text-slate-900 dark:text-white focus:border-blue-600 outline-none"
                   required
                 />
                 <div className="absolute inset-y-0 right-1.5 flex items-center">
@@ -776,7 +776,7 @@ export function QuickAddStockModal({
                     key={step}
                     type="button"
                     onClick={() => handlePresetQty(step)}
-                    className="h-10 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950 hover:border-emerald-300 text-xs font-mono font-semibold text-slate-700 dark:text-slate-300 transition-colors"
+                    className="h-10 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950 hover:border-blue-300 text-xs font-mono font-semibold text-slate-700 dark:text-slate-300 transition-colors"
                   >
                     +{step}
                   </button>
@@ -804,7 +804,7 @@ export function QuickAddStockModal({
                 value={costPrice}
                 onChange={(e) => setCostPrice(e.target.value)}
                 placeholder="e.g. 42.50"
-                className="w-full h-10 pl-8 pr-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-medium text-slate-900 dark:text-white focus:border-emerald-600 outline-none"
+                className="w-full h-10 pl-8 pr-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-medium text-slate-900 dark:text-white focus:border-blue-600 outline-none"
               />
             </div>
           </div>
@@ -816,7 +816,7 @@ export function QuickAddStockModal({
               onClick={() => setShowAdvanced((prev) => !prev)}
               className="flex items-center justify-between w-full py-1 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
             >
-              <span>Advanced Details (Selling price, Expiry, Batch, Notes)</span>
+              <span>Advanced Details (Selling price, Unit, Notes)</span>
               {showAdvanced ? (
                 <ChevronUp className="w-4 h-4 text-slate-400" />
               ) : (
@@ -838,7 +838,7 @@ export function QuickAddStockModal({
                       value={sellingPrice}
                       onChange={(e) => setSellingPrice(e.target.value)}
                       placeholder="e.g. 50.00"
-                      className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-slate-900 dark:text-white outline-none focus:border-emerald-600"
+                      className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-slate-900 dark:text-white outline-none focus:border-blue-600"
                     />
                   </div>
 
@@ -849,7 +849,7 @@ export function QuickAddStockModal({
                     <select
                       value={unit}
                       onChange={(e) => setUnit(e.target.value)}
-                      className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:border-emerald-600"
+                      className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:border-blue-600"
                     >
                       {UNIT_OPTIONS.map((u) => (
                         <option key={u} value={u}>
@@ -857,33 +857,6 @@ export function QuickAddStockModal({
                         </option>
                       ))}
                     </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Expiry Date
-                    </label>
-                    <input
-                      type="date"
-                      value={expiryDate}
-                      onChange={(e) => setExpiryDate(e.target.value)}
-                      className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-slate-900 dark:text-white outline-none focus:border-emerald-600"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Batch Number
-                    </label>
-                    <input
-                      type="text"
-                      value={batchNumber}
-                      onChange={(e) => setBatchNumber(e.target.value)}
-                      placeholder="e.g. B-2026-X"
-                      className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-slate-900 dark:text-white outline-none focus:border-emerald-600"
-                    />
                   </div>
                 </div>
 
@@ -896,7 +869,7 @@ export function QuickAddStockModal({
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="e.g. Delivered by Local Wholesale Vendor"
-                    className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:border-emerald-600"
+                    className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:border-blue-600"
                   />
                 </div>
               </div>
@@ -917,7 +890,7 @@ export function QuickAddStockModal({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="h-9 px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-all"
+              className="h-9 px-5 rounded-xl bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-all"
             >
               <Zap className="w-3.5 h-3.5 fill-white" />
               <span>{isSubmitting ? 'Recording...' : `Add +${formatQuantity(quantity)} to Stock`}</span>

@@ -1,4 +1,4 @@
-# KiranaAssist — Release Notes (v1.1.1-security-release)
+﻿# Smart Self — Release Notes (v1.1.1-security-release)
 
 **Date:** 2026-12-02  
 **Base Commit:** `7553319` (`security: complete Phase 4.5 remediation and independent verification`) + Post-Phase 4.5 Release Hardening

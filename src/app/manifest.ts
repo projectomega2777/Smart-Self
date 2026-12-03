@@ -2,13 +2,13 @@ import { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'KiranaAssist - Smart Store & Expiry Manager',
-    short_name: 'KiranaAssist',
-    description: 'Lightweight, offline-first Kirana store stock, expiry OCR scanner and WhatsApp deal builder',
+    name: 'Smart Self - Smart Store & Expiry Manager',
+    short_name: 'Smart Self',
+    description: 'Lightweight, offline-first retail store stock, expiry OCR scanner and WhatsApp deal builder',
     start_url: '/',
     display: 'standalone',
     background_color: '#0f172a',
-    theme_color: '#16a34a',
+    theme_color: '#1d4ed8',
     orientation: 'portrait',
     icons: [
       {

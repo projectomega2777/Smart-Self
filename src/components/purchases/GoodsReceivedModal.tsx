@@ -205,7 +205,7 @@ export function GoodsReceivedModal({
         {/* Header */}
         <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-5 py-3.5 flex items-center justify-between rounded-t-xl shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-[#14532D] dark:text-emerald-300 border border-emerald-100 dark:border-emerald-800 flex items-center justify-center font-bold">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950 text-[#1E3A8A] dark:text-blue-300 border border-blue-100 dark:border-blue-800 flex items-center justify-center font-bold">
               <PackageCheck className="w-4 h-4" />
             </div>
             <div>
@@ -242,8 +242,8 @@ export function GoodsReceivedModal({
           )}
 
           {/* Quick Action Banner */}
-          <div className="bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 text-xs">
-            <div className="flex items-center gap-2 text-[#14532D] dark:text-emerald-300">
+          <div className="bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/60 rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 text-xs">
+            <div className="flex items-center gap-2 text-[#1E3A8A] dark:text-blue-300">
               <Truck className="w-4 h-4 shrink-0" />
               <span>
                 Enter quantities delivered in this shipment. Healthy items will automatically update inventory stock.
@@ -253,7 +253,7 @@ export function GoodsReceivedModal({
             <button
               type="button"
               onClick={handleFillAllRemaining}
-              className="h-7 px-2.5 rounded-md bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 text-[11px] font-semibold text-[#14532D] dark:text-emerald-300 hover:bg-emerald-100/60 dark:hover:bg-emerald-900/60 shadow-2xs transition-colors shrink-0"
+              className="h-7 px-2.5 rounded-md bg-white dark:bg-slate-800 border border-blue-300 dark:border-blue-700 text-[11px] font-semibold text-[#1E3A8A] dark:text-blue-300 hover:bg-blue-100/60 dark:hover:bg-blue-900/60 shadow-2xs transition-colors shrink-0"
             >
               Fill All Remaining
             </button>
@@ -310,7 +310,7 @@ export function GoodsReceivedModal({
                               }
                               className={`w-16 h-8 px-2 text-center rounded border font-mono text-xs font-semibold focus:outline-none ${
                                 it.receivingNow && Number(it.receivingNow) > 0
-                                  ? 'border-[#14532D] dark:border-emerald-500 text-[#14532D] dark:text-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/40'
+                                  ? 'border-[#1E3A8A] dark:border-blue-500 text-[#1E3A8A] dark:text-blue-400 bg-blue-50/40 dark:bg-blue-950/40'
                                   : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-400 dark:text-slate-500'
                               }`}
                             />
@@ -386,7 +386,7 @@ export function GoodsReceivedModal({
               value={deliveryNotes}
               onChange={(e) => setDeliveryNotes(e.target.value)}
               placeholder="e.g. Delivered by Tempo MH-12-AB-1234, Delivery Slip #891"
-              className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-[#1E293B] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#14532D]/20 focus:border-[#14532D]"
+              className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-[#1E293B] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
             />
           </div>
 
@@ -395,7 +395,7 @@ export function GoodsReceivedModal({
             <div className="space-y-0.5">
               <div className="text-[#1E293B] dark:text-white font-semibold flex items-center gap-2">
                 <span>Adding to Stock:</span>
-                <span className="font-mono text-sm text-[#14532D] dark:text-emerald-400 font-bold">
+                <span className="font-mono text-sm text-[#1E3A8A] dark:text-blue-400 font-bold">
                   +{formatQuantity(totalHealthyUnits)} units
                 </span>
                 {totalDamagedUnits > 0 && (
@@ -406,7 +406,7 @@ export function GoodsReceivedModal({
               </div>
               <div className="text-[11px] text-[#64748B] dark:text-slate-400">
                 {willBeFullyCompleted ? (
-                  <span className="text-emerald-700 dark:text-emerald-400 font-medium flex items-center gap-1">
+                  <span className="text-blue-700 dark:text-blue-400 font-medium flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     This receipt fulfills all ordered quantities (Order will be marked Completed).
                   </span>
@@ -434,7 +434,7 @@ export function GoodsReceivedModal({
             type="button"
             disabled={submitting || totalReceivingNow <= 0}
             onClick={handleSubmit}
-            className="h-9 px-4.5 rounded-lg bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-9 px-4.5 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600 text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {submitting ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />

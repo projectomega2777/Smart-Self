@@ -18,6 +18,7 @@ import {
   LogOut,
   X,
   Check,
+  PackagePlus,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -94,6 +95,21 @@ export function Sidebar({
       action: onOpenBilling,
       isActive: false,
       badge: 'F1',
+    },
+    {
+      id: 'live-counter',
+      label: t('counter.navLabel') || 'Live Counter',
+      icon: Users,
+      action: () => router.push('/counter'),
+      isActive: false,
+      badge: 'F3',
+    },
+    {
+      id: 'add-stock',
+      label: t('addStock.navLabel') || 'Add Stock',
+      icon: PackagePlus,
+      action: () => router.push('/add-stock'),
+      isActive: false,
     },
     {
       id: 'inventory',
@@ -174,12 +190,12 @@ export function Sidebar({
               <img
                 src="/images/smartself-logo.png"
                 alt="SmartSelf"
-                className="w-8 h-8 rounded-lg object-contain bg-white p-0.5 transition-opacity group-hover:opacity-90 shadow-2xs border border-slate-200 dark:border-slate-700"
+                className="h-9 w-auto max-w-[136px] rounded-lg object-contain bg-white px-1.5 py-0.5 transition-opacity group-hover:opacity-90 shadow-2xs border border-slate-200 dark:border-slate-700"
               />
               <div className="min-w-0">
                 <div className="text-sm font-semibold text-[#1E293B] dark:text-white tracking-tight leading-tight flex items-center gap-1.5">
-                  <span>KiranaAssist</span>
-                  <span className="text-[10px] font-mono px-1 py-0.2 rounded bg-emerald-50 dark:bg-emerald-950/60 text-[#14532D] dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                  <span>Smart Self</span>
+                  <span className="text-[10px] font-mono px-1 py-0.2 rounded bg-orange-50 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 border border-orange-200 dark:border-orange-800">
                     POS
                   </span>
                 </div>
@@ -222,7 +238,7 @@ export function Sidebar({
                   onClick={() => handleNavClick(item.action)}
                   className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${
                     item.isActive
-                      ? 'bg-[#14532D] text-white font-semibold shadow-2xs'
+                      ? 'bg-[#1E3A8A] text-white font-semibold shadow-2xs'
                       : 'text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/60'
                   }`}
                 >
@@ -238,7 +254,7 @@ export function Sidebar({
                     <kbd
                       className={`px-1.5 py-0.5 text-[10px] font-mono rounded border ${
                         item.isActive
-                          ? 'bg-[#166534] text-white border-white/20'
+                          ? 'bg-[#1D4ED8] text-white border-white/20'
                           : 'bg-slate-100 dark:bg-slate-800 text-[#64748B] dark:text-slate-400 border-slate-200 dark:border-slate-700'
                       }`}
                     >
@@ -301,7 +317,7 @@ export function Sidebar({
                       }}
                       className={`w-full flex items-center justify-between px-2 py-1.5 rounded-md text-left transition-colors ${
                         isSelected
-                          ? 'bg-[#14532D]/10 text-[#14532D] dark:text-emerald-400 font-medium'
+                          ? 'bg-[#1E3A8A]/10 text-[#1E3A8A] dark:text-blue-400 font-medium'
                           : 'text-[#64748B] dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-[#1E293B] dark:hover:text-white'
                       }`}
                     >
@@ -311,7 +327,7 @@ export function Sidebar({
                           {s.branch_name || s.branch_code}
                         </div>
                       </div>
-                      {isSelected && <Check className="w-3.5 h-3.5 text-[#14532D] dark:text-emerald-400 ml-1 shrink-0" />}
+                      {isSelected && <Check className="w-3.5 h-3.5 text-[#1E3A8A] dark:text-blue-400 ml-1 shrink-0" />}
                     </button>
                   );
                 })}

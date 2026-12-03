@@ -1,4 +1,4 @@
-# KiranaAssist — Phase 4.4.1.3 Complete Security Remediation Report
+﻿# Smart Self — Phase 4.4.1.3 Complete Security Remediation Report
 
 **Date:** 2026-11-25  
 **Branch:** `phase-4.4.1.3-security-fixes` (branched from `165d5b9`, `checkpoint-post-phase-4.4.1.2`)  

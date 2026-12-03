@@ -1,4 +1,4 @@
-# KiranaAssist — Security Remediation Report (Phase 4.5)
+﻿# Smart Self — Security Remediation Report (Phase 4.5)
 
 **Date:** 2026-12-01  
 **Branch:** `supabase_rls_security_audit`  

@@ -43,10 +43,12 @@ export type UnitOption = (typeof UNIT_OPTIONS)[number];
  * to `pcs` would silently change a count.
  */
 const UNIT_ALIASES: Record<string, UnitOption> = {
+  pc: 'pcs',
   piece: 'pcs',
   pieces: 'pcs',
   packet: 'pack',
   packets: 'pack',
+  packs: 'pack',
   box: 'box',
   boxes: 'box',
   bag: 'bag',
@@ -58,8 +60,10 @@ const UNIT_ALIASES: Record<string, UnitOption> = {
   cup: 'cup',
   cups: 'cup',
   gm: 'g',
+  gms: 'g',
   gram: 'g',
   grams: 'g',
+  kgs: 'kg',
   kilogram: 'kg',
   kilograms: 'kg',
   kilo: 'kg',
@@ -69,6 +73,7 @@ const UNIT_ALIASES: Record<string, UnitOption> = {
   liter: 'L',
   liters: 'L',
   ltr: 'L',
+  ltrs: 'L',
   ml: 'ml',
   milliliter: 'ml',
   millilitre: 'ml',

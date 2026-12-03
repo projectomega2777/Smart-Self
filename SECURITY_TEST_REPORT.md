@@ -1,4 +1,4 @@
-# KiranaAssist — Security Test Report (Phase 4.5)
+﻿# Smart Self — Security Test Report (Phase 4.5)
 
 **Latest Verification Date:** 2026-12-02  
 **Branch:** `fix/phase-4.5-independent-verification`  

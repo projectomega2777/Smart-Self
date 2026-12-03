@@ -1,8 +1,8 @@
-# KiranaAssist Typography Audit & Implementation Report
+﻿# Smart Self Typography Audit & Implementation Report
 
 ## Audit Summary
 
-**Repository:** KiranaAssist (Next.js 14 + React 18 + Tailwind CSS 3.4)  
+**Repository:** Smart Self (Next.js 14 + React 18 + Tailwind CSS 3.4)  
 **Brand Identity:** Forest green `#14532d` (kirana 800) - preserved  
 **Framework:** Tailwind CSS with custom design tokens  
 

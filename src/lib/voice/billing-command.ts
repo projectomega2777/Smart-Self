@@ -31,6 +31,11 @@ export interface ParsedBillingCommand {
    */
   amountRupees?: number;
   /**
+   * Optional price-tag variant when spoken as "<price> wala", e.g.
+   * "paint brush 20 wala" -> matches the ₹20 Paint Brush item/variant.
+   */
+  priceVariantRupees?: number;
+  /**
    * Optional pack size mentioned as part of the product variant, e.g.
    * "half lit milk 10" -> desiredPackSize = 500 ml, quantity = 10.
    */
@@ -193,6 +198,35 @@ const COMMAND_FILLER_WORDS = new Set([
   'डालो',
   'जोड़ो',
   'चाहिए',
+  'bhai',
+  'bhaiya',
+  'bhaiyya',
+  'bhaisahab',
+  'sir',
+  'madam',
+  'ruko',
+  'hello',
+  'suno',
+  'dekhna',
+  'haan',
+  'ji',
+  'theek',
+  'hai',
+  'achha',
+  'mere',
+  'ko',
+  'mujhe',
+  'bhi',
+  'yeh',
+  'woh',
+  'dedo',
+  'chahiye',
+  'wala',
+  'wali',
+  'wale',
+  'वाला',
+  'वाली',
+  'वाले',
 ]);
 
 const UNIT_TOKEN_SET = new Set([
@@ -413,11 +447,19 @@ export function parseVoiceBillingAction(
     return 'set_cash';
   }
 
+  // Explicit check for "qr code" before regex to avoid alternation issues
+  if (normalized === 'qr code' || normalized === 'qr') {
+    return 'set_upi';
+  }
   if (
-    /^(?:(?:set|pay)\s+upi|upi(?:\s+payment|\s+karo)?|qr(?:\s+code)?|यूपीआई|क्यूआर)$/.test(
+    /^(?:(?:set|pay)\s+upi|upi(?:\s+payment|\s+karo)?|upi\s+se|यूपीआई|क्यूआर(?:\s+कोड)?)$/.test(
       normalized
     )
   ) {
+    return 'set_upi';
+  }
+  // Hindi QR variants spoken with spacing variations ("क्यू आर कोड")
+  if (/^क्यू\s*आर(?:\s+कोड)?$/.test(normalized)) {
     return 'set_upi';
   }
 
@@ -486,15 +528,51 @@ function extractRupeeBudget(transcript: string): {
 }
 
 /**
+ * Extract a price-tag variant such as "paint brush 20 wala", "20 rupaye wala brush",
+ * "20 rs wali pen", "20 वाला" and return the price plus the remaining transcript.
+ */
+function extractPriceVariant(transcript: string): {
+  priceVariantRupees: number;
+  remainingTranscript: string;
+} | null {
+  const normalized = normalizeDevanagariDigits(transcript).trim();
+  if (!normalized) return null;
+
+  const pattern =
+    /(?:^|\s)(\d+(?:\.\d+)?)\s*(?:₹|rs\.?|inr|rupees?|rupaye|rupay|rupaiye|रुपये|रुपए|रुपया|रु\.?)?\s*(?:wala|wali|wale|वाला|वाली|वाले)(?=\s|$)/i;
+  const match = normalized.match(pattern);
+  if (!match) return null;
+
+  const price = Number(match[1]);
+  if (!Number.isFinite(price) || price <= 0) return null;
+
+  const idx = match.index ?? 0;
+  const remainingTranscript = (
+    normalized.slice(0, idx) +
+    ' ' +
+    normalized.slice(idx + match[0].length)
+  )
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return { priceVariantRupees: price, remainingTranscript };
+}
+
+/**
  * Parse a spoken billing transcript into `{ quantity, unit, productQuery }`.
  * Handles order quantities ("3 lit milk"), rupee-based orders ("50 rupaye ki cheeni"),
+ * price-tag variants ("paint brush 20 wala"),
  * and pack-variant + count ("half lit milk 10", "10 aadha lit dudh", "half lit milk").
  * Returns null if no product name can be extracted.
  */
 export function parseVoiceBillingCommand(
   transcript: string
 ): ParsedBillingCommand | null {
-  const rupeeBudget = extractRupeeBudget(transcript);
+  const priceVariant = extractPriceVariant(transcript);
+  const workingTranscript = priceVariant ? priceVariant.remainingTranscript : transcript;
+  if (!workingTranscript) return null;
+
+  const rupeeBudget = priceVariant ? null : extractRupeeBudget(workingTranscript);
   if (rupeeBudget) {
     const productTokens = tokenize(rupeeBudget.remainingTranscript).filter(
       (token) =>
@@ -515,7 +593,7 @@ export function parseVoiceBillingCommand(
     };
   }
 
-  const cleaned = preprocessTranscript(transcript);
+  const cleaned = preprocessTranscript(workingTranscript);
   if (!cleaned) return null;
 
   // Check if the command contains a pack-size phrase (e.g. "half lit", "aadha lit", "0.5 lit", "500 ml")
@@ -614,6 +692,7 @@ export function parseVoiceBillingCommand(
     quantity: parsedQty && parsedQty.quantity > 0 ? parsedQty.quantity : 1,
     unit: detectedUnit,
     hasExplicitQuantity,
+    priceVariantRupees: priceVariant?.priceVariantRupees,
     desiredPackSize,
     isPackVariantOnly,
   };
@@ -1004,8 +1083,37 @@ export function matchVoiceCommandToStock(
     const expiryPenalty = !includeOutOfStock && isExpired ? -1.0 : 0;
     const aliasBonus = isLearnedAlias ? 1.5 : 0;
 
+    let priceVariantScore = 0;
+    if (
+      typeof command.priceVariantRupees === 'number' &&
+      command.priceVariantRupees > 0
+    ) {
+      const targetPrice = command.priceVariantRupees;
+      const sellingMatches =
+        typeof item.selling_price === 'number' &&
+        Math.abs(item.selling_price - targetPrice) < 0.01;
+
+      if (sellingMatches) {
+        priceVariantScore = 0.75;
+        matchReason = `₹${targetPrice} variant match (${item.name})`;
+        // If user said "paint brush 20 wala" without an explicit count, default to 1
+        if (!command.hasExplicitQuantity) {
+          billingQuantity = 1;
+          quantityBase = roundQty(billingQuantity * itemUnitFactor);
+          needsQuantityInput = false;
+        }
+      } else {
+        priceVariantScore = -0.2;
+      }
+    }
+
     const totalScore =
-      nameScore + unitFitScore + stockBonus + expiryPenalty + aliasBonus;
+      nameScore +
+      unitFitScore +
+      stockBonus +
+      expiryPenalty +
+      aliasBonus +
+      priceVariantScore;
 
     candidates.push({
       item,
@@ -1072,4 +1180,289 @@ export function searchStockByDemand(
     command,
     matches: allMatches,
   };
+}
+
+// ─── Multi-Customer Passive Voice Routing & Keyword Extraction ───────────────
+
+export interface CustomerRoutingResult {
+  /** 1-based customer slot index, e.g. 1 for "customer 1" / "pehla". */
+  targetCustomerIndex?: number;
+  /** True when user asked to open a new customer slot ("naya customer", "next customer"). */
+  createNewCustomer?: boolean;
+  /** True when user asked to open billing for the active/specified customer ("bill customer 1"). */
+  triggerBilling?: boolean;
+  /** Remaining item transcript after stripping the customer-routing prefix. */
+  remainingTranscript: string;
+}
+
+const ORDINAL_CUSTOMER_MAP: Record<string, number> = {
+  '1': 1,
+  one: 1,
+  first: 1,
+  ek: 1,
+  pehla: 1,
+  pahla: 1,
+  पहला: 1,
+  एक: 1,
+  '2': 2,
+  two: 2,
+  second: 2,
+  do: 2,
+  dusra: 2,
+  doosra: 2,
+  दूसरा: 2,
+  दो: 2,
+  '3': 3,
+  three: 3,
+  third: 3,
+  teen: 3,
+  teesra: 3,
+  tisra: 3,
+  तीसरा: 3,
+  तीन: 3,
+  '4': 4,
+  four: 4,
+  fourth: 4,
+  char: 4,
+  chautha: 4,
+  चौथा: 4,
+  चार: 4,
+  '5': 5,
+  five: 5,
+  fifth: 5,
+  paanch: 5,
+  panchwa: 5,
+  पांचवां: 5,
+  पांच: 5,
+};
+
+/**
+ * Parse customer-switching or new-customer voice commands, either standalone
+ * ("customer 2", "naya customer", "pehla") or as a prefix before an item
+ * ("customer 2, paint brush 20 wala").
+ */
+export function parseCustomerRoutingCommand(
+  transcript: string
+): CustomerRoutingResult | null {
+  const normalized = normalizeDevanagariDigits(transcript)
+    .replace(/[।!?;:()"'“”]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!normalized) return null;
+
+  // "naya customer ...", "new customer ...", "next customer ...", "agla customer ..."
+  const newCustMatch = normalized.match(
+    /^(?:naya|new|next|agla|नया|अगला)\s+(?:customer|grahak|ग्राहक)(?:[\s,]+(.*))?$/i
+  );
+  if (newCustMatch) {
+    return {
+      createNewCustomer: true,
+      remainingTranscript: (newCustMatch[1] || '').trim(),
+    };
+  }
+
+  // "bill customer 1", "customer 2 bill karo"
+  const billCustMatch = normalized.match(
+    /^(?:bill\s+(?:customer|grahak)\s+([a-z0-9\u0900-\u097F]+)|(?:customer|grahak)\s+([a-z0-9\u0900-\u097F]+)\s+(?:bill|बिल)(?:\s+(?:karo|banao|करो|बनाओ))?)$/i
+  );
+  if (billCustMatch) {
+    const key = (billCustMatch[1] || billCustMatch[2] || '').toLowerCase();
+    const idx = ORDINAL_CUSTOMER_MAP[key] ?? (Number(key) || undefined);
+    if (idx && idx >= 1 && idx <= 12) {
+      return {
+        targetCustomerIndex: idx,
+        triggerBilling: true,
+        remainingTranscript: '',
+      };
+    }
+  }
+
+  // "customer 2 ...", "c2 ...", "grahak 2 ..."
+  const custMatch = normalized.match(
+    /^(?:customer|grahak|ग्राहक)\s+([a-z0-9\u0900-\u097F]+)(?:[\s,]+(.*))?$/i
+  );
+  if (custMatch) {
+    const key = custMatch[1].toLowerCase();
+    const idx = ORDINAL_CUSTOMER_MAP[key] ?? (Number(key) || undefined);
+    if (idx && idx >= 1 && idx <= 12) {
+      return {
+        targetCustomerIndex: idx,
+        remainingTranscript: (custMatch[2] || '').trim(),
+      };
+    }
+  }
+
+  // Standalone ordinal like "pehla customer", "dusra customer"
+  const ordCustMatch = normalized.match(
+    /^(pehla|pahla|पहला|dusra|doosra|दूसरा|teesra|tisra|तीसरा|chautha|चौथा|first|second|third|fourth)\s+(?:customer|grahak|ग्राहक)(?:[\s,]+(.*))?$/i
+  );
+  if (ordCustMatch) {
+    const idx = ORDINAL_CUSTOMER_MAP[ordCustMatch[1].toLowerCase()];
+    if (idx) {
+      return {
+        targetCustomerIndex: idx,
+        remainingTranscript: (ordCustMatch[2] || '').trim(),
+      };
+    }
+  }
+
+  return null;
+}
+
+export type PassiveVoiceEvent =
+  | { type: 'switch_customer'; customerIndex: number }
+  | { type: 'new_customer' }
+  | { type: 'bill_customer'; customerIndex?: number }
+  | { type: 'action'; action: VoiceBillingAction }
+  | { type: 'item'; match: BillingStockMatch; command: ParsedBillingCommand };
+
+/**
+ * Keyword-only passive extractor for noisy/hurried counter speech.
+ * Splits utterances, routes customer-switching phrases, and only emits item
+ * matches whose score meets `minScore` (default 0.75) or learned aliases so
+ * background chatter is silently ignored.
+ * 
+ * Improvements:
+ * - Stronger chatter detection: requires actionable keywords (item names, quantities, units, prices)
+ * - Better segment merging for trailing modifiers ("do packet", "2 wala")
+ * - Explicit ignore list for common conversational fillers
+ */
+export function extractPassiveVoiceCommands(
+  transcript: string,
+  items: InventoryItem[],
+  options: MatchStockOptions & { minScore?: number } = {}
+): {
+  events: PassiveVoiceEvent[];
+  ignoredSegments: string[];
+} {
+  const minScore = options.minScore ?? 0.75;
+  const rawSegments = splitVoiceBillingCommands(transcript);
+  const segments: string[] = [];
+
+  // Common conversational chatter words that should never trigger item matching
+  const CHATTER_FILLERS = new Set([
+    // Hindi/English conversational
+    'bhai', 'bhaiya', 'bhaiyya', 'bhaisahab', 'sir', 'madam', 'didi', 'behen',
+    'ruko', 'ruk', 'wait', 'hello', 'hi', 'haan', 'hmm', 'ji', 'theek', 'hai',
+    'achha', 'accha', 'ok', 'okay', 'thik', 'chal', 'chalo', 'sun', 'suno',
+    'ek', 'minute', 'minit', 'second', 'sec', 'zara', 'jara', 'please', 'pls',
+    'kya', 'kyun', 'kyon', 'kaise', 'kahan', 'kab', 'kon', 'kaun',
+    // Family/casual
+    'mummy', 'papa', 'beta', 'beti', 'baba', 'dada', 'dadi',
+    // Interjections
+    'arre', 'arey', 'accha', 'vah', 'wah', 'o', 'oh', 'ah', 'uh',
+  ]);
+
+  // Actionable keywords that indicate a real item command
+  const ACTIONABLE_KEYWORDS = new Set([
+    ...Array.from(UNIT_TOKEN_SET),
+    ...Array.from(NUMBER_WORDS),
+    ...Array.from(COMMAND_FILLER_WORDS),
+    'wala', 'wali', 'wale', 'वाला', 'वाली', 'वाले',
+    'rupees', 'rupaye', 'rs', '₹', 'रुपये', 'रुपए',
+    'packet', 'pack', 'packets', 'पैकेट',
+    'piece', 'pieces', 'pcs', 'नग', 'पीस',
+    'bottle', 'bottles', 'बोतल',
+    'box', 'boxes', 'डिब्बा',
+    'bag', 'bags', 'बोरी',
+    'pouch', 'pouches', 'पाउच',
+    'cup', 'cups', 'कप',
+    'half', 'aadha', 'adha', 'aadhi', 'आधा', 'आधी',
+    'dedh', 'डेढ़', 'डेढ', 'dhai', 'ढाई',
+    'quarter', 'चौथाई',
+    'undo', 'wapas', 'vapas', 'वापस',
+    'complete', 'bill', 'बिल',
+    'cash', 'nakad', 'नकद',
+    'upi', 'qr', 'यूपीआई', 'क्यूआर',
+    'remove', 'hatao', 'हटाओ', 'nikalo', 'निकालो',
+  ]);
+
+  for (const part of rawSegments) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+
+    // Check if this segment is pure chatter (no actionable keywords)
+    const partTokens = tokenize(trimmed);
+    const hasActionableKeyword = partTokens.some(t => ACTIONABLE_KEYWORDS.has(t));
+    const isPureChatter = partTokens.length > 0 && 
+      partTokens.every(t => CHATTER_FILLERS.has(t) || !ACTIONABLE_KEYWORDS.has(t)) &&
+      !hasActionableKeyword;
+
+    if (isPureChatter) {
+      // Silently ignore pure conversational chatter
+      continue;
+    }
+
+    // Merge trailing quantity/unit/price-only segment (e.g. "hair color, do packet")
+    const isModifierOnly =
+      segments.length > 0 &&
+      !parseCustomerRoutingCommand(trimmed) &&
+      !parseVoiceBillingAction(trimmed) &&
+      parseVoiceBillingCommand(trimmed) === null &&
+      parseVoiceBillingCommand(segments[segments.length - 1]) !== null &&
+      (parseSpokenQuantity(trimmed) !== null || extractPriceVariant(trimmed) !== null);
+
+    if (isModifierOnly) {
+      segments[segments.length - 1] = `${segments[segments.length - 1]} ${trimmed}`;
+    } else {
+      segments.push(trimmed);
+    }
+  }
+
+  const events: PassiveVoiceEvent[] = [];
+  const ignoredSegments: string[] = [];
+
+  for (const segment of segments) {
+    const routing = parseCustomerRoutingCommand(segment);
+    let workingSegment = segment;
+
+    if (routing) {
+      if (routing.createNewCustomer) {
+        events.push({ type: 'new_customer' });
+      } else if (routing.triggerBilling) {
+        events.push({
+          type: 'bill_customer',
+          customerIndex: routing.targetCustomerIndex,
+        });
+      } else if (routing.targetCustomerIndex) {
+        events.push({
+          type: 'switch_customer',
+          customerIndex: routing.targetCustomerIndex,
+        });
+      }
+      workingSegment = routing.remainingTranscript;
+      if (!workingSegment) continue;
+    }
+
+    const action = parseVoiceBillingAction(workingSegment);
+    if (action) {
+      events.push({ type: 'action', action });
+      continue;
+    }
+
+    const cmd = parseVoiceBillingCommand(workingSegment);
+    if (!cmd) {
+      ignoredSegments.push(workingSegment);
+      continue;
+    }
+
+    const resolution = matchVoiceCommandToStock(cmd, items, [], {
+      includeOutOfStock: options.includeOutOfStock ?? false,
+      maxAlternatives: options.maxAlternatives ?? 2,
+      learnedAliases: options.learnedAliases,
+    });
+
+    if (resolution.bestMatch && resolution.bestMatch.score >= minScore) {
+      events.push({
+        type: 'item',
+        match: resolution.bestMatch,
+        command: cmd,
+      });
+    } else {
+      ignoredSegments.push(workingSegment);
+    }
+  }
+
+  return { events, ignoredSegments };
 }

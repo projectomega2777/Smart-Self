@@ -14,7 +14,13 @@ import {
   Headphones,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import { useInventory } from '@/context/InventoryContext';
 import { createDesktopSpeechRecognition, isDesktopApp } from '@/lib/desktop-bridge';
+import {
+  createAndroidSpeechRecognition,
+  getPlatform,
+  isNativePlatform,
+} from '@/lib/capacitor-bridge';
 import { getSpeechLang, VOICE_LANGUAGES } from '@/lib/voice/languages';
 import {
   isVoiceSoundEnabled,
@@ -67,11 +73,16 @@ interface SpeechRecognitionLike {
 
 type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
 
-function getRecognitionCtor(): SpeechRecognitionCtor | null {
+function getRecognitionCtor(hints?: string[]): SpeechRecognitionCtor | null {
   if (typeof window === 'undefined') return null;
+  if (isNativePlatform() && getPlatform() === 'android') {
+    return function AndroidSpeechAdapter() {
+      return createAndroidSpeechRecognition();
+    } as unknown as SpeechRecognitionCtor;
+  }
   if (isDesktopApp()) {
     return function DesktopSpeechAdapter() {
-      return createDesktopSpeechRecognition();
+      return createDesktopSpeechRecognition(hints);
     } as unknown as SpeechRecognitionCtor;
   }
   const win = window as unknown as {
@@ -89,6 +100,12 @@ export function VoiceBillingBar({
   placeholder,
 }: VoiceBillingBarProps) {
   const { language, t } = useLanguage();
+  const { items } = useInventory();
+  const productHintsRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    productHintsRef.current = items.map((i) => i.name);
+  }, [items]);
   const [speechLang, setSpeechLang] = useState<string>(() =>
     getSpeechLang(language)
   );
@@ -164,7 +181,7 @@ export function VoiceBillingBar({
     if (disabledRef.current || !mountedRef.current) return;
     setMicError(null);
 
-    const Ctor = getRecognitionCtor();
+    const Ctor = getRecognitionCtor(productHintsRef.current);
     if (!Ctor) {
       handsFreeRef.current = false;
       setHandsFree(false);
@@ -336,11 +353,11 @@ export function VoiceBillingBar({
   const isListening = status === 'listening' || status === 'starting';
 
   return (
-    <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/80 dark:border-emerald-900/60 space-y-2">
+    <div className="p-2.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/25 border border-blue-200/80 dark:border-blue-900/60 space-y-2">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-1.5">
-          <Mic className="w-3.5 h-3.5 text-[#14532D] dark:text-emerald-400" />
-          <span className="text-[11px] font-semibold text-[#14532D] dark:text-emerald-300">
+          <Mic className="w-3.5 h-3.5 text-[#1E3A8A] dark:text-blue-400" />
+          <span className="text-[11px] font-semibold text-[#1E3A8A] dark:text-blue-300">
             {title || t('voice.billingTitle') || 'Voice Quick Bill'}
           </span>
         </div>
@@ -360,8 +377,8 @@ export function VoiceBillingBar({
             }
             className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold border transition-colors ${
               handsFree
-                ? 'bg-[#14532D] text-white border-[#14532D] dark:bg-emerald-700 dark:border-emerald-600'
-                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-emerald-200/80 dark:border-slate-700 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-[#1E3A8A] text-white border-[#1E3A8A] dark:bg-blue-700 dark:border-blue-600'
+                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-blue-200/80 dark:border-slate-700 hover:text-slate-900 dark:hover:text-white'
             } disabled:opacity-40`}
           >
             <Headphones className={`w-3 h-3 ${handsFree ? 'animate-pulse' : ''}`} />
@@ -385,7 +402,7 @@ export function VoiceBillingBar({
             }
             className={`inline-flex items-center justify-center p-1 rounded-md border transition-colors ${
               soundEnabled
-                ? 'bg-white dark:bg-slate-900 text-[#14532D] dark:text-emerald-400 border-emerald-200/80 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-slate-800'
+                ? 'bg-white dark:bg-slate-900 text-[#1E3A8A] dark:text-blue-400 border-blue-200/80 dark:border-slate-700 hover:bg-blue-50 dark:hover:bg-slate-800'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700'
             }`}
           >
@@ -397,7 +414,7 @@ export function VoiceBillingBar({
           </button>
 
           {/* Language pill switcher for Hinglish / Hindi */}
-          <div className="flex items-center gap-1 bg-white dark:bg-slate-900 rounded-md p-0.5 border border-emerald-200/80 dark:border-slate-700">
+          <div className="flex items-center gap-1 bg-white dark:bg-slate-900 rounded-md p-0.5 border border-blue-200/80 dark:border-slate-700">
             {VOICE_LANGUAGES.map((opt) => (
               <button
                 key={opt.code}
@@ -405,7 +422,7 @@ export function VoiceBillingBar({
                 onClick={() => setSpeechLang(opt.speechLang)}
                 className={`px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors ${
                   speechLang === opt.speechLang
-                    ? 'bg-[#14532D] text-white dark:bg-emerald-700'
+                    ? 'bg-[#1E3A8A] text-white dark:bg-blue-700'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -426,7 +443,7 @@ export function VoiceBillingBar({
           className={`h-8 px-2.5 rounded-lg flex items-center gap-1.5 text-xs font-semibold shrink-0 transition-all ${
             isListening
               ? 'bg-rose-600 hover:bg-rose-700 text-white animate-pulse'
-              : 'bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white'
+              : 'bg-[#F97316] hover:bg-[#EA580C] dark:bg-orange-600 dark:hover:bg-orange-500 text-white'
           } disabled:opacity-40`}
         >
           {status === 'starting' ? (
@@ -450,7 +467,7 @@ export function VoiceBillingBar({
                 t('voice.billingPlaceholder') ||
                 'e.g. "3 lit milk", "3 lit dudh", "2 kg atta"'
           }
-          className="flex-1 min-w-0 h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-[#1E293B] dark:text-white placeholder:text-slate-400 outline-none focus:border-[#14532D] dark:focus:border-emerald-500"
+          className="flex-1 min-w-0 h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-[#1E293B] dark:text-white placeholder:text-slate-400 outline-none focus:border-[#1E3A8A] dark:focus:border-blue-500"
         />
 
         <button
@@ -476,7 +493,7 @@ export function VoiceBillingBar({
         <div
           className={`p-2 rounded-lg text-[11px] space-y-1.5 border ${
             feedback.type === 'added'
-              ? 'bg-emerald-100/70 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+              ? 'bg-blue-100/70 dark:bg-blue-950/50 border-blue-300 dark:border-blue-800 text-blue-900 dark:text-blue-200'
               : feedback.type === 'warning'
               ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200'
               : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300'
@@ -485,7 +502,7 @@ export function VoiceBillingBar({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 font-medium">
               {feedback.type === 'added' ? (
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-blue-700 dark:text-blue-400" />
               ) : (
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
               )}

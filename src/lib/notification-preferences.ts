@@ -8,8 +8,8 @@
 export type NotificationKind = 'expiry' | 'lowStock';
 
 const STORAGE_KEYS: Record<NotificationKind, string> = {
-  expiry: 'kirana_notify_expiry_alerts',
-  lowStock: 'kirana_notify_low_stock_alerts',
+  expiry: 'smart_self_notify_expiry_alerts',
+  lowStock: 'smart_self_notify_low_stock_alerts',
 };
 
 const isClient = typeof window !== 'undefined';

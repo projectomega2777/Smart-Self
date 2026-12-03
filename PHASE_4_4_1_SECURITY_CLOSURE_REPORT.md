@@ -1,17 +1,17 @@
-# KiranaAssist — Phase 4.4.1 Security Closure Report
+﻿# Smart Self — Phase 4.4.1 Security Closure Report
 
 **Status:** CLOSED & VERIFIED  
 **Date:** 2026-11-22  
 **Branch:** `phase-4.4.1-security-remediation`  
 **Base Checkpoint:** `74f7279`  
 **Author:** Principal Software Architect, PostgreSQL Security Engineer, Senior TypeScript Engineer  
-**Scope:** KiranaAssist Phase 4.4.1 Security Remediation & Reliability Closure  
+**Scope:** Smart Self Phase 4.4.1 Security Remediation & Reliability Closure  
 
 ---
 
 ## 1. Executive Summary
 
-Phase 4.4.1 represents the comprehensive security closure and engineering remediation for KiranaAssist, addressing architectural and cryptographic findings identified during the Phase 4.4 audit. All database security gaps, privilege escalations, offline ticket integrity constraints, sale cancellation idempotency races, custom unit validations, and offline mutation queue failure-mode vulnerabilities have been fully mitigated.
+Phase 4.4.1 represents the comprehensive security closure and engineering remediation for Smart Self, addressing architectural and cryptographic findings identified during the Phase 4.4 audit. All database security gaps, privilege escalations, offline ticket integrity constraints, sale cancellation idempotency races, custom unit validations, and offline mutation queue failure-mode vulnerabilities have been fully mitigated.
 
 In accordance with mandatory project instructions:
 1. The accepted Phase 4.4 migration `supabase/migrations/20261124_phase_4_4_security_hardening.sql` was preserved without modification.
@@ -45,7 +45,7 @@ In accordance with mandatory project instructions:
 4. **Authoritative Signature Verification & Logical Device Binding:**
    - Every ticket payload submitted during sale posting (`post_sale_atomic`) is validated against server-computed HMAC-SHA256 signatures (`private.compute_ticket_signature`).
    - Device IDs are compared strictly (`v_ticket_device_id IS DISTINCT FROM tkt_row.device_id`).
-   - **Security Disclosure on Device Binding:** KiranaAssist documents that client-submitted `device_id` represents a **logical device binding** only. It does not constitute hardware attestation or TPM/Secure Enclave cryptographic proof. Device IDs may be cloned if an attacker gains full filesystem access to client storage.
+   - **Security Disclosure on Device Binding:** Smart Self documents that client-submitted `device_id` represents a **logical device binding** only. It does not constitute hardware attestation or TPM/Secure Enclave cryptographic proof. Device IDs may be cloned if an attacker gains full filesystem access to client storage.
 
 ---
 

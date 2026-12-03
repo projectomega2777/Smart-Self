@@ -1,4 +1,4 @@
-# KiranaAssist — RLS Security Remediation Report
+﻿# Smart Self — RLS Security Remediation Report
 
 **Date:** 2026-11-11
 **Scope:** Supabase schema, RLS policies, store ownership, staff membership, inventory CRUD, offline mutation queue, client synchronization

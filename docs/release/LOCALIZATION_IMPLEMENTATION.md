@@ -1,4 +1,4 @@
-# KiranaAssist Localization Architecture & Implementation
+﻿# Smart Self Localization Architecture & Implementation
 ## Document ID: `LOCALIZATION_IMPLEMENTATION.md`
 **Author:** Lead UI/UX Engineer & Frontend Architect  
 **Version:** 2.0.0-production  
@@ -8,7 +8,7 @@
 
 ## 1. Executive Summary
 
-KiranaAssist features a structured, high-performance internationalization (i18n) and localization (l10n) engine specifically designed for Indian Kirana retailers.
+Smart Self features a structured, high-performance internationalization (i18n) and localization (l10n) engine specifically designed for Indian Kirana retailers.
 
 The architecture provides:
 - First-class support for **English** and **Hindi (हिन्दी)**.

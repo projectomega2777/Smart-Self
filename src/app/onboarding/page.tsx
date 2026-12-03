@@ -194,7 +194,7 @@ export default function OnboardingPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F6F7F4] dark:bg-slate-950">
-        <Loader2 className="h-6 w-6 animate-spin text-[#14532D] dark:text-emerald-400" />
+        <Loader2 className="h-6 w-6 animate-spin text-[#1E3A8A] dark:text-blue-400" />
       </div>
     );
   }
@@ -209,7 +209,7 @@ export default function OnboardingPage() {
               alt="SmartSelf"
               className="h-9 w-9 rounded-xl object-contain bg-white p-0.5 border border-slate-200 dark:border-slate-700"
             />
-            <span className="text-sm font-bold tracking-tight">KiranaAssist</span>
+            <span className="text-sm font-bold tracking-tight">Smart Self</span>
           </div>
 
           <div
@@ -225,7 +225,7 @@ export default function OnboardingPage() {
                 aria-pressed={language === code}
                 className={`min-h-[30px] min-w-[36px] rounded-full px-2 text-[11px] font-bold transition-colors ${
                   language === code
-                    ? 'bg-[#14532D] text-white dark:bg-emerald-700'
+                    ? 'bg-[#1E3A8A] text-white dark:bg-blue-700'
                     : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                 }`}
               >
@@ -237,7 +237,7 @@ export default function OnboardingPage() {
 
         <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-7">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#14532D] ring-1 ring-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-900">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#1E3A8A] ring-1 ring-blue-100 dark:bg-blue-950/50 dark:text-blue-300 dark:ring-blue-900">
               <ShieldCheck className="h-3 w-3" />
               {t('onboarding.badge')}
             </div>
@@ -266,7 +266,7 @@ export default function OnboardingPage() {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder={t('onboarding.ownerNamePlaceholder')}
-                  className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 text-sm font-semibold outline-none focus:border-[#14532D] dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-emerald-500"
+                  className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 text-sm font-semibold outline-none focus:border-[#1E3A8A] dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-blue-500"
                 />
               </div>
             </div>
@@ -287,7 +287,7 @@ export default function OnboardingPage() {
                   value={storeName}
                   onChange={(e) => setStoreName(e.target.value)}
                   placeholder={t('onboarding.storeNamePlaceholder')}
-                  className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 text-sm font-semibold outline-none focus:border-[#14532D] dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-emerald-500"
+                  className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 text-sm font-semibold outline-none focus:border-[#1E3A8A] dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-blue-500"
                 />
               </div>
             </div>
@@ -301,7 +301,7 @@ export default function OnboardingPage() {
                   {t('onboarding.phoneLabel')}
                 </label>
                 {phoneVerified && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 dark:text-blue-400">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     {t('onboarding.phoneVerified')}
                   </span>
@@ -321,14 +321,14 @@ export default function OnboardingPage() {
                       if (phoneVerified) setPhoneVerified(false);
                     }}
                     placeholder="+919876543210"
-                    className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3 text-sm font-semibold outline-none focus:border-[#14532D] dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-emerald-500"
+                    className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3 text-sm font-semibold outline-none focus:border-[#1E3A8A] dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-blue-500"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={handleSendOtp}
                   disabled={isSendingOtp || !phone.trim()}
-                  className="min-h-[46px] shrink-0 rounded-xl border border-emerald-700/30 bg-emerald-50 px-3.5 text-xs font-bold text-[#14532D] transition-colors hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                  className="min-h-[46px] shrink-0 rounded-xl border border-blue-700/30 bg-blue-50 px-3.5 text-xs font-bold text-[#1E3A8A] transition-colors hover:bg-blue-100 disabled:opacity-50 dark:border-blue-700 dark:bg-blue-950/60 dark:text-blue-300"
                 >
                   {isSendingOtp
                     ? t('onboarding.sendingOtp')
@@ -341,7 +341,7 @@ export default function OnboardingPage() {
             </div>
 
             {otpSent && !phoneVerified && (
-              <div className="space-y-1.5 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-900/70 dark:bg-emerald-950/30">
+              <div className="space-y-1.5 rounded-2xl border border-blue-200 bg-blue-50/60 p-3 dark:border-blue-900/70 dark:bg-blue-950/30">
                 <label
                   htmlFor="onb-otp"
                   className="block text-xs font-bold text-slate-700 dark:text-slate-300"
@@ -357,13 +357,13 @@ export default function OnboardingPage() {
                     value={otp}
                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
                     placeholder={t('onboarding.otpPlaceholder')}
-                    className="min-h-[42px] flex-1 rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold tracking-widest outline-none focus:border-[#14532D] dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="min-h-[42px] flex-1 rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold tracking-widest outline-none focus:border-[#1E3A8A] dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                   <button
                     type="button"
                     onClick={handleVerifyOtp}
                     disabled={isVerifyingOtp || otp.length !== 6}
-                    className="min-h-[42px] shrink-0 rounded-xl bg-[#14532D] px-3.5 text-xs font-bold text-white hover:bg-[#166534] disabled:opacity-50 dark:bg-emerald-700"
+                    className="min-h-[42px] shrink-0 rounded-xl bg-[#1E3A8A] px-3.5 text-xs font-bold text-white hover:bg-[#1D4ED8] disabled:opacity-50 dark:bg-blue-700"
                   >
                     {isVerifyingOtp
                       ? t('onboarding.verifyingPhone')
@@ -388,7 +388,7 @@ export default function OnboardingPage() {
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   placeholder={t('onboarding.addressPlaceholder')}
-                  className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 text-sm font-semibold outline-none focus:border-[#14532D] dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-emerald-500"
+                  className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 text-sm font-semibold outline-none focus:border-[#1E3A8A] dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-blue-500"
                 />
               </div>
             </div>
@@ -396,7 +396,7 @@ export default function OnboardingPage() {
             {statusMsg && (
               <div
                 role="status"
-                className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-900 dark:border-emerald-900/70 dark:bg-emerald-950/40 dark:text-emerald-200"
+                className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs font-semibold text-blue-900 dark:border-blue-900/70 dark:bg-blue-950/40 dark:text-blue-200"
               >
                 {statusMsg}
               </div>
@@ -414,7 +414,7 @@ export default function OnboardingPage() {
             <button
               type="submit"
               disabled={isSaving}
-              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#14532D] px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#166534] disabled:opacity-50 dark:bg-emerald-700 dark:hover:bg-emerald-600"
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#1E3A8A] px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#1D4ED8] disabled:opacity-50 dark:bg-blue-700 dark:hover:bg-blue-600"
             >
               {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
               <span>

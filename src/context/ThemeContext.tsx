@@ -11,7 +11,7 @@ interface ThemeContextType {
   setTheme: (mode: ThemeMode) => void;
 }
 
-const STORAGE_KEY = 'kirana_theme_preference';
+const STORAGE_KEY = 'smart_self_theme_preference';
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
@@ -41,7 +41,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     // Update mobile browser/Android navigation bar theme meta color
     const metaThemeColor = document.querySelector('meta[name="theme-color"]');
     if (metaThemeColor) {
-      metaThemeColor.setAttribute('content', resolved === 'dark' ? '#0f172a' : '#14532d');
+      metaThemeColor.setAttribute('content', resolved === 'dark' ? '#0f172a' : '#1e3a8a');
     }
   }, []);
 

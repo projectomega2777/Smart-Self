@@ -1,4 +1,4 @@
-# KiranaAssist — Comprehensive Architectural Audit & Reconstruction Assessment
+﻿# Smart Self — Comprehensive Architectural Audit & Reconstruction Assessment
 
 **Document Version:** 1.0.0  
 **Date:** 2026-11-22  
@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary
 
-KiranaAssist is an offline-first, mobile-and-web hybrid Point-of-Sale (POS) and inventory management platform tailored for Indian retail *kirana* stores. The application runs on **Next.js 14 (App Router)** configured for static export (`output: 'export'`), packaged for Android via **Capacitor 8**, and powered by **Supabase PostgreSQL** with database-enforced Row Level Security (RLS) and security-definer Remote Procedure Calls (RPCs).
+Smart Self is an offline-first, mobile-and-web hybrid Point-of-Sale (POS) and inventory management platform tailored for Indian retail *kirana* stores. The application runs on **Next.js 14 (App Router)** configured for static export (`output: 'export'`), packaged for Android via **Capacitor 8**, and powered by **Supabase PostgreSQL** with database-enforced Row Level Security (RLS) and security-definer Remote Procedure Calls (RPCs).
 
 Over successive development phases (Phase 1 through Phase 4.2), feature velocity has introduced substantial capabilities:
 - Unit-aware conversions across dimensions ($g \leftrightarrow kg$, $ml \leftrightarrow L$, packaged units).
@@ -101,7 +101,7 @@ graph TD
 4. **Ad-hoc Root Script Clutter:**
    - Python discovery scripts (`audit-typography.py`, `find-branding.py`, `find-roles.py`).
    - One-off shell scripts (`check-ts.ps1`, `check-types.cmd`, `run-tests.cmd`, `run-tests.js`).
-   - Root zip bundle `KiranaAssist_Agent_Typography_Kit.zip`.
+   - Root zip bundle `Smart Self_Agent_Typography_Kit.zip`.
    - Process log files `.dev-3000.err.log` and `.dev-3000.out.log`.
 5. **Documentation Proliferation in Root:**
    - 27 phase reports and markdown summaries sit directly in the root directory rather than an organized `docs/` repository.

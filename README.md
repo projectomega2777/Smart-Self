@@ -1,4 +1,4 @@
-# KiranaAssist 🛒📱💻
+﻿# Smart Self 🛒📱💻
 
 > **Production-Ready Dual-Interface Software Ecosystem for Indian Kirana Store Owners.**
 > Built with Next.js 14+ (App Router), Tailwind CSS, TypeScript, Supabase, and Offline-First Local IndexedDB Sync.
@@ -7,11 +7,11 @@
 
 ## 🏛️ System Architecture
 
-KiranaAssist consists of **two tightly linked applications** sharing a single synchronized state engine:
+Smart Self consists of **two tightly linked applications** sharing a single synchronized state engine:
 
 ```
                                   ┌────────────────────────┐
-                                  │   KiranaAssist Core    │
+                                  │   Smart Self Core    │
                                   │   (Shared State Engine)│
                                   └───────────┬────────────┘
                                               │

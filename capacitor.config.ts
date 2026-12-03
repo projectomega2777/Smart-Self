@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.kiranaassist.app',
-  appName: 'KiranaAssist',
+  appId: 'com.smartself.app',
+  appName: 'Smart Self',
   webDir: 'out',
   server: {
     androidScheme: 'https',
@@ -16,7 +16,7 @@ const config: CapacitorConfig = {
   plugins: {
     LocalNotifications: {
       smallIcon: 'ic_stat_kirana_notification',
-      iconColor: '#16a34a',
+      iconColor: '#1D4ED8',
       sound: 'beep.wav',
     },
     Camera: {

@@ -1,7 +1,7 @@
-/**
+﻿/**
  * inr-arithmetic-regression.test.mjs
  *
- * KiranaAssist — Phase 4.4.1.3 INR Financial Arithmetic & Integrity Regression Suite
+ * Smart Self — Phase 4.4.1.3 INR Financial Arithmetic & Integrity Regression Suite
  *
  * Exhaustive regression tests for Remediation A:
  * - Canonical monetary representation (integer paise)

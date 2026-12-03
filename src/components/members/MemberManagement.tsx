@@ -497,7 +497,7 @@ export function MemberManagement({
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50 text-[#14532D] dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-[#1E3A8A] dark:border-blue-900 dark:bg-blue-950/60 dark:text-blue-300">
                 <Users className="h-4 w-4" />
               </span>
               <div className="min-w-0">
@@ -535,7 +535,7 @@ export function MemberManagement({
                 type="button"
                 size="sm"
                 onClick={openInviteModal}
-                className="bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600"
+                className="bg-[#1E3A8A] hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600"
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 <span>{t('members.invite')}</span>
@@ -552,7 +552,7 @@ export function MemberManagement({
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={t('members.searchPlaceholder')}
                 aria-label={t('members.searchPlaceholder')}
-                className="h-10 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-emerald-500"
+                className="h-10 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-blue-500"
               />
             </div>
 
@@ -562,7 +562,7 @@ export function MemberManagement({
                 setRoleFilter(event.target.value as UserRole | 'all')
               }
               aria-label={t('members.filterRole')}
-              className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 outline-none transition-colors focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-emerald-500"
+              className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 outline-none transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-blue-500"
             >
               <option value="all">{t('members.allRoles')}</option>
               {INVITABLE_ROLES.map((role) => (
@@ -578,7 +578,7 @@ export function MemberManagement({
                 setStatusFilter(event.target.value as StatusFilter)
               }
               aria-label={t('members.filterStatus')}
-              className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 outline-none transition-colors focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-emerald-500"
+              className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 outline-none transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-blue-500"
             >
               <option value="all">{t('members.allStatuses')}</option>
               <option value="active">{t('members.statusActive')}</option>
@@ -693,7 +693,7 @@ export function MemberManagement({
                     className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/30 sm:flex-row sm:items-center sm:justify-between sm:px-5"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#14532D] text-sm font-bold text-white dark:bg-emerald-700">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1E3A8A] text-sm font-bold text-white dark:bg-blue-700">
                         {memberInitial(member)}
                       </span>
                       <div className="min-w-0">
@@ -753,7 +753,7 @@ export function MemberManagement({
                             }}
                             disabled={updatingMemberId !== null}
                             aria-busy={updatingMemberId === member.id}
-                            className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none transition-colors focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-emerald-500"
+                            className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-blue-500"
                           >
                             {INVITABLE_ROLES.map((role) => (
                               <option key={role} value={role}>
@@ -762,7 +762,7 @@ export function MemberManagement({
                             ))}
                           </select>
                           {updatingMemberId === member.id && (
-                            <RefreshCw className="pointer-events-none absolute -right-1 -top-1 h-3 w-3 animate-spin text-emerald-600" />
+                            <RefreshCw className="pointer-events-none absolute -right-1 -top-1 h-3 w-3 animate-spin text-blue-600" />
                           )}
                         </label>
                       ) : (
@@ -898,10 +898,10 @@ export function MemberManagement({
       )}
 
       {currentUser && myInvitations.length > 0 && (
-        <section className="overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-2xs dark:border-emerald-900 dark:bg-slate-900">
-          <div className="border-b border-emerald-100 bg-emerald-50/70 px-4 py-4 dark:border-emerald-900 dark:bg-emerald-950/30 sm:px-5">
+        <section className="overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-2xs dark:border-blue-900 dark:bg-slate-900">
+          <div className="border-b border-blue-100 bg-blue-50/70 px-4 py-4 dark:border-blue-900 dark:bg-blue-950/30 sm:px-5">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-300">
                 <CheckCircle2 className="h-4 w-4" />
               </span>
               <div>
@@ -1012,7 +1012,7 @@ export function MemberManagement({
               }}
               placeholder={t('members.emailPlaceholder')}
               required
-              className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-emerald-500"
+              className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-blue-500"
             />
           </div>
 
@@ -1029,7 +1029,7 @@ export function MemberManagement({
               onChange={(event) =>
                 setInviteRole(event.target.value as UserRole)
               }
-              className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 outline-none transition-colors focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-emerald-500"
+              className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 outline-none transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-blue-500"
             >
               {INVITABLE_ROLES.map((role) => (
                 <option key={role} value={role}>
@@ -1062,7 +1062,7 @@ export function MemberManagement({
               type="submit"
               variant="primary"
               loading={isInviting}
-              className="bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600"
+              className="bg-[#1E3A8A] hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600"
             >
               {!isInviting && <UserPlus className="h-4 w-4" />}
               {t('members.sendInvitation')}

@@ -13,13 +13,15 @@ export interface DesktopUpdateStatus {
   message?: string;
 }
 
-export interface KiranaDesktopBridge {
+export interface SmartSelfDesktopBridge {
   isDesktop: boolean;
   platform: string;
   getInfo: () => Promise<{ version: string; platform: string; isPackaged?: boolean }>;
   printReceipt: () => Promise<{ ok: boolean; error?: string }>;
-  listenVoice?: (lang?: string) => Promise<DesktopVoiceResult>;
+  listenVoice?: (lang?: string, hints?: string[]) => Promise<DesktopVoiceResult>;
   stopVoice?: () => Promise<{ ok: boolean }>;
+  openLiveCounterWindow?: () => Promise<{ ok: boolean }>;
+  setAlwaysOnTop?: (enabled: boolean) => Promise<{ ok: boolean }>;
   onShortcut: (callback: (action: string) => void) => () => void;
   checkForUpdates?: () => Promise<{ ok: boolean; reason?: string; error?: string }>;
   getUpdateStatus?: () => Promise<DesktopUpdateStatus>;
@@ -29,17 +31,17 @@ export interface KiranaDesktopBridge {
 
 declare global {
   interface Window {
-    kiranaDesktop?: KiranaDesktopBridge;
+    smartSelfDesktop?: SmartSelfDesktopBridge;
   }
 }
 
 export function isDesktopApp(): boolean {
-  return typeof window !== 'undefined' && Boolean(window.kiranaDesktop?.isDesktop);
+  return typeof window !== 'undefined' && Boolean(window.smartSelfDesktop?.isDesktop);
 }
 
-export function getDesktopBridge(): KiranaDesktopBridge | null {
+export function getDesktopBridge(): SmartSelfDesktopBridge | null {
   if (typeof window === 'undefined') return null;
-  return window.kiranaDesktop ?? null;
+  return window.smartSelfDesktop ?? null;
 }
 
 export async function printPosReceipt(): Promise<{ ok: boolean; error?: string }> {
@@ -52,6 +54,24 @@ export async function printPosReceipt(): Promise<{ ok: boolean; error?: string }
     return { ok: true };
   }
   return { ok: false, error: 'Print unavailable' };
+}
+
+export async function openLiveCounterWindow(): Promise<{ ok: boolean }> {
+  const bridge = getDesktopBridge();
+  if (bridge?.openLiveCounterWindow) {
+    return bridge.openLiveCounterWindow();
+  }
+  return { ok: false };
+}
+
+export async function setDesktopAlwaysOnTop(
+  enabled: boolean
+): Promise<{ ok: boolean }> {
+  const bridge = getDesktopBridge();
+  if (bridge?.setAlwaysOnTop) {
+    return bridge.setAlwaysOnTop(enabled);
+  }
+  return { ok: false };
 }
 
 export interface DesktopSpeechRecognition {
@@ -82,7 +102,9 @@ export interface DesktopSpeechRecognition {
  * process Windows Speech Recognition engine, because Electron's Chromium
  * lacks Google's proprietary cloud Speech-to-Text API key.
  */
-export function createDesktopSpeechRecognition(): DesktopSpeechRecognition | null {
+export function createDesktopSpeechRecognition(
+  hints?: string[]
+): DesktopSpeechRecognition | null {
   const bridge = getDesktopBridge();
   if (!bridge?.listenVoice) return null;
 
@@ -103,7 +125,7 @@ export function createDesktopSpeechRecognition(): DesktopSpeechRecognition | nul
       adapter.onstart?.();
 
       bridge
-        .listenVoice!(adapter.lang)
+        .listenVoice!(adapter.lang, hints)
         .then((res) => {
           if (!active) return;
           active = false;

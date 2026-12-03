@@ -1,4 +1,4 @@
-# KiranaAssist — Final PostgreSQL Verification Report
+﻿# Smart Self — Final PostgreSQL Verification Report
 
 **Date:** 2026-12-02  
 **Scope:** Phase 4.5 (`20261201_phase_4_5_security_remediation.sql`) + full `supabase/schema.sql` and `supabase/migrations/*.sql` (19 files).

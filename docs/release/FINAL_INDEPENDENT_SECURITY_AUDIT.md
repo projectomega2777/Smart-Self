@@ -1,8 +1,8 @@
-# KiranaAssist — Final Independent Security & Production Audit
+﻿# Smart Self — Final Independent Security & Production Audit
 
 **Date of Audit:** November 9, 2026  
 **Auditor:** Senior Android Engineer & Security Release Auditor  
-**Application ID:** `com.kiranaassist.app`  
+**Application ID:** `com.Smart Self.app`  
 **Version:** `1.1.0` (Build `1`)  
 **Release Classification:** `READY WITH MINOR ISSUES` (Conditional on applying production RLS migration for live cloud Supabase deployments)
 
@@ -10,7 +10,7 @@
 
 ## Executive Summary
 
-An independent, evidence-based security and production-readiness audit was performed on the KiranaAssist codebase, Android build infrastructure, database security policies, and financial calculation engines.
+An independent, evidence-based security and production-readiness audit was performed on the Smart Self codebase, Android build infrastructure, database security policies, and financial calculation engines.
 
 All source code, build scripts, native manifests, and packaging pipelines were audited against production release standards. A signed Android App Bundle (`app-release.aab`) was compiled and verified against release keystore signatures.
 
@@ -44,7 +44,7 @@ The scanner subsystem enforces strict separation between:
 ### 1.3 Symbology Test Results
 Automated test suite `tests/android/scanner-accuracy.test.mjs` executed 11 test cases:
 - `EAN-13` (e.g., Tata Salt `8901030382345`): Correctly matched catalog name and pricing; expiry left unverified.
-- `URL QR` (e.g., `https://kiranaassist.app/store/promo`): Correctly classified as web URL; renders "Open in Browser" and "Copy Link" buttons; zero fabricated product fields.
+- `URL QR` (e.g., `https://Smart Self.app/store/promo`): Correctly classified as web URL; renders "Open in Browser" and "Copy Link" buttons; zero fabricated product fields.
 - `Plain Text QR`: Preserves exact raw text; allows manual registration.
 - `UPI QR` (`upi://pay?pa=...`): Extracts payee address and amount; never creates phantom products.
 - `Unknown EAN-13 / EAN-8 / UPC-A`: Produces blank name, 0 prices, blank expiry.
@@ -160,8 +160,8 @@ CREATE POLICY "Store members can delete inventory" ON public.inventory_items
 ## 6. Android Production Verification
 
 ### 6.1 Package Identity & Versioning
-- **Namespace:** `com.kiranaassist.app`
-- **Application ID:** `com.kiranaassist.app`
+- **Namespace:** `com.Smart Self.app`
+- **Application ID:** `com.Smart Self.app`
 - **Version Name:** `1.1.0`
 - **Version Code:** `1`
 - **Min SDK:** `23` (Android 6.0 Marshmallow)
@@ -180,7 +180,7 @@ CREATE POLICY "Store members can delete inventory" ON public.inventory_items
 
 ### 6.3 Release Signing & Bundle Output
 - **Keystore Location:** `android/app/release.keystore`
-- **Key Alias:** `kiranaassist`
+- **Key Alias:** `Smart Self`
 - **Algorithm:** 2048-bit RSA, SHA384withRSA
 - **Validity:** 10,000 days (until March 27, 2054)
 - **Release AAB:** `android/app/build/outputs/bundle/release/app-release.aab`

@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   Truck,
-  ArrowLeft,
   Users,
   FileText,
   Receipt,
@@ -392,63 +391,6 @@ function PurchasesContent() {
 
   return (
     <div className="min-h-screen bg-[#F8FAF9] dark:bg-slate-900 text-[#1E293B] dark:text-white pb-20">
-      {/* Top Header */}
-      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3.5 sticky top-0 z-30 shadow-2xs">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              onClick={() => triggerHaptic(15)}
-              className="w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center justify-center text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white transition-colors shadow-2xs"
-              title="Back to Dashboard"
-            >
-              <ArrowLeft className="w-4 h-4 stroke-[2px]" />
-            </Link>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-100 dark:border-emerald-800/50 text-[#14532D] dark:text-emerald-400 flex items-center justify-center font-bold">
-                  <Truck className="w-4 h-4" />
-                </span>
-                <h1 className="text-base sm:text-lg font-bold text-[#1E293B] dark:text-white tracking-tight">
-                  Purchases Management
-                </h1>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[#64748B] dark:text-slate-400 border border-slate-200 dark:border-slate-700 hidden sm:inline">
-                  {currentStore.branch_name || currentStore.branch_code || 'Main Counter'}
-                </span>
-              </div>
-              <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5">
-                Suppliers, purchase orders, goods receipts, invoices and returns
-              </p>
-            </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex items-center gap-2 flex-wrap">
-            {canManage && (
-              <>
-                <button
-                  type="button"
-                  onClick={handleOpenAddSupplier}
-                  className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[#1E293B] dark:text-slate-200 font-semibold text-xs flex items-center gap-1.5 shadow-2xs transition-colors"
-                >
-                  <Users className="w-3.5 h-3.5 text-[#14532D]" />
-                  <span>+ Supplier</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleOpenAddPo}
-                  className="h-8 px-3.5 rounded-lg bg-[#14532D] hover:bg-[#166534] text-white font-semibold text-xs flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors"
-                >
-                  <Plus className="w-3.5 h-3.5 stroke-[2.5px]" />
-                  <span>New Purchase Order</span>
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
-
       {/* Main Content Area */}
       <main className="max-w-7xl mx-auto p-4 sm:p-6 space-y-4">
         {/* Navigation Tabs */}
@@ -466,7 +408,7 @@ function PurchasesContent() {
                 }}
                 className={`h-9 px-3.5 rounded-lg text-xs font-medium flex items-center gap-2 shrink-0 transition-colors ${
                   isActive
-                    ? 'bg-[#14532D] text-white font-semibold shadow-2xs'
+                    ? 'bg-[#1E3A8A] text-white font-semibold shadow-2xs'
                     : 'text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-700/60'
                 }`}
               >

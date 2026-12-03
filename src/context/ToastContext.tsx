@@ -82,9 +82,9 @@ export class Toast {
 
 const TONE_STYLES = {
   success: {
-    border: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
-    iconBg: 'bg-emerald-100',
-    icon: 'text-emerald-600',
+    border: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
+    iconBg: 'bg-blue-100',
+    icon: 'text-blue-600',
   },
   error: {
     border: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',

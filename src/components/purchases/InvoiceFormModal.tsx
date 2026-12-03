@@ -190,7 +190,7 @@ export function InvoiceFormModal({
         {/* Header */}
         <div className="sticky top-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-5 py-3.5 flex items-center justify-between rounded-t-xl z-10">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-[#14532D] dark:text-emerald-300 border border-emerald-100 dark:border-emerald-800 flex items-center justify-center font-bold">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950 text-[#1E3A8A] dark:text-blue-300 border border-blue-100 dark:border-blue-800 flex items-center justify-center font-bold">
               <Receipt className="w-4 h-4" />
             </div>
             <div>
@@ -233,7 +233,7 @@ export function InvoiceFormModal({
                 setPoId('');
               }}
               required
-              className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] focus:border-[#14532D]"
+              className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] focus:border-[#1E3A8A]"
             >
               <option value="">Select a supplier...</option>
               {suppliers.map((s) => (
@@ -253,7 +253,7 @@ export function InvoiceFormModal({
               <select
                 value={poId}
                 onChange={(e) => handlePoChange(e.target.value)}
-                className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] focus:border-[#14532D]"
+                className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] focus:border-[#1E3A8A]"
               >
                 <option value="">None / Direct Invoice</option>
                 {supplierPos.map((po) => (
@@ -280,7 +280,7 @@ export function InvoiceFormModal({
                 onChange={(e) => setInvoiceNumber(e.target.value)}
                 placeholder="e.g. GST-8849 / INV-001"
                 required
-                className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-mono font-bold text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] focus:border-[#14532D]"
+                className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-mono font-bold text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] focus:border-[#1E3A8A]"
               />
             </div>
 
@@ -293,7 +293,7 @@ export function InvoiceFormModal({
                 value={invoiceDate}
                 onChange={(e) => setInvoiceDate(e.target.value)}
                 required
-                className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] focus:border-[#14532D]"
+                className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] focus:border-[#1E3A8A]"
               />
             </div>
           </div>
@@ -332,7 +332,7 @@ export function InvoiceFormModal({
               type="date"
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
-              className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] focus:border-[#14532D]"
+              className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] focus:border-[#1E3A8A]"
             />
           </div>
 
@@ -354,7 +354,7 @@ export function InvoiceFormModal({
                   value={subtotal || ''}
                   onChange={(e) => setSubtotal(parseFloat(e.target.value) || 0)}
                   placeholder="0.00"
-                  className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#14532D]"
+                  className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A]"
                 />
               </div>
 
@@ -369,7 +369,7 @@ export function InvoiceFormModal({
                   value={taxAmount || ''}
                   onChange={(e) => setTaxAmount(parseFloat(e.target.value) || 0)}
                   placeholder="0.00"
-                  className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#14532D]"
+                  className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A]"
                 />
               </div>
             </div>
@@ -378,7 +378,7 @@ export function InvoiceFormModal({
               <span className="text-xs font-bold text-[#1E293B] dark:text-white">
                 Grand Total Invoice Amount
               </span>
-              <span className="text-base font-bold text-[#14532D] dark:text-emerald-400">
+              <span className="text-base font-bold text-[#1E3A8A] dark:text-blue-400">
                 {formatCurrency(totalAmount)}
               </span>
             </div>
@@ -394,7 +394,7 @@ export function InvoiceFormModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g. 5% cash discount if paid within 7 days"
-              className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] focus:border-[#14532D]"
+              className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] focus:border-[#1E3A8A]"
             />
           </div>
 
@@ -411,7 +411,7 @@ export function InvoiceFormModal({
             <button
               type="submit"
               disabled={submitting}
-              className="h-9 px-4 rounded-lg bg-[#14532D] hover:bg-[#166534] text-xs font-semibold text-white flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors disabled:opacity-50"
+              className="h-9 px-4 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] text-xs font-semibold text-white flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors disabled:opacity-50"
             >
               {submitting ? (
                 <>

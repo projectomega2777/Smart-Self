@@ -1,4 +1,4 @@
-# KiranaAssist — RLS Migration Final Security Review
+﻿# Smart Self — RLS Migration Final Security Review
 
 **Date:** 2026-11-11
 **Review type:** Focused pre-staging security refinement

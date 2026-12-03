@@ -1,6 +1,6 @@
-appId: com.kiranaassist.desktop
-productName: KiranaAssist
-copyright: Copyright © 2026 KiranaAssist
+appId: com.smartself.desktop
+productName: Smart Self
+copyright: Copyright © 2026 Smart Self
 directories:
   output: dist-desktop
 files:
@@ -16,6 +16,11 @@ files:
   - "!node_modules/html5-qrcode/**"
   - "!node_modules/clsx/**"
   - "!node_modules/tailwind-merge/**"
+extraResources:
+  - from: models/sherpa-onnx
+    to: models/sherpa-onnx
+    filter:
+      - "**/*"
 publish:
   provider: github
   owner: projectomega2777
@@ -36,7 +41,7 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: KiranaAssist POS
+  shortcutName: Smart Self POS
 mac:
   target:
     - dmg

@@ -1,4 +1,4 @@
-# KiranaAssist Design System & UI Specifications
+﻿# Smart Self Design System & UI Specifications
 ## Document ID: `DESIGN_SYSTEM.md`
 **Author:** Lead UI/UX Engineer & Frontend Architect  
 **Version:** 2.0.0-production  
@@ -8,7 +8,7 @@
 
 ## 1. Visual Direction & Brand Identity
 
-KiranaAssist is engineered for Indian Kirana store operators and retail enterprise owners. The aesthetic is **clean, confident, and utilitarian**—reminiscent of professional retail-finance platforms like Zerodha, Khatabook, and modern POS dashboards, rather than consumer social media or flashy landing pages.
+Smart Self is engineered for Indian Kirana store operators and retail enterprise owners. The aesthetic is **clean, confident, and utilitarian**—reminiscent of professional retail-finance platforms like Zerodha, Khatabook, and modern POS dashboards, rather than consumer social media or flashy landing pages.
 
 ### Core Visual Principles
 1. **High Contrast First:** Built for visibility under direct sunlight in Indian market storefronts and dim backroom storage.

@@ -78,7 +78,7 @@ export function StockAlerts({ loading, onViewAll }: StockAlertsProps) {
       <div className="flex-1 mt-1">
         {lowStockItems.length === 0 ? (
           <div className="py-8 text-center">
-            <CheckCircle2 className="w-6 h-6 mx-auto text-[#14532D]/70 dark:text-emerald-400/80 mb-1.5 stroke-[1.5px]" />
+            <CheckCircle2 className="w-6 h-6 mx-auto text-[#1E3A8A]/70 dark:text-blue-400/80 mb-1.5 stroke-[1.5px]" />
             <p className="text-xs text-[#64748B] dark:text-slate-400">
               All items are above minimum stock threshold.
             </p>

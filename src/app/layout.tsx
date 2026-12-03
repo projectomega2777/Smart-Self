@@ -8,9 +8,9 @@ import { InventoryProvider } from '@/context/InventoryContext';
 import { ClientShell } from '@/components/ClientShell';
 
 export const metadata: Metadata = {
-  title: 'KiranaAssist - Dual-Interface Smart Kirana Ecosystem',
+  title: 'Smart Self - Dual-Interface Smart Store Ecosystem',
   description:
-    'Production-ready Kirana ecosystem: Mobile Shopkeeper Floor PWA with Expiry OCR & WhatsApp Deals + Web Owner Executive Portal with Financial Risk Analytics & Supplier Purchase Orders.',
+    'Production-ready retail ecosystem: Mobile Shopkeeper Floor PWA with Expiry OCR & WhatsApp Deals + Web Owner Executive Portal with Financial Risk Analytics & Supplier Purchase Orders.',
   manifest: '/manifest.webmanifest',
   icons: {
     icon: '/icons/icon-192.png',
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'KiranaAssist',
+    title: 'Smart Self',
   },
 };
 
@@ -30,14 +30,14 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: 'cover',
-  themeColor: '#14532d',
+  themeColor: '#1e3a8a',
 };
 
 // Inline zero-flash script executed synchronously before DOM paint
 const themeBootstrapScript = `
 (function() {
   try {
-    var stored = localStorage.getItem('kirana_theme_preference');
+    var stored = localStorage.getItem('smart_self_theme_preference');
     var isDark = stored === 'dark' || (stored !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     if (isDark) {
       document.documentElement.classList.add('dark');

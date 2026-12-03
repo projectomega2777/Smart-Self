@@ -13,11 +13,11 @@ import { fromPaise, sumMoney, toPaise } from './currency';
 
 export class InvoicePaymentService {
   private static getInvoiceKey(storeId: string): string {
-    return `kirana_invoices_${storeId}`;
+    return `smart_self_invoices_${storeId}`;
   }
 
   private static getPaymentKey(storeId: string): string {
-    return `kirana_payments_${storeId}`;
+    return `smart_self_payments_${storeId}`;
   }
 
   // ─── Local Storage Helpers ─────────────────────────────────────────────────

@@ -57,9 +57,9 @@ const STATUS_CONFIG: Record<
   },
   credited: {
     label: 'Credited / Refunded',
-    bg: 'bg-emerald-50 dark:bg-emerald-950/40',
-    text: 'text-emerald-700 dark:text-emerald-400',
-    border: 'border-emerald-200 dark:border-emerald-800/60',
+    bg: 'bg-blue-50 dark:bg-blue-950/40',
+    text: 'text-blue-700 dark:text-blue-400',
+    border: 'border-blue-200 dark:border-blue-800/60',
     icon: CheckCircle2,
   },
 };
@@ -139,7 +139,7 @@ export function PurchaseReturnDetailModal({
         {/* Header */}
         <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-5 py-3.5 flex items-center justify-between rounded-t-xl shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-[#14532D] dark:text-emerald-400 border border-emerald-100 dark:border-emerald-800/60 flex items-center justify-center font-bold">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-[#1E3A8A] dark:text-blue-400 border border-blue-100 dark:border-blue-800/60 flex items-center justify-center font-bold">
               <RotateCcw className="w-4 h-4" />
             </div>
             <div>
@@ -265,7 +265,7 @@ export function PurchaseReturnDetailModal({
             <span className="text-xs font-bold text-[#1E293B] dark:text-white">
               Total Return Credit Claim
             </span>
-            <span className="text-base font-bold text-[#14532D] dark:text-emerald-400">
+            <span className="text-base font-bold text-[#1E3A8A] dark:text-blue-400">
               {formatCurrency(Number(returnRecord.total_amount))}
             </span>
           </div>
@@ -342,7 +342,7 @@ export function PurchaseReturnDetailModal({
                 type="button"
                 onClick={() => handleStatusTransition('credited')}
                 disabled={updatingStatus}
-                className="h-8 px-3.5 rounded-lg bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-xs font-semibold text-white flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors"
+                className="h-8 px-3.5 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600 text-xs font-semibold text-white flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>Mark Credited / Settled</span>

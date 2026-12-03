@@ -1,4 +1,4 @@
-# KiranaAssist — Known Limitations
+﻿# Smart Self — Known Limitations
 
 **Date:** 2026-12-02
 

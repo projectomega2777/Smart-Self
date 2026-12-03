@@ -1,8 +1,8 @@
-# KiranaAssist Security & Reliability Review
+﻿# Smart Self Security & Reliability Review
 
 ## 1. Executive Summary
 
-KiranaAssist is designed as a hybrid edge-first retail management application for Indian Kirana store owners. Because Kirana store owners operate with fluctuating connectivity, handling financial records, customer WhatsApp communications, and inventory valuation, the application must adhere to strict enterprise security standards.
+Smart Self is designed as a hybrid edge-first retail management application for Indian Kirana store owners. Because Kirana store owners operate with fluctuating connectivity, handling financial records, customer WhatsApp communications, and inventory valuation, the application must adhere to strict enterprise security standards.
 
 This security and reliability review evaluates:
 1. Client bundle and APK secret leakage.
@@ -104,7 +104,7 @@ Kirana owners often make rapid stock increments/decrements while internet is dis
 | `android.permission.POST_NOTIFICATIONS` | Dangerous (Runtime) | Required on Android 13+ (API 33+) to notify owner of critical expiry (<7 days). |
 
 ### Zero Privileged Permission Guarantees
-KiranaAssist intentionally does **NOT** request:
+Smart Self intentionally does **NOT** request:
 - ❌ `READ_CONTACTS` / `WRITE_CONTACTS` (WhatsApp is launched via URI deep links `https://wa.me/` rather than reading address book).
 - ❌ `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION` (Zero location tracking).
 - ❌ `RECORD_AUDIO` (Audio recording is never initiated).
@@ -128,4 +128,4 @@ KiranaAssist intentionally does **NOT** request:
      cleartext: false,
    }
    ```
-   Local WebView files load under `https://localhost` or `https://kiranaassist.app` ensuring standard secure origin features (Web Crypto, Service Workers, indexedDB) function without degradation.
+   Local WebView files load under `https://localhost` or `https://Smart Self.app` ensuring standard secure origin features (Web Crypto, Service Workers, indexedDB) function without degradation.

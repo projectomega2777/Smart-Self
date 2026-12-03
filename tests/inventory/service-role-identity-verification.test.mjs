@@ -1,7 +1,7 @@
-/**
+﻿/**
  * service-role-identity-verification.test.mjs
  *
- * KiranaAssist — Phase 4.4.1.2 Workstream C Verification Suite
+ * Smart Self — Phase 4.4.1.2 Workstream C Verification Suite
  *
  * Independent verification of execution context and service-role identity verification:
  * 1. Ordinary Authenticated User Context:

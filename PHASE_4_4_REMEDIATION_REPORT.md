@@ -1,16 +1,16 @@
-# KiranaAssist — Phase 4.4 Security Remediation Report
+﻿# Smart Self — Phase 4.4 Security Remediation Report
 
 **Date:** 2026-11-24  
 **Author:** Principal Backend Engineer, PostgreSQL/Supabase Security Specialist, and Adversarial Test Engineer  
 **Status:** Completed & Independently Verified  
-**Target Repository:** KiranaAssist  
+**Target Repository:** Smart Self  
 **Additive Migration:** `supabase/migrations/20261124_phase_4_4_security_hardening.sql`  
 
 ---
 
 ## Executive Summary
 
-Phase 4.4 addresses all seven findings identified during the Phase 4.3 security review. This remediation phase hardens the core transactional engine of KiranaAssist, replacing weak cryptographic assumptions with RFC 2104 compliant HMAC-SHA256 constructions, enforcing strict audit integrity for manager pricing overrides, guaranteeing durable offline queue resilience, establishing explicit separation between table-level RLS and SECURITY DEFINER RPC privileges, providing audited atomic sale cancellation with compensating inventory ledger movements, and instituting authoritative server-side conversion factor derivations.
+Phase 4.4 addresses all seven findings identified during the Phase 4.3 security review. This remediation phase hardens the core transactional engine of Smart Self, replacing weak cryptographic assumptions with RFC 2104 compliant HMAC-SHA256 constructions, enforcing strict audit integrity for manager pricing overrides, guaranteeing durable offline queue resilience, establishing explicit separation between table-level RLS and SECURITY DEFINER RPC privileges, providing audited atomic sale cancellation with compensating inventory ledger movements, and instituting authoritative server-side conversion factor derivations.
 
 All changes were implemented via a zero-regression, non-destructive additive migration (`20261124_phase_4_4_security_hardening.sql`), targeted TypeScript service and queue updates, and a dedicated adversarial verification test suite (`tests/inventory/phase4.4-security-remediation.test.mjs`) containing 24 comprehensive sub-tests.
 

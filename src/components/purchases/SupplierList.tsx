@@ -93,7 +93,7 @@ export function SupplierList({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search suppliers by name, phone, category..."
-              className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-[#1E293B] dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#14532D]/20 focus:border-[#14532D] transition-colors"
+              className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-[#1E293B] dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A] transition-colors"
           />
         </div>
 
@@ -112,7 +112,7 @@ export function SupplierList({
               }`}
             >
               {showInactive ? (
-                <ToggleRight className="w-4 h-4 text-[#14532D]" />
+                <ToggleRight className="w-4 h-4 text-[#1E3A8A]" />
               ) : (
                 <ToggleLeft className="w-4 h-4" />
               )}
@@ -127,7 +127,7 @@ export function SupplierList({
                 triggerHaptic(15);
                 onAdd();
               }}
-              className="h-9 px-3.5 rounded-lg bg-[#14532D] hover:bg-[#166534] text-white font-semibold text-xs flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors"
+              className="h-9 px-3.5 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] text-white font-semibold text-xs flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.5px]" />
               <span>Add Supplier</span>
@@ -166,7 +166,7 @@ export function SupplierList({
                 triggerHaptic(15);
                 onAdd();
               }}
-              className="h-9 px-4 rounded-lg bg-[#14532D] hover:bg-[#166534] text-white font-semibold text-xs shadow-2xs active:scale-[0.98] transition-colors"
+              className="h-9 px-4 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] text-white font-semibold text-xs shadow-2xs active:scale-[0.98] transition-colors"
             >
               <Plus className="w-3.5 h-3.5 inline mr-1.5 stroke-[2.5px]" />
               Add Your First Supplier
@@ -190,7 +190,7 @@ export function SupplierList({
                 <div
                   className={`w-10 h-10 rounded-lg flex items-center justify-center text-sm font-bold shrink-0 ${
                     supplier.is_active
-                      ? 'bg-emerald-50 dark:bg-emerald-950 text-[#14532D] dark:text-emerald-300 border border-emerald-100 dark:border-emerald-800'
+                      ? 'bg-blue-50 dark:bg-blue-950 text-[#1E3A8A] dark:text-blue-300 border border-blue-100 dark:border-blue-800'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700'
                   }`}
                 >

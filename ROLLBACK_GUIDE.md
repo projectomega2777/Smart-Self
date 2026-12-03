@@ -1,4 +1,4 @@
-# KiranaAssist — Database Rollback Guide
+﻿# Smart Self — Database Rollback Guide
 
 **Target:** Safe rollback of `supabase/migrations/20261201_phase_4_5_security_remediation.sql` (Phase 4.5).
 

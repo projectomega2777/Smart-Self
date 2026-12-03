@@ -1,4 +1,4 @@
-# KiranaAssist — Independent Performance & Bundle Audit
+﻿# Smart Self — Independent Performance & Bundle Audit
 
 **Audit Date:** November 22, 2026  
 **Auditor:** Independent Codebase Optimization Specialist & Performance Architect  

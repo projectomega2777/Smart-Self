@@ -49,7 +49,7 @@ export function PwaInstallPrompt() {
         if ('caches' in window) {
           caches.keys().then((names) => {
             for (const name of names) {
-              if (name.startsWith('kirana-')) {
+              if (name.startsWith('smartself-')) {
                 caches.delete(name);
               }
             }
@@ -72,7 +72,7 @@ export function PwaInstallPrompt() {
     triggerHaptic(30);
     if (!deferredPrompt) {
       toast.info(
-        'To install KiranaAssist: Open your browser menu (⋮) and tap "Install App" or "Add to Home Screen".'
+        'To install Smart Self: Open your browser menu (⋮) and tap "Install App" or "Add to Home Screen".'
       );
       return;
     }
@@ -88,16 +88,16 @@ export function PwaInstallPrompt() {
   if (isStandalone || !showPrompt) return null;
 
   return (
-    <div className="bg-emerald-900 text-white rounded-2xl p-3 shadow-lg border border-emerald-700 flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top duration-300">
+    <div className="bg-blue-900 text-white rounded-2xl p-3 shadow-lg border border-blue-700 flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top duration-300">
       <div className="flex items-center gap-2.5 min-w-0">
-        <div className="w-9 h-9 rounded-xl bg-emerald-500 text-emerald-950 flex items-center justify-center shrink-0">
+        <div className="w-9 h-9 rounded-xl bg-blue-500 text-blue-950 flex items-center justify-center shrink-0">
           <Smartphone className="w-5 h-5 stroke-[2.4px]" />
         </div>
         <div className="min-w-0">
           <div className="text-xs font-black tracking-tight truncate">
-            Install KiranaAssist App
+            Install Smart Self App
           </div>
-          <div className="text-[10px] text-emerald-200 flex items-center gap-1">
+          <div className="text-[10px] text-blue-200 flex items-center gap-1">
             <WifiOff className="w-3 h-3 inline" />
             Works 100% Offline on Phone
           </div>
@@ -108,7 +108,7 @@ export function PwaInstallPrompt() {
         <button
           type="button"
           onClick={handleInstall}
-          className="min-h-[40px] px-3 bg-white text-emerald-950 hover:bg-emerald-100 font-black text-xs rounded-xl shadow-md flex items-center gap-1 active:scale-95 transition-transform"
+          className="min-h-[40px] px-3 bg-white text-blue-950 hover:bg-blue-100 font-black text-xs rounded-xl shadow-md flex items-center gap-1 active:scale-95 transition-transform"
         >
           <Download className="w-3.5 h-3.5 stroke-[2.8px]" />
           <span>Install</span>
@@ -116,7 +116,7 @@ export function PwaInstallPrompt() {
         <button
           type="button"
           onClick={() => setShowPrompt(false)}
-          className="w-9 h-9 rounded-xl hover:bg-white/10 flex items-center justify-center text-emerald-300"
+          className="w-9 h-9 rounded-xl hover:bg-white/10 flex items-center justify-center text-blue-300"
           aria-label="Dismiss prompt"
         >
           <X className="w-4 h-4" />

@@ -1,4 +1,4 @@
-# KiranaAssist — Phase 4.4 Security Test Report
+﻿# Smart Self — Phase 4.4 Security Test Report
 
 **Date:** 2026-11-24  
 **Author:** Principal Backend Engineer, PostgreSQL/Supabase Security Specialist, and Adversarial Test Engineer  

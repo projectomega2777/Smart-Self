@@ -212,7 +212,7 @@ export function MasterInventoryGrid({
     link.setAttribute('href', encodedUri);
     link.setAttribute(
       'download',
-      `kirana_inventory_${new Date().toISOString().slice(0, 10)}.csv`
+      `smartself_inventory_${new Date().toISOString().slice(0, 10)}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -244,7 +244,7 @@ export function MasterInventoryGrid({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search products by name, SKU, barcode, batch..."
             aria-label="Search master inventory"
-            className="w-full h-10 pl-10 pr-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-[#1E293B] dark:text-white placeholder:text-[#64748B] dark:placeholder:text-slate-400 outline-none focus:border-[#14532D] dark:focus:border-emerald-500 transition-colors"
+            className="w-full h-10 pl-10 pr-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-[#1E293B] dark:text-white placeholder:text-[#64748B] dark:placeholder:text-slate-400 outline-none focus:border-[#1E3A8A] dark:focus:border-blue-500 transition-colors"
           />
           {search && (
             <button
@@ -265,7 +265,7 @@ export function MasterInventoryGrid({
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
             aria-label={t('portal.categoryFilter')}
-            className="h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-[#1E293B] dark:text-slate-200 outline-none focus:border-[#14532D] dark:focus:border-emerald-500 cursor-pointer"
+            className="h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-[#1E293B] dark:text-slate-200 outline-none focus:border-[#1E3A8A] dark:focus:border-blue-500 cursor-pointer"
           >
             {CATEGORIES.map((cat) => (
               <option key={cat} value={cat}>
@@ -281,7 +281,7 @@ export function MasterInventoryGrid({
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as StockStatusFilter)}
             aria-label="Stock status filter"
-            className="h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-[#1E293B] dark:text-slate-200 outline-none focus:border-[#14532D] dark:focus:border-emerald-500 cursor-pointer"
+            className="h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-[#1E293B] dark:text-slate-200 outline-none focus:border-[#1E3A8A] dark:focus:border-blue-500 cursor-pointer"
           >
             <option value="all">All Statuses</option>
             <option value="in-stock">In Stock (Healthy)</option>
@@ -297,7 +297,7 @@ export function MasterInventoryGrid({
             className="h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium text-[#1E293B] dark:text-slate-200 flex items-center gap-1.5 shrink-0 transition-colors"
             title="Scan product barcode"
           >
-            <QrCode className="w-3.5 h-3.5 text-[#14532D] dark:text-emerald-400" />
+            <QrCode className="w-3.5 h-3.5 text-[#1E3A8A] dark:text-blue-400" />
             <span className="hidden sm:inline">Scan</span>
           </Link>
 
@@ -308,7 +308,7 @@ export function MasterInventoryGrid({
             className="h-10 px-3.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium text-[#1E293B] dark:text-slate-200 flex items-center gap-1.5 shrink-0 transition-colors shadow-2xs"
             title="Export filtered table as CSV"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-[#14532D] dark:text-emerald-400" />
+            <FileSpreadsheet className="w-3.5 h-3.5 text-[#1E3A8A] dark:text-blue-400" />
             <span>Export CSV</span>
           </button>
         </div>
@@ -338,7 +338,7 @@ export function MasterInventoryGrid({
           <button
             type="button"
             onClick={handleResetFilters}
-            className="text-xs text-[#14532D] dark:text-emerald-400 font-semibold hover:underline"
+            className="text-xs text-[#1E3A8A] dark:text-blue-400 font-semibold hover:underline"
           >
             Reset Filters
           </button>
@@ -456,7 +456,7 @@ export function MasterInventoryGrid({
                       <button
                         type="button"
                         onClick={onOpenAddModal}
-                        className="h-8 px-3.5 rounded-lg bg-[#14532D] hover:bg-[#166534] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shadow-2xs"
+                        className="h-8 px-3.5 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shadow-2xs"
                       >
                         <Plus className="w-3.5 h-3.5 stroke-[2.5px]" />
                         <span>Add Stock Item</span>
@@ -493,8 +493,8 @@ export function MasterInventoryGrid({
                     <td className="py-3 px-3.5">
                       <div className="flex items-center gap-2.5">
                         {/* Thumbnail / Category Icon */}
-                        <div className="w-9 h-9 rounded-lg bg-[#F8FAF9] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-[#14532D] dark:text-emerald-400 shrink-0 font-bold text-xs">
-                          <Package className="w-4 h-4 stroke-[1.8px] text-[#14532D] dark:text-emerald-400" />
+                        <div className="w-9 h-9 rounded-lg bg-[#F8FAF9] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-[#1E3A8A] dark:text-blue-400 shrink-0 font-bold text-xs">
+                          <Package className="w-4 h-4 stroke-[1.8px] text-[#1E3A8A] dark:text-blue-400" />
                         </div>
 
                         <div className="min-w-0">
@@ -504,7 +504,7 @@ export function MasterInventoryGrid({
                               triggerHaptic(15);
                               setSelectedDetailItem(item);
                             }}
-                            className="font-semibold text-xs text-[#1E293B] dark:text-slate-100 hover:text-[#14532D] dark:hover:text-emerald-400 text-left truncate block max-w-[200px] sm:max-w-[260px] transition-colors"
+                            className="font-semibold text-xs text-[#1E293B] dark:text-slate-100 hover:text-[#1E3A8A] dark:hover:text-blue-400 text-left truncate block max-w-[200px] sm:max-w-[260px] transition-colors"
                             title={`View details for ${item.name}`}
                           >
                             {item.name}
@@ -564,7 +564,7 @@ export function MasterInventoryGrid({
                             onAdjustStock(item.id, 1);
                           }}
                           aria-label={`Increase stock: ${item.name}`}
-                          className="h-7 w-7 rounded-md bg-[#14532D] hover:bg-[#166534] text-white font-bold flex items-center justify-center shadow-2xs active:scale-95 transition-all"
+                          className="h-7 w-7 rounded-md bg-[#1E3A8A] hover:bg-[#1D4ED8] text-white font-bold flex items-center justify-center shadow-2xs active:scale-95 transition-all"
                         >
                           +
                         </button>
@@ -587,7 +587,7 @@ export function MasterInventoryGrid({
                           <span>Low Stock</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200">
                           <CheckCircle2 className="w-3 h-3" />
                           <span>In Stock</span>
                         </span>
@@ -602,7 +602,7 @@ export function MasterInventoryGrid({
                       <div className="text-[10px] text-[#64748B] flex items-center gap-1.5">
                         <span>Cost: {formatCurrency(item.cost_price)}</span>
                         {marginPercent > 0 && (
-                          <span className="font-semibold text-emerald-700">
+                          <span className="font-semibold text-blue-700">
                             (+{marginPercent}%)
                           </span>
                         )}
@@ -702,8 +702,8 @@ export function MasterInventoryGrid({
           Showing <strong>{processedItems.length}</strong> of{' '}
           <strong>{items.length}</strong> items
         </span>
-        <span className="inline-flex items-center gap-1.5 text-emerald-700 font-medium">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+        <span className="inline-flex items-center gap-1.5 text-blue-700 font-medium">
+          <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
           Real-time sync active
         </span>
       </div>

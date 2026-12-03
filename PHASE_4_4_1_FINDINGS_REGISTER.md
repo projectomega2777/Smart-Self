@@ -1,4 +1,4 @@
-# KiranaAssist — Phase 4.4.1 / 4.4.1.2 / 4.4.1.3 Security Findings Register
+﻿# Smart Self — Phase 4.4.1 / 4.4.1.2 / 4.4.1.3 Security Findings Register
 
 **Reconciled Date:** 2026-11-25  
 **Current Branch:** `phase-4.4.1.3-security-fixes`  

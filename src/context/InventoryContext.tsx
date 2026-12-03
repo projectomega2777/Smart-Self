@@ -148,7 +148,7 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
     const handleResume = () => handleAutoSync();
     const handleFocus = () => handleAutoSync();
 
-    window.addEventListener('kirana-app-resume', handleResume);
+    window.addEventListener('smartself-app-resume', handleResume);
     window.addEventListener('focus', handleFocus);
     const unsubNetwork = onNetworkChange((state) => {
       if (state.connected) {
@@ -160,7 +160,7 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
       unsubQueue();
       unsubCloud();
       unsubNetwork();
-      window.removeEventListener('kirana-app-resume', handleResume);
+      window.removeEventListener('smartself-app-resume', handleResume);
       window.removeEventListener('focus', handleFocus);
     };
   }, [currentStore.id, refreshItems, syncNow]);

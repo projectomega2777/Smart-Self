@@ -1,7 +1,7 @@
-/**
+﻿/**
  * rls-private-schema-compatibility.test.mjs
  *
- * KiranaAssist — Phase 5 Blocker C Verification
+ * Smart Self — Phase 5 Blocker C Verification
  * Proves that revoking USAGE ON SCHEMA private from PUBLIC, anon, and authenticated
  * blocks direct client invocation of private.* helpers while preserving full
  * authenticated user access to authorized store data through RLS policies.

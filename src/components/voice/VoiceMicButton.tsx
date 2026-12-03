@@ -4,6 +4,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Loader2, Mic, RotateCcw, X, AlertTriangle } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { createDesktopSpeechRecognition, isDesktopApp } from '@/lib/desktop-bridge';
+import {
+  createAndroidSpeechRecognition,
+  getPlatform,
+  isNativePlatform,
+} from '@/lib/capacitor-bridge';
 
 /**
  * VoiceMicButton — an optional, self-contained speech-to-text action that can
@@ -81,6 +86,11 @@ type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
 
 function getRecognitionCtor(): SpeechRecognitionCtor | null {
   if (typeof window === 'undefined') return null;
+  if (isNativePlatform() && getPlatform() === 'android') {
+    return function AndroidSpeechAdapter() {
+      return createAndroidSpeechRecognition();
+    } as unknown as SpeechRecognitionCtor;
+  }
   if (isDesktopApp()) {
     return function DesktopSpeechAdapter() {
       return createDesktopSpeechRecognition();
@@ -316,11 +326,11 @@ export function VoiceMicButton({
 
   const triggerClass = [
     'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40',
     'disabled:cursor-not-allowed disabled:opacity-50',
     isBusy
-      ? 'border-emerald-400 bg-emerald-100 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-      : 'border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:border-emerald-300 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:border-emerald-700 dark:hover:bg-emerald-900/60',
+      ? 'border-orange-400 bg-orange-100 text-orange-700 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-300'
+      : 'border-orange-200 bg-orange-50/80 text-orange-600 hover:border-orange-300 hover:bg-orange-100 dark:border-orange-800 dark:bg-orange-950/50 dark:text-orange-300 dark:hover:border-orange-700 dark:hover:bg-orange-900/60',
     className ?? '',
   ]
     .filter(Boolean)
@@ -416,7 +426,7 @@ export function VoiceMicButton({
             <button
               type="button"
               onClick={handleApply}
-              className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-700 px-3 py-2 text-[11px] font-semibold text-white hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-700"
+              className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-blue-700 px-3 py-2 text-[11px] font-semibold text-white hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-700"
             >
               <Check className="h-3 w-3" aria-hidden="true" />
               {t('voice.useThis')}

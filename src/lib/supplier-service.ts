@@ -11,7 +11,7 @@ import { Supplier } from './types';
 import { createUuid } from './uuid';
 import { mutationQueue } from './mutation-queue';
 
-const STORAGE_KEY = 'kirana_assist_suppliers';
+const STORAGE_KEY = 'smart_self_suppliers';
 const isClient = typeof window !== 'undefined';
 
 /** Fields sent to Supabase (excludes joined/local-only fields). */

@@ -50,9 +50,9 @@ const STATUS_CONFIG: Record<
   },
   credited: {
     label: 'Credited',
-    bg: 'bg-emerald-50 dark:bg-emerald-950/40',
-    text: 'text-emerald-700 dark:text-emerald-400',
-    border: 'border-emerald-200 dark:border-emerald-800/60',
+    bg: 'bg-blue-50 dark:bg-blue-950/40',
+    text: 'text-blue-700 dark:text-blue-400',
+    border: 'border-blue-200 dark:border-blue-800/60',
     icon: CheckCircle2,
   },
 };
@@ -169,7 +169,7 @@ export function PurchaseReturnList({
           <span className="text-[11px] font-medium text-[#64748B] dark:text-slate-400 block">
             Credited / Settled
           </span>
-          <span className="text-xl font-bold text-emerald-700 dark:text-emerald-400 mt-1 block">
+          <span className="text-xl font-bold text-blue-700 dark:text-blue-400 mt-1 block">
             ₹{creditedValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </span>
           <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 block">
@@ -188,7 +188,7 @@ export function PurchaseReturnList({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by return #, product, vendor..."
-            className="w-full h-9 pl-9 pr-3 bg-[#F8FAF9] dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] dark:focus:ring-emerald-600 focus:border-[#14532D] dark:focus:border-emerald-600 transition-colors"
+            className="w-full h-9 pl-9 pr-3 bg-[#F8FAF9] dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] dark:focus:ring-blue-600 focus:border-[#1E3A8A] dark:focus:border-blue-600 transition-colors"
           />
         </div>
 
@@ -197,7 +197,7 @@ export function PurchaseReturnList({
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-9 px-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] dark:focus:ring-emerald-600"
+            className="h-9 px-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] dark:focus:ring-blue-600"
           >
             <option value="all">All Statuses</option>
             <option value="pending">Pending</option>
@@ -208,7 +208,7 @@ export function PurchaseReturnList({
           <select
             value={supplierFilter}
             onChange={(e) => setSupplierFilter(e.target.value)}
-            className="h-9 px-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] dark:focus:ring-emerald-600 max-w-[150px] truncate"
+            className="h-9 px-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] dark:focus:ring-blue-600 max-w-[150px] truncate"
           >
             <option value="all">All Suppliers</option>
             {suppliers.map((s) => (
@@ -225,7 +225,7 @@ export function PurchaseReturnList({
                 triggerHaptic(15);
                 onAdd();
               }}
-              className="h-9 px-3 rounded-lg bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors shrink-0"
+              className="h-9 px-3 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600 text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Record Return</span>
@@ -237,7 +237,7 @@ export function PurchaseReturnList({
       {/* Return List Content */}
       {loading ? (
         <div className="p-8 text-center bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xs">
-          <div className="w-6 h-6 border-2 border-[#14532D] dark:border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+          <div className="w-6 h-6 border-2 border-[#1E3A8A] dark:border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
           <p className="text-xs text-[#64748B] dark:text-slate-400">Loading returns...</p>
         </div>
       ) : filteredReturns.length === 0 ? (
@@ -257,7 +257,7 @@ export function PurchaseReturnList({
             <button
               type="button"
               onClick={onAdd}
-              className="h-8 px-3.5 rounded-lg bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-colors"
+              className="h-8 px-3.5 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Record First Return</span>
@@ -286,7 +286,7 @@ export function PurchaseReturnList({
                   }}
                   className="flex items-start gap-3 text-left min-w-0 flex-1 w-full sm:w-auto"
                 >
-                  <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-[#14532D] dark:text-emerald-400 border border-emerald-100 dark:border-emerald-800/60 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0 font-bold">
+                  <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-[#1E3A8A] dark:text-blue-400 border border-blue-100 dark:border-blue-800/60 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0 font-bold">
                     <RotateCcw className="w-4 h-4" />
                   </div>
 
@@ -338,7 +338,7 @@ export function PurchaseReturnList({
                 <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-700/60">
                   <div className="text-left sm:text-right">
                     <div className="text-xs text-[#64748B] dark:text-slate-400">Claim Value</div>
-                    <div className="text-sm font-bold text-[#14532D] dark:text-emerald-400">
+                    <div className="text-sm font-bold text-[#1E3A8A] dark:text-blue-400">
                       ₹{Number(r.total_amount).toLocaleString('en-IN', {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,

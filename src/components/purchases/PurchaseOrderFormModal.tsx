@@ -302,7 +302,7 @@ export function PurchaseOrderFormModal({
         {/* Header */}
         <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-5 py-3.5 flex items-center justify-between rounded-t-xl shrink-0">
           <div className="flex items-center gap-2">
-            <span className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-[#14532D] dark:text-emerald-300 border border-emerald-100 dark:border-emerald-800 flex items-center justify-center font-bold">
+            <span className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950 text-[#1E3A8A] dark:text-blue-300 border border-blue-100 dark:border-blue-800 flex items-center justify-center font-bold">
               <Package className="w-4 h-4" />
             </span>
             <div>
@@ -348,7 +348,7 @@ export function PurchaseOrderFormModal({
                 <select
                   value={supplierId}
                   onChange={(e) => setSupplierId(e.target.value)}
-                  className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-[#1E293B] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#14532D]/20 focus:border-[#14532D] transition-colors"
+                  className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-[#1E293B] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A] transition-colors"
                   required
                 >
                   <option value="">Select a supplier...</option>
@@ -370,7 +370,7 @@ export function PurchaseOrderFormModal({
                 type="text"
                 value={poNumber}
                 onChange={(e) => setPoNumber(e.target.value)}
-                className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-medium text-[#1E293B] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#14532D]/20 focus:border-[#14532D] transition-colors"
+                className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-medium text-[#1E293B] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A] transition-colors"
                 required
               />
             </div>
@@ -384,7 +384,7 @@ export function PurchaseOrderFormModal({
                 type="date"
                 value={expectedDate}
                 onChange={(e) => setExpectedDate(e.target.value)}
-                className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-[#1E293B] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#14532D]/20 focus:border-[#14532D] transition-colors"
+                className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-[#1E293B] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A] transition-colors"
               />
             </div>
           </div>
@@ -418,7 +418,7 @@ export function PurchaseOrderFormModal({
                   onClick={handleAddManualItem}
                   className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold text-[#1E293B] dark:text-slate-200 flex items-center gap-1 shadow-2xs transition-colors shrink-0"
                 >
-                  <Plus className="w-3.5 h-3.5 text-[#14532D] dark:text-emerald-400" />
+                  <Plus className="w-3.5 h-3.5 text-[#1E3A8A] dark:text-blue-400" />
                   <span>Custom Item</span>
                 </button>
               </div>
@@ -464,7 +464,7 @@ export function PurchaseOrderFormModal({
                                 handleItemChange(idx, 'product_name', e.target.value)
                               }
                               placeholder="Product name / SKU"
-                              className="w-full h-8 px-2 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-[#1E293B] dark:text-slate-200 focus:outline-none focus:border-[#14532D]"
+                              className="w-full h-8 px-2 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-[#1E293B] dark:text-slate-200 focus:outline-none focus:border-[#1E3A8A]"
                               required
                             />
                           </td>
@@ -481,7 +481,7 @@ export function PurchaseOrderFormModal({
                                   parseFloat(e.target.value) || 0
                                 )
                               }
-                              className="w-16 h-8 px-1.5 text-center rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-[#1E293B] dark:text-slate-200 focus:outline-none focus:border-[#14532D]"
+                              className="w-16 h-8 px-1.5 text-center rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-[#1E293B] dark:text-slate-200 focus:outline-none focus:border-[#1E3A8A]"
                               required
                             />
                           </td>
@@ -513,7 +513,7 @@ export function PurchaseOrderFormModal({
                                   parseFloat(e.target.value) || 0
                                 )
                               }
-                              className="w-20 h-8 px-1.5 text-right rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-[#1E293B] dark:text-slate-200 focus:outline-none focus:border-[#14532D]"
+                              className="w-20 h-8 px-1.5 text-right rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-[#1E293B] dark:text-slate-200 focus:outline-none focus:border-[#1E3A8A]"
                             />
                           </td>
                           <td className="py-2 px-2 text-right">
@@ -529,7 +529,7 @@ export function PurchaseOrderFormModal({
                                   parseFloat(e.target.value) || 0
                                 )
                               }
-                              className="w-16 h-8 px-1.5 text-right rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-[#1E293B] dark:text-slate-200 focus:outline-none focus:border-[#14532D]"
+                              className="w-16 h-8 px-1.5 text-right rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-[#1E293B] dark:text-slate-200 focus:outline-none focus:border-[#1E3A8A]"
                             />
                           </td>
                           <td className="py-2 px-3 text-right font-mono font-bold text-[#1E293B] dark:text-white">
@@ -565,7 +565,7 @@ export function PurchaseOrderFormModal({
                 onChange={(e) => setDeliveryNotes(e.target.value)}
                 placeholder="e.g. Call before delivery, unload at rear entrance..."
                 rows={3}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-[#1E293B] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#14532D]/20 focus:border-[#14532D] resize-none"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-[#1E293B] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A] resize-none"
               />
             </div>
 
@@ -607,7 +607,7 @@ export function PurchaseOrderFormModal({
 
               <div className="flex justify-between items-center pt-2 border-t border-slate-200 dark:border-slate-700 font-bold text-sm text-[#1E293B] dark:text-white">
                 <span>Total Estimated Cost:</span>
-                <span className="text-[#14532D] dark:text-emerald-400 font-mono text-base">
+                <span className="text-[#1E3A8A] dark:text-blue-400 font-mono text-base">
                   {formatCurrency(grandTotal)}
                 </span>
               </div>
@@ -640,7 +640,7 @@ export function PurchaseOrderFormModal({
               type="button"
               disabled={saving}
               onClick={() => handleSubmit('submitted')}
-              className="h-9 px-4.5 rounded-lg bg-[#14532D] hover:bg-[#166534] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors disabled:opacity-50"
+              className="h-9 px-4.5 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors disabled:opacity-50"
             >
               {saving ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />

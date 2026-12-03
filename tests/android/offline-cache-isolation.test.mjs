@@ -1,4 +1,4 @@
-/**
+﻿/**
  * offline-cache-isolation.test.mjs
  *
  * Verifies Phase 4.5 application & offline security remediations:
@@ -40,21 +40,21 @@ test('OFFLINE SECURITY: StorageService.clearSessionCaches clears tenant caches b
   const store = installMockWindow();
   const { StorageService } = await import('../../src/lib/storage.ts');
 
-  store.set('kirana_assist_items', JSON.stringify([{ id: 'item-1' }]));
-  store.set('kirana_assist_sales', JSON.stringify([{ id: 'sale-1' }]));
-  store.set('kirana_assist_stores', JSON.stringify([{ id: 'store-1' }]));
-  store.set('kirana_assist_current_store_id', 'store-1');
-  store.set('kirana_assist_offline_ticket', JSON.stringify({ ticket_nonce: 'tkt_123' }));
-  store.set('kirana_assist_device_id', 'dev_stable_123');
+  store.set('smart_self_items', JSON.stringify([{ id: 'item-1' }]));
+  store.set('smart_self_sales', JSON.stringify([{ id: 'sale-1' }]));
+  store.set('smart_self_stores', JSON.stringify([{ id: 'store-1' }]));
+  store.set('smart_self_current_store_id', 'store-1');
+  store.set('smart_self_offline_ticket', JSON.stringify({ ticket_nonce: 'tkt_123' }));
+  store.set('smart_self_device_id', 'dev_stable_123');
 
   StorageService.clearSessionCaches();
 
-  assert.equal(store.has('kirana_assist_items'), false);
-  assert.equal(store.has('kirana_assist_sales'), false);
-  assert.equal(store.has('kirana_assist_stores'), false);
-  assert.equal(store.has('kirana_assist_current_store_id'), false);
-  assert.equal(store.has('kirana_assist_offline_ticket'), false);
-  assert.equal(store.get('kirana_assist_device_id'), 'dev_stable_123');
+  assert.equal(store.has('smart_self_items'), false);
+  assert.equal(store.has('smart_self_sales'), false);
+  assert.equal(store.has('smart_self_stores'), false);
+  assert.equal(store.has('smart_self_current_store_id'), false);
+  assert.equal(store.has('smart_self_offline_ticket'), false);
+  assert.equal(store.get('smart_self_device_id'), 'dev_stable_123');
 });
 
 test('OFFLINE SECURITY: MutationQueue binds userId/storeId and clearQueue empties persisted mutations', async () => {
@@ -69,14 +69,14 @@ test('OFFLINE SECURITY: MutationQueue binds userId/storeId and clearQueue emptie
   });
 
   assert.ok(mutId);
-  const rawQueue = JSON.parse(store.get('kirana_assist_mutation_queue'));
+  const rawQueue = JSON.parse(store.get('smart_self_mutation_queue'));
   assert.equal(rawQueue.length, 1);
   assert.equal(rawQueue[0].userId, 'user-a-uuid');
   assert.equal(rawQueue[0].storeId, 'store-a-uuid');
 
   mutationQueue.setActiveUser(null);
   mutationQueue.clearQueue();
-  assert.equal(store.has('kirana_assist_mutation_queue'), false);
+  assert.equal(store.has('smart_self_mutation_queue'), false);
 });
 
 test('CLIENT AUTH: isStoreOwner fails closed when store.owner_id is missing', async () => {
@@ -111,7 +111,7 @@ test('OFFLINE TICKET CACHE: SalesService.getCachedOfflineTicket enforces store_i
   const future = new Date(Date.now() + 60 * 60 * 1000).toISOString();
   const past = new Date(Date.now() - 60 * 1000).toISOString();
 
-  store.set('kirana_assist_offline_ticket', JSON.stringify({
+  store.set('smart_self_offline_ticket', JSON.stringify({
     store_id: 'store-a',
     device_id: deviceId,
     ticket_nonce: 'tkt_abc',
@@ -123,7 +123,7 @@ test('OFFLINE TICKET CACHE: SalesService.getCachedOfflineTicket enforces store_i
   assert.equal(SalesService.getCachedOfflineTicket('store-b'), null);
 
   // Expired ticket is rejected and evicted
-  store.set('kirana_assist_offline_ticket', JSON.stringify({
+  store.set('smart_self_offline_ticket', JSON.stringify({
     store_id: 'store-a',
     device_id: deviceId,
     ticket_nonce: 'tkt_exp',
@@ -131,44 +131,44 @@ test('OFFLINE TICKET CACHE: SalesService.getCachedOfflineTicket enforces store_i
     valid_until: past,
   }));
   assert.equal(SalesService.getCachedOfflineTicket('store-a'), null);
-  assert.equal(store.has('kirana_assist_offline_ticket'), false);
+  assert.equal(store.has('smart_self_offline_ticket'), false);
 });
 
 test('VER-03: StorageService.clearSessionCaches clears pricing_policies, procurement, and dynamic per-store keys', async () => {
   const store = installMockWindow();
   const { StorageService } = await import('../../src/lib/storage.ts');
 
-  store.set('kirana_assist_pricing_policies', JSON.stringify([{ store_id: 'store-1' }]));
-  store.set('kirana_assist_grns', JSON.stringify([{ id: 'grn-1' }]));
-  store.set('kirana_assist_stock_movements', JSON.stringify([{ id: 'mv-1' }]));
-  store.set('kirana_assist_purchase_orders', JSON.stringify([{ id: 'po-1' }]));
-  store.set('kirana_assist_suppliers', JSON.stringify([{ id: 'sup-1' }]));
-  store.set('kirana_returns_store-1', JSON.stringify([{ id: 'ret-1' }]));
-  store.set('kirana_invoices_store-1', JSON.stringify([{ id: 'inv-1' }]));
-  store.set('kirana_payments_store-1', JSON.stringify([{ id: 'pay-1' }]));
-  store.set('kirana_assist_purchase_returns_store-1', JSON.stringify([{ id: 'ret-1' }]));
-  store.set('kirana_assist_purchase_invoices_store-1', JSON.stringify([{ id: 'inv-1' }]));
-  store.set('kirana_assist_purchase_payments_store-1', JSON.stringify([{ id: 'pay-1' }]));
-  store.set('kirana_assist_device_id', 'dev_keep_me');
+  store.set('smart_self_pricing_policies', JSON.stringify([{ store_id: 'store-1' }]));
+  store.set('smart_self_grns', JSON.stringify([{ id: 'grn-1' }]));
+  store.set('smart_self_stock_movements', JSON.stringify([{ id: 'mv-1' }]));
+  store.set('smart_self_purchase_orders', JSON.stringify([{ id: 'po-1' }]));
+  store.set('smart_self_suppliers', JSON.stringify([{ id: 'sup-1' }]));
+  store.set('smart_self_returns_store-1', JSON.stringify([{ id: 'ret-1' }]));
+  store.set('smart_self_invoices_store-1', JSON.stringify([{ id: 'inv-1' }]));
+  store.set('smart_self_payments_store-1', JSON.stringify([{ id: 'pay-1' }]));
+  store.set('smart_self_purchase_returns_store-1', JSON.stringify([{ id: 'ret-1' }]));
+  store.set('smart_self_purchase_invoices_store-1', JSON.stringify([{ id: 'inv-1' }]));
+  store.set('smart_self_purchase_payments_store-1', JSON.stringify([{ id: 'pay-1' }]));
+  store.set('smart_self_device_id', 'dev_keep_me');
 
   StorageService.clearSessionCaches();
 
   for (const k of [
-    'kirana_assist_pricing_policies',
-    'kirana_assist_grns',
-    'kirana_assist_stock_movements',
-    'kirana_assist_purchase_orders',
-    'kirana_assist_suppliers',
-    'kirana_returns_store-1',
-    'kirana_invoices_store-1',
-    'kirana_payments_store-1',
-    'kirana_assist_purchase_returns_store-1',
-    'kirana_assist_purchase_invoices_store-1',
-    'kirana_assist_purchase_payments_store-1',
+    'smart_self_pricing_policies',
+    'smart_self_grns',
+    'smart_self_stock_movements',
+    'smart_self_purchase_orders',
+    'smart_self_suppliers',
+    'smart_self_returns_store-1',
+    'smart_self_invoices_store-1',
+    'smart_self_payments_store-1',
+    'smart_self_purchase_returns_store-1',
+    'smart_self_purchase_invoices_store-1',
+    'smart_self_purchase_payments_store-1',
   ]) {
     assert.equal(store.has(k), false, `Expected ${k} to be cleared`);
   }
-  assert.equal(store.get('kirana_assist_device_id'), 'dev_keep_me');
+  assert.equal(store.get('smart_self_device_id'), 'dev_keep_me');
 });
 
 test('VER-08: MutationQueue.processQueue rejects cross-user and cross-store mutations without calling RPC', async () => {
@@ -203,7 +203,7 @@ test('VER-08: MutationQueue.processQueue rejects cross-user and cross-store muta
   await mutationQueue.processQueue();
 
   assert.equal(rpcCalls, 0);
-  let q = JSON.parse(store.get('kirana_assist_mutation_queue'));
+  let q = JSON.parse(store.get('smart_self_mutation_queue'));
   assert.equal(q[0].status, 'FAILED');
   assert.match(q[0].lastError, /different or unauthenticated user/i);
 
@@ -220,7 +220,7 @@ test('VER-08: MutationQueue.processQueue rejects cross-user and cross-store muta
   await mutationQueue.processQueue();
 
   assert.equal(rpcCalls, 0);
-  q = JSON.parse(store.get('kirana_assist_mutation_queue'));
+  q = JSON.parse(store.get('smart_self_mutation_queue'));
   assert.equal(q[0].status, 'FAILED');
   assert.match(q[0].lastError, /different store/i);
 
@@ -270,10 +270,10 @@ test('VER-01 & VER-02: GrnService & PurchaseReturnService reject permanent RPC e
   mutationQueue.clearQueue();
   await GrnService.recordManualStockMovement('store-a', 'item-1', 5, 'Manual test', 'user-a');
   assert.equal(directMovementInserts, 0);
-  assert.equal(store.has('kirana_assist_mutation_queue'), false);
+  assert.equal(store.has('smart_self_mutation_queue'), false);
 
   // VER-01: PurchaseReturnService permanent RPC error throws and never enqueues stock_movements INSERT
-  store.set('kirana_assist_items', JSON.stringify([{
+  store.set('smart_self_items', JSON.stringify([{
     id: 'item-1',
     store_id: 'store-a',
     name: 'Rice',
@@ -309,7 +309,7 @@ test('VER-01 & VER-02: GrnService & PurchaseReturnService reject permanent RPC e
     /You do not have permission/
   );
   assert.equal(directMovementInserts, 0);
-  assert.equal(store.has('kirana_assist_mutation_queue'), false);
+  assert.equal(store.has('smart_self_mutation_queue'), false);
 
   // VER-01: Transient network error in PurchaseReturnService enqueues atomic RPC (not direct stock_movements INSERT)
   setSupabaseInstance({
@@ -321,7 +321,7 @@ test('VER-01 & VER-02: GrnService & PurchaseReturnService reject permanent RPC e
   });
 
   await PurchaseReturnService.createReturn(returnInput, returnItems);
-  const queued = JSON.parse(store.get('kirana_assist_mutation_queue'));
+  const queued = JSON.parse(store.get('smart_self_mutation_queue'));
   assert.equal(queued.length, 1);
   assert.equal(queued[0].type, 'RPC');
   assert.equal(queued[0].table, 'post_purchase_return_atomic');

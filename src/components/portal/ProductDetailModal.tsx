@@ -112,7 +112,7 @@ export function ProductDetailModal({
         {/* Modal Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-100 dark:border-emerald-800 flex items-center justify-center text-[#14532D] dark:text-emerald-400 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-800 flex items-center justify-center text-[#1E3A8A] dark:text-blue-400 shrink-0">
               <Package className="w-5 h-5 stroke-[2px]" />
             </div>
             <div className="truncate">
@@ -158,7 +158,7 @@ export function ProductDetailModal({
                 <span>Low Stock</span>
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>In Stock</span>
               </span>
@@ -189,8 +189,8 @@ export function ProductDetailModal({
               >
                 {copiedBarcode ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                    <span className="text-emerald-700 dark:text-emerald-300 text-[11px]">Copied</span>
+                    <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span className="text-blue-700 dark:text-blue-300 text-[11px]">Copied</span>
                   </>
                 ) : (
                   <>
@@ -250,7 +250,7 @@ export function ProductDetailModal({
                     triggerHaptic(15);
                     onAdjustStock(item.id, 1);
                   }}
-                  className="w-8 h-8 rounded-md bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white font-bold text-sm flex items-center justify-center transition-colors shadow-2xs"
+                  className="w-8 h-8 rounded-md bg-[#1E3A8A] hover:bg-[#1D4ED8] dark:bg-blue-600 dark:hover:bg-blue-500 text-white font-bold text-sm flex items-center justify-center transition-colors shadow-2xs"
                   aria-label="Increase stock by 1"
                 >
                   +
@@ -274,7 +274,7 @@ export function ProductDetailModal({
               <span className="text-[11px] font-medium text-[#64748B] dark:text-slate-400 block">
                 Selling Price (MRP)
               </span>
-              <span className="text-lg font-bold text-[#14532D] dark:text-emerald-400 mt-0.5 block">
+              <span className="text-lg font-bold text-[#1E3A8A] dark:text-blue-400 mt-0.5 block">
                 {formatCurrency(item.selling_price)}
               </span>
               <span className="text-[10px] text-[#64748B] dark:text-slate-400">
@@ -299,11 +299,11 @@ export function ProductDetailModal({
                 <span className="text-[11px] font-medium text-[#64748B] dark:text-slate-400 block">
                   Gross Profit Margin
                 </span>
-                <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
+                <span className="text-sm font-bold text-blue-700 dark:text-blue-400">
                   +{formatCurrency(marginPerUnit)} per unit
                 </span>
               </div>
-              <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+              <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                 +{marginPercent}% Margin
               </span>
             </div>
@@ -330,7 +330,7 @@ export function ProductDetailModal({
                       ? 'bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
                       : expiryStatus === 'warning'
                       ? 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
-                      : 'bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                      : 'bg-blue-50 dark:bg-blue-950 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
                   }`}
                 >
                   {daysUntilExpiry <= 0
@@ -384,7 +384,7 @@ export function ProductDetailModal({
                 onClose();
                 onEditItem(item);
               }}
-              className="h-9 px-4 rounded-lg bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
+              className="h-9 px-4 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
             >
               <Edit2 className="w-3.5 h-3.5" />
               <span>Edit Product</span>

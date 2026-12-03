@@ -1,12 +1,13 @@
 import type { OcrExtractionResult } from './types.ts';
-import { normalizeCategory, normalizeUnit } from './categories.ts';
+import type { UnitOption } from './categories.ts';
+import { normalizeCategory, normalizeUnitSafe } from './categories.ts';
 
 /**
  * Bundled brand references used to improve OCR title matching.
  * These values are suggestions only and are labelled as such by the scanner.
  * Nothing here is an externally verified product record.
  */
-const KNOWN_KIRANA_REFERENCES = [
+const KNOWN_SMART_SELF_REFERENCES = [
   { name: 'Amul Taaza Milk 500ml', category: 'Dairy & Bakery', unit: 'pack', mrp: 28, cost: 25 },
   { name: 'Amul Butter 100g', category: 'Dairy & Bakery', unit: 'pack', mrp: 58, cost: 52 },
   { name: 'Britannia Brown Bread 400g', category: 'Dairy & Bakery', unit: 'pack', mrp: 50, cost: 40 },
@@ -26,13 +27,55 @@ const KNOWN_KIRANA_REFERENCES = [
   { name: 'Red Label Tea 250g', category: 'Snacks & Instant', unit: 'pack', mrp: 140, cost: 122 },
 ];
 
+const MONTH_NAME_TO_NUMBER: Record<string, number> = {
+  JAN: 1, JANUARY: 1,
+  FEB: 2, FEBRUARY: 2,
+  MAR: 3, MARCH: 3,
+  APR: 4, APRIL: 4,
+  MAY: 5,
+  JUN: 6, JUNE: 6,
+  JUL: 7, JULY: 7,
+  AUG: 8, AUGUST: 8,
+  SEP: 9, SEPT: 9, SEPTEMBER: 9,
+  OCT: 10, OCTOBER: 10,
+  NOV: 11, NOVEMBER: 11,
+  DEC: 12, DECEMBER: 12,
+};
+
+/** Rejects impossible dates such as 31/02/2026 instead of inventing one. */
+function isPlausibleDate(year: number, month: number, day: number): boolean {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
+    return false;
+  }
+  if (year < 2020 || year > 2100) return false;
+  if (month < 1 || month > 12 || day < 1) return false;
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return day <= daysInMonth;
+}
+
+function toIsoDate(year: number, month: number, day: number): string {
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 /**
- * Normalizes a date string into standard YYYY-MM-DD.
+ * True when a numeric match is glued to more letters ("5OO", "2O"), which is
+ * usually OCR noise. Such a value is rejected instead of silently truncated.
+ */
+function isGluedToLetters(text: string, match: RegExpMatchArray): boolean {
+  const end = (match.index ?? 0) + match[0].length;
+  return /[A-Za-z]/.test(text.charAt(end));
+}
+
+/**
+ * Normalizes a numeric date into standard YYYY-MM-DD.
  * Returns null when the text is not a complete, plausible date.
+ *
+ * DD/MM/YYYY is assumed (Indian packaging convention); MM/DD is only used when
+ * the first component cannot be a month.
  */
 function normalizeDate(rawDateStr: string): string | null {
-  const cleaned = rawDateStr.replace(/[^\d\/-]/g, '').trim();
-  const parts = cleaned.split(/[\/\-\.]/);
+  const cleaned = rawDateStr.replace(/[^\d/\-.]/g, '').trim();
+  const parts = cleaned.split(/[/\-.]/).filter(Boolean);
   if (parts.length !== 3) return null;
 
   let day = parseInt(parts[0], 10);
@@ -43,23 +86,31 @@ function normalizeDate(rawDateStr: string): string | null {
     year = parseInt(parts[0], 10);
     month = parseInt(parts[1], 10);
     day = parseInt(parts[2], 10);
-  } else if (year < 100) {
+  } else if (parts[2].length <= 2) {
     year = 2000 + year;
   }
 
-  if (day > 12 && month <= 12) {
-    // DD/MM/YYYY
-  } else if (month > 12 && day <= 12) {
-    const temp = day;
+  if (month > 12 && day <= 12) {
+    const swap = day;
     day = month;
-    month = temp;
+    month = swap;
   }
 
-  if (year >= 2024 && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-  }
+  return isPlausibleDate(year, month, day) ? toIsoDate(year, month, day) : null;
+}
 
-  return null;
+/** Parses a "12 NOV 2026" style date; month names are never guessed. */
+function normalizeNamedMonthDate(
+  rawDay: string,
+  rawMonth: string,
+  rawYear: string
+): string | null {
+  const day = parseInt(rawDay, 10);
+  const month = MONTH_NAME_TO_NUMBER[rawMonth.toUpperCase()];
+  let year = parseInt(rawYear, 10);
+  if (rawYear.length <= 2) year += 2000;
+  if (!month) return null;
+  return isPlausibleDate(year, month, day) ? toIsoDate(year, month, day) : null;
 }
 
 /**
@@ -69,16 +120,17 @@ function normalizeDate(rawDateStr: string): string | null {
  * undefined and the UI asks the shopkeeper to enter them. Bundled brand
  * values are flagged through `suggested_fields`.
  */
-export function parseKiranaOcrText(
+export function parseSmartSelfOcrText(
   rawText: string,
-  fallbackSource: 'google-vision-api' | 'kirana-ocr-engine' = 'kirana-ocr-engine'
+  fallbackSource: 'google-vision-api' | 'smartself-ocr-engine' = 'smartself-ocr-engine'
 ): OcrExtractionResult {
   const text = rawText || '';
   const lines = text.split('\n').map((line) => line.trim()).filter(Boolean);
 
   let title = '';
   let quantity = 0;
-  let unit = 'pcs';
+  let unit: UnitOption = 'pcs';
+  let packSizeUnit: UnitOption | '' = '';
   let expiryDate = '';
   let mrp: number | undefined;
   let costPrice: number | undefined;
@@ -87,95 +139,162 @@ export function parseKiranaOcrText(
   let barcode: string | undefined;
   const suggestedFields: string[] = [];
 
-  // 1. Explicit expiry / best-before / use-by dates only.
-  const expiryRegexes = [
-    /(?:EXP(?:IRY)?|USE\s*BY|BEST\s*BEFORE|VALID\s*TILL|BB)[\s.:/]*([0-3]?[0-9][\/\-\.][0-1]?[0-9][\/\-\.](?:20)?\d{2})/i,
-    /EXP\s*DATE[\s.:/]*([0-3]?[0-9][\/\-\.][0-1]?[0-9][\/\-\.](?:20)?\d{2})/i,
-    /([0-3]?[0-9][\/\-\.][0-1]?[0-9][\/\-\.](?:20)\d{2})/,
-  ];
+  // 1. Explicit expiry / best-before / use-by dates only. Bare dates are
+  //    deliberately ignored: a printed MFD or invoice date is not an expiry.
+  const expiryLabel =
+    '(?:EXP(?:IRY|IRES|IRE|IRATION)?(?:[\\s.]*DATE)?|USE\\s*BY|BEST\\s*BEFORE|VALID\\s*TILL|BB)';
+  const numericExpiry = text.match(
+    new RegExp(
+      `${expiryLabel}[\\s.:/\\-]*([0-3]?\\d)\\s*[/\\-. ]\\s*([0-1]?\\d)\\s*[/\\-. ]\\s*((?:20)?\\d{2})`,
+      'i'
+    )
+  );
+  if (numericExpiry) {
+    expiryDate =
+      normalizeDate(`${numericExpiry[1]}/${numericExpiry[2]}/${numericExpiry[3]}`) ?? '';
+  }
+  if (!expiryDate) {
+    const namedExpiry = text.match(
+      new RegExp(
+        `${expiryLabel}[\\s.:/\\-]*([0-3]?\\d)[\\s./\\-]+([A-Za-z]{3,9})[\\s./\\-]+((?:20)?\\d{2})`,
+        'i'
+      )
+    );
+    if (namedExpiry) {
+      expiryDate =
+        normalizeNamedMonthDate(namedExpiry[1], namedExpiry[2], namedExpiry[3]) ?? '';
+    }
+  }
 
-  for (const regex of expiryRegexes) {
-    const match = text.match(regex);
-    if (match && match[1]) {
-      const parsed = normalizeDate(match[1]);
-      if (parsed) {
-        expiryDate = parsed;
+  // 2. Printed MRP only. Cost price is never estimated from MRP.
+  let mrpFromUnlabelledCurrency = false;
+  const labelledMrp = text.match(
+    /(?:M\.?\s*R\.?\s*P\.?|MAXIMUM\s*RETAIL\s*PRICE)[\s.:]*(?:₹|RS\.?|INR)?\s*([0-9]{1,6}(?:\.[0-9]{1,2})?)/i
+  );
+  if (labelledMrp && labelledMrp[1] && !isGluedToLetters(text, labelledMrp)) {
+    const parsedMrp = parseFloat(labelledMrp[1]);
+    if (Number.isFinite(parsedMrp) && parsedMrp > 0 && parsedMrp <= 100000) {
+      mrp = parsedMrp;
+    }
+  }
+  if (mrp === undefined) {
+    // A bare printed price is accepted only on a line that is not a bill total
+    // or discount, and it is flagged for manual verification.
+    for (const line of lines) {
+      if (
+        /(?:total|amount|payable|discount|tax|gst|balance|change|cash|upi|saving|off|sub\s*total)/i.test(
+          line
+        )
+      ) {
+        continue;
+      }
+      const currencyMatch = line.match(
+        /(?:₹|\bRS\.?|\bINR)\s*([0-9]{1,6}(?:\.[0-9]{1,2})?)/i
+      );
+      if (!currencyMatch || !currencyMatch[1] || isGluedToLetters(line, currencyMatch)) {
+        continue;
+      }
+      const parsedPrice = parseFloat(currencyMatch[1]);
+      if (Number.isFinite(parsedPrice) && parsedPrice > 0 && parsedPrice <= 100000) {
+        mrp = parsedPrice;
+        mrpFromUnlabelledCurrency = true;
         break;
       }
     }
   }
 
-  // 2. Printed MRP only. Cost price is never estimated from MRP.
-  const mrpMatch = text.match(
-    /(?:MRP|M\.R\.P\.?|RS\.?|₹)[\s.:]*([0-9]+(?:\.[0-9]{1,2})?)/i
-  );
-  if (mrpMatch && mrpMatch[1]) {
-    const parsedMrp = parseFloat(mrpMatch[1]);
-    if (Number.isFinite(parsedMrp) && parsedMrp > 0) mrp = parsedMrp;
-  }
-
   // 3. Printed pack size. This is package size, not stock quantity.
+  const unitToken =
+    '(?:KGS?|GMS?|GM|G|LTRS?|LITRES?|LITERS?|LITRE|LITER|ML|PCS|PIECES?|PACKS?|PACKETS?|BAGS?|BOXES?|BOX|POUCHES?|POUCH|BOTTLES?|BOTTLE|CUPS?|CUP|L)';
   const qtyMatch = text.match(
-    /(?:QTY|QUANTITY|NET\s*WT|NET\s*WEIGHT|WEIGHT|CONTENT|NET\s*QUANTITY)[\s.:]*([0-9]+(?:\.[0-9]+)?)\s*(KG|G|GM|L|LTR|LITRE|ML|PCS|PACK|BAG|BOX|POUCH)?/i
+    new RegExp(
+      `(?:QTY|QUANTITY|NET\\s*(?:WT|WEIGHT|QUANTITY|CONTENTS?|QTY)|WEIGHT|CONTENTS?|PACK\\s*SIZE)[\\s.:]*([0-9]+(?:\\.[0-9]+)?)\\s*(${unitToken})?`,
+      'i'
+    )
   );
-  if (qtyMatch) {
+  if (qtyMatch && !isGluedToLetters(text, qtyMatch)) {
     const parsedQty = parseFloat(qtyMatch[1]);
     if (Number.isFinite(parsedQty) && parsedQty > 0) quantity = parsedQty;
-    if (qtyMatch[2]) unit = normalizeUnit(qtyMatch[2]);
+    if (qtyMatch[2]) {
+      unit = normalizeUnitSafe(qtyMatch[2], unit);
+      packSizeUnit = unit;
+    }
   } else {
-    const inlineWeight = text.match(/(\d+(?:\.\d+)?)\s*(ml|kg|gm|g|ltr|l|pcs|pack)/i);
+    const inlineWeight = text.match(
+      new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(${unitToken})\\b`, 'i')
+    );
     if (inlineWeight) {
-      quantity = parseFloat(inlineWeight[1]) || 0;
-      unit = normalizeUnit(inlineWeight[2]);
+      const parsedQty = parseFloat(inlineWeight[1]);
+      if (Number.isFinite(parsedQty) && parsedQty > 0) {
+        quantity = parsedQty;
+        unit = normalizeUnitSafe(inlineWeight[2], unit);
+        packSizeUnit = unit;
+      }
     }
   }
 
   // 4. Printed batch / lot number only. Never generate a random one.
   const batchMatch = text.match(
-    /(?:BATCH|LOT|B\.NO|LOT\s*NO)[\s.:]*([A-Z0-9\-_]{3,15})/i
+    /(?:BATCH(?:\s*(?:NO|NUMBER|CODE))?|LOT(?:\s*(?:NO|NUMBER|CODE))?|B\.?\s*NO)[\s.:#-]*([A-Z0-9][A-Z0-9\-_/]{2,19})/i
   );
   if (batchMatch && batchMatch[1]) {
     batchNumber = batchMatch[1].toUpperCase();
   }
 
   // 5. Match a bundled brand reference to improve the title. Any value taken
-  //    from the reference is recorded in suggestedFields.
+  //    from the reference is recorded in suggestedFields. A single shared word
+  //    is never enough: "Tata Tea" must not become "Tata Salt".
   const lowerText = text.toLowerCase();
-  for (const reference of KNOWN_KIRANA_REFERENCES) {
+  let bestReference: (typeof KNOWN_SMART_SELF_REFERENCES)[number] | null = null;
+  let bestReferenceScore = 0;
+  for (const reference of KNOWN_SMART_SELF_REFERENCES) {
     const words = reference.name
       .toLowerCase()
-      .split(' ')
+      .split(/\s+/)
       .filter((word) => word.length > 2);
-    const matchedWords = words.filter((word) => lowerText.includes(word)).length;
-    if (matchedWords >= 2 || (words[0] && lowerText.includes(words[0]))) {
-      title = reference.name;
-      category = normalizeCategory(reference.category);
-      unit = normalizeUnit(reference.unit);
-      suggestedFields.push('title', 'category', 'unit');
+    const score = words.filter((word) => lowerText.includes(word)).length;
+    if (score >= 2 && score > bestReferenceScore) {
+      bestReference = reference;
+      bestReferenceScore = score;
+    }
+  }
+  if (bestReference) {
+    title = bestReference.name;
+    category = normalizeCategory(bestReference.category);
+    unit = normalizeUnitSafe(bestReference.unit);
+    suggestedFields.push('title', 'category', 'unit');
 
-      if (!mrp) {
-        mrp = reference.mrp;
-        suggestedFields.push('mrp');
+    if (!mrp) {
+      mrp = bestReference.mrp;
+      suggestedFields.push('mrp');
+    }
+    if (costPrice === undefined) {
+      costPrice = bestReference.cost;
+      suggestedFields.push('cost_price');
+    }
+    if (quantity <= 0) {
+      const referenceSize = bestReference.name.match(/(\d+(?:\.\d+)?)\s*(ml|kg|g|l)\b/i);
+      if (referenceSize) {
+        quantity = parseFloat(referenceSize[1]);
+        packSizeUnit = normalizeUnitSafe(referenceSize[2], packSizeUnit || unit);
+        suggestedFields.push('quantity');
       }
-      if (costPrice === undefined) {
-        costPrice = reference.cost;
-        suggestedFields.push('cost_price');
-      }
-      break;
     }
   }
 
   // 6. If no brand matched, use the most descriptive printed line.
   if (!title) {
+    const titleSkip =
+      /^(?:EXP(?:IRY|IRES)?|MFG|MFD|PKD|MRP|BATCH|LOT|NET|TOTAL|TAX|GST|INVOICE|BILL|DATE|TIME|PH|MOB|TEL|GSTIN|FSSAI|LIC|WWW|HTTP|EMAIL|ADDRESS|CUSTOMER|TERMS|THANK)\b/i;
     const candidateLines = lines.filter((line) => {
-      const clean = line.replace(/[^a-zA-Z0-9 ]/g, '').trim();
-      return (
-        clean.length > 4 &&
-        clean.length < 60 &&
-        !line.match(/^(EXP|MFG|MRP|BATCH|NET|TOTAL|TAX|INVOICE|DATE|PH|GSTIN|FSSAI)/i)
-      );
+      if (titleSkip.test(line)) return false;
+      if (/@|www\.|https?:\/\//i.test(line)) return false;
+      const letters = line.replace(/[^A-Za-z\u0900-\u097F]/g, '');
+      return letters.length >= 3 && line.length <= 60;
     });
-    title = candidateLines[0] || '';
+    title = (candidateLines[0] || '')
+      .replace(/^(?:item|product|description|particulars)\s*[:#-]\s*/i, '')
+      .trim();
   }
 
   // 7. Keyword category fallback only when no brand reference matched.
@@ -191,6 +310,7 @@ export function parseKiranaOcrText(
     title,
     quantity,
     unit,
+    pack_size_unit: packSizeUnit || undefined,
     expiry_date: expiryDate,
     mfg_date: '',
     mrp,
@@ -203,8 +323,186 @@ export function parseKiranaOcrText(
     confidence,
     suggested_fields: suggestedFields,
     requires_manual_verification:
-      !title || !expiryDate || !mrp || suggestedFields.length > 0,
+      !title ||
+      !expiryDate ||
+      mrp === undefined ||
+      quantity <= 0 ||
+      mrpFromUnlabelledCurrency ||
+      suggestedFields.length > 0,
     data_source:
       suggestedFields.length > 0 ? 'bundled_catalog' : 'ocr_text',
   };
+}
+
+export interface ParsedBillStockLine {
+  name: string;
+  quantity: number;
+  unit: string;
+  costPrice: number;
+  sellingPrice: number;
+  rawLine: string;
+}
+
+const BILL_HEADER_SKIP =
+  /^(?:invoice|bill|tax|gst|gstin|date|time|total|sub\s*total|grand\s*total|discount|thank|cash|upi|phone|ph|mob|address|sr\.?\s*no|items?|qty|rate|amount|price|mrp|batch|lot|hsn|exp(?:iry|ires)?|mfg|mfd|pkd|sgst|cgst|igst|round|balance|change|bank|ifsc|terms|distributor|wholesale|supplier|retailer)\b/i;
+
+const BILL_HEADER_CONTAINS =
+  /(?:wholesale|distributor|gstin|fssai|terms\s*(?:&|and)\s*conditions|customer\s*care)/i;
+
+const BILL_COLUMN_UNIT =
+  '(?:kgs?|gms?|gm|g|ltrs?|litres?|liters?|litre|liter|ml|pcs|pc|pieces?|packs?|packets?|boxes?|box|bags?|pouches?|pouch|bottles?|bottle|cups?|cup|l)';
+
+const BILL_NUMERIC_TOKEN = /^(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\.?$/i;
+const BILL_UNIT_TOKEN = new RegExp(`^${BILL_COLUMN_UNIT}\\.?$`, 'i');
+
+interface BillColumn {
+  value: number;
+  unit?: string;
+  raw: string;
+}
+
+function isPhysicalPackUnit(unit?: string): boolean {
+  return unit === 'kg' || unit === 'g' || unit === 'L' || unit === 'ml';
+}
+
+/**
+ * Splits trailing numeric columns (qty, cost, selling) from a bill line.
+ * Scans from the right so numbers inside the product name, such as
+ * "Maggi 2-Minute Noodles 70g", stay in the name instead of becoming columns.
+ */
+function splitBillColumns(line: string): { namePart: string; columns: BillColumn[] } {
+  const tokens = line.split(/\s+/).filter(Boolean);
+  const columns: BillColumn[] = [];
+  let index = tokens.length;
+
+  while (index > 0 && columns.length < 5) {
+    const token = tokens[index - 1];
+    if (BILL_UNIT_TOKEN.test(token) && index >= 2) {
+      const numberMatch = tokens[index - 2].match(BILL_NUMERIC_TOKEN);
+      if (numberMatch) {
+        columns.unshift({
+          value: Number(numberMatch[1]),
+          unit: normalizeUnitSafe(token, 'pcs'),
+          raw: `${tokens[index - 2]} ${token}`,
+        });
+        index -= 2;
+        continue;
+      }
+    }
+    const numberMatch = token.match(BILL_NUMERIC_TOKEN);
+    if (!numberMatch) break;
+    columns.unshift({ value: Number(numberMatch[1]), raw: token });
+    index -= 1;
+  }
+
+  const extras: BillColumn[] = [];
+  while (columns.length > 3) {
+    const column = columns.shift();
+    if (!column) break;
+    extras.push(column);
+  }
+  // "Amul Butter 100g 10 52": the 100g is the pack size, not the stock qty.
+  if (
+    columns.length === 3 &&
+    isPhysicalPackUnit(columns[0].unit) &&
+    columns[1].value > 0 &&
+    columns[1].value <= columns[2].value
+  ) {
+    const column = columns.shift();
+    if (column) extras.push(column);
+  }
+  // A lone physical size ("Surf Excel 1 kg") is a pack size, not a quantity.
+  if (columns.length === 1 && isPhysicalPackUnit(columns[0].unit)) {
+    const column = columns.shift();
+    if (column) extras.push(column);
+  }
+
+  const namePart = [tokens.slice(0, index).join(' '), ...extras.map((c) => c.raw)]
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return { namePart, columns };
+}
+
+const BILL_HEADER_NAME_TOKENS = new Set([
+  'item',
+  'items',
+  'product',
+  'description',
+  'particulars',
+  'qty',
+  'quantity',
+  'rate',
+  'amount',
+  'price',
+  'total',
+  'subtotal',
+  'sub',
+  'mrp',
+  'hsn',
+  'gst',
+  'sgst',
+  'cgst',
+  'igst',
+  'sr',
+  'no',
+  'unit',
+  'units',
+  'pack',
+  'packs',
+]);
+
+function isHeaderishName(name: string): boolean {
+  const tokens = name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  if (tokens.length === 0) return true;
+  return tokens.every((token) => BILL_HEADER_NAME_TOKENS.has(token));
+}
+
+/**
+ * Parses multi-line supplier/purchase bill OCR text into structured incoming
+ * stock line items (`name`, `quantity`, `unit`, `costPrice`, `sellingPrice`).
+ * Never invents missing prices or quantities: unknown prices default to 0
+ * so the shopkeeper can review & edit them in the preview screen.
+ */
+export function parsePurchaseBillLines(rawText: string): ParsedBillStockLine[] {
+  const lines = (rawText || '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length >= 3);
+
+  const items: ParsedBillStockLine[] = [];
+
+  for (const line of lines) {
+    // Strip leading serial numbers ("1.", "1)", "#1") and item labels.
+    let cleaned = line.replace(/^\s*(?:#?\d+[.)]\s+)/, '').trim();
+    cleaned = cleaned
+      .replace(/^(?:item|product|description|particulars)\s*[:#-]\s+/i, '')
+      .trim();
+
+    if (!cleaned || !/[a-zA-Z\u0900-\u097F]{2,}/.test(cleaned)) continue;
+    if (BILL_HEADER_SKIP.test(cleaned) || BILL_HEADER_CONTAINS.test(cleaned)) {
+      continue;
+    }
+
+    const { namePart, columns } = splitBillColumns(cleaned);
+    if (!namePart || isHeaderishName(namePart)) continue;
+    if (!/[a-zA-Z\u0900-\u097F]{2,}/.test(namePart)) continue;
+
+    const quantity = columns[0] && columns[0].value > 0 ? columns[0].value : 1;
+    const unit = columns[0]?.unit || 'pack';
+    const costPrice = columns.length >= 2 ? columns[1].value : 0;
+    const sellingPrice = columns.length >= 3 ? columns[2].value : 0;
+
+    items.push({
+      name: namePart.replace(/[-:|]+$/, '').trim(),
+      quantity,
+      unit,
+      costPrice,
+      sellingPrice,
+      rawLine: line,
+    });
+  }
+
+  return items;
 }

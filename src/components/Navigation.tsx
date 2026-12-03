@@ -31,7 +31,7 @@ export function Navigation({ urgentCount = 0 }: NavigationProps) {
   const sideItemClass = (active: boolean) =>
     `flex flex-col items-center justify-center min-h-[52px] rounded-xl transition-all relative select-none active:scale-95 px-1 ${
       active
-        ? 'text-[#14532D] dark:text-emerald-400 font-semibold'
+        ? 'text-[#1E3A8A] dark:text-blue-400 font-semibold'
         : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium'
     }`;
 
@@ -50,7 +50,7 @@ export function Navigation({ urgentCount = 0 }: NavigationProps) {
         >
           <div
             className={`px-3 py-1 rounded-full transition-colors ${
-              isHome ? 'bg-emerald-100/90 dark:bg-emerald-950/80' : ''
+              isHome ? 'bg-blue-100/90 dark:bg-blue-950/80' : ''
             }`}
           >
             <LayoutDashboard
@@ -70,7 +70,7 @@ export function Navigation({ urgentCount = 0 }: NavigationProps) {
         >
           <div
             className={`relative px-3 py-1 rounded-full transition-colors ${
-              isStock ? 'bg-emerald-100/90 dark:bg-emerald-950/80' : ''
+              isStock ? 'bg-blue-100/90 dark:bg-blue-950/80' : ''
             }`}
           >
             <Package
@@ -97,8 +97,8 @@ export function Navigation({ urgentCount = 0 }: NavigationProps) {
           <div
             className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-lg transition-transform ring-4 ring-white dark:ring-slate-900 ${
               isScan
-                ? 'bg-emerald-600 text-white scale-105 shadow-emerald-600/40'
-                : 'bg-gradient-to-br from-[#14532D] to-emerald-600 text-white shadow-emerald-900/30'
+                ? 'bg-[#EA580C] text-white scale-105 shadow-orange-600/40'
+                : 'bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white shadow-orange-600/35'
             }`}
           >
             <ScanBarcode className="w-6 h-6 stroke-[2.2px]" />
@@ -106,7 +106,7 @@ export function Navigation({ urgentCount = 0 }: NavigationProps) {
           <span
             className={`text-[11px] leading-tight mt-1 font-semibold truncate max-w-[64px] ${
               isScan
-                ? 'text-[#14532D] dark:text-emerald-400'
+                ? 'text-[#EA580C] dark:text-orange-400'
                 : 'text-slate-700 dark:text-slate-300'
             }`}
           >
@@ -122,7 +122,7 @@ export function Navigation({ urgentCount = 0 }: NavigationProps) {
         >
           <div
             className={`px-3 py-1 rounded-full transition-colors ${
-              isDeals ? 'bg-emerald-100/90 dark:bg-emerald-950/80' : ''
+              isDeals ? 'bg-blue-100/90 dark:bg-blue-950/80' : ''
             }`}
           >
             <MessageSquare
@@ -142,7 +142,7 @@ export function Navigation({ urgentCount = 0 }: NavigationProps) {
         >
           <div
             className={`px-3 py-1 rounded-full transition-colors ${
-              isSettings ? 'bg-emerald-100/90 dark:bg-emerald-950/80' : ''
+              isSettings ? 'bg-blue-100/90 dark:bg-blue-950/80' : ''
             }`}
           >
             <Settings

@@ -1,9 +1,9 @@
-# KiranaAssist — Final Production Test Report
+﻿# Smart Self — Final Production Test Report
 
 **Execution Date:** November 9, 2026  
 **Auditor:** Quality & Release Engineering Team  
 **Build Target:** Android App Bundle (`app-release.aab`) & Debug APK  
-**Application ID:** `com.kiranaassist.app`  
+**Application ID:** `com.Smart Self.app`  
 **Overall Result:** **31 / 31 AUTOMATED TESTS PASSED (100%)**
 
 ---
@@ -102,7 +102,7 @@ Hardware testing was executed on physical hardware connected via ADB:
 ### 4.1 Release Android App Bundle (AAB)
 - **Path:** `android/app/build/outputs/bundle/release/app-release.aab`
 - **Size:** `6,386,131 bytes` (6.09 MB)
-- **Signature:** Signed with RSA 2048-bit key (`CN=KiranaAssist, OU=Retail, O=KiranaAssist, L=Mumbai, ST=Maharashtra, C=IN`)
+- **Signature:** Signed with RSA 2048-bit key (`CN=Smart Self, OU=Retail, O=Smart Self, L=Mumbai, ST=Maharashtra, C=IN`)
 - **Digest Algorithm:** SHA-384 with RSA
 - **Certificate SHA-256:** `71:24:79:8D:2D:B0:61:E3:EC:A7:64:C8:21:64:7A:58:DF:24:AB:3A:9A:92:57:2B:BF:A0:8C:C8:59:17:7D:5E`
 - **Certificate Validity:** Mon Nov 09 11:51:24 IST 2026 to Fri Mar 27 11:51:24 IST 2054
@@ -111,4 +111,4 @@ Hardware testing was executed on physical hardware connected via ADB:
 
 ## 5. Conclusion
 
-KiranaAssist passes all 31 automated tests and physical device acceptance criteria. The codebase has been verified against data corruption, fabricated barcodes, secret leakage, and UI defects. The release artifact is ready for distribution.
+Smart Self passes all 31 automated tests and physical device acceptance criteria. The codebase has been verified against data corruption, fabricated barcodes, secret leakage, and UI defects. The release artifact is ready for distribution.

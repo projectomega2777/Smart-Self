@@ -29,12 +29,12 @@ export default function AccountDeletionPage() {
         <div className="flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-emerald-700"
+            className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-blue-700"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Back to KiranaAssist</span>
+            <span>Back to Smart Self</span>
           </Link>
-          <span className="text-xs font-semibold px-2.5 py-1 bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 rounded-full">
+          <span className="text-xs font-semibold px-2.5 py-1 bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 rounded-full">
             Play Store Compliance
           </span>
         </div>
@@ -48,22 +48,22 @@ export default function AccountDeletionPage() {
             </h1>
           </div>
           <p className="text-sm text-slate-600 dark:text-slate-300">
-            KiranaAssist is committed to transparent data management. Use this page to submit an official request to permanently delete your account, personal information, and associated store profiles.
+            Smart Self is committed to transparent data management. Use this page to submit an official request to permanently delete your account, personal information, and associated store profiles.
           </p>
 
           {submitted ? (
-            <div className="p-6 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 rounded-2xl space-y-3">
-              <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-bold text-base">
-                <CheckCircle className="w-5 h-5 text-emerald-600" />
+            <div className="p-6 bg-blue-50 dark:bg-blue-950/40 border border-blue-300 dark:border-blue-800 rounded-2xl space-y-3">
+              <div className="flex items-center gap-2 text-blue-800 dark:text-blue-300 font-bold text-base">
+                <CheckCircle className="w-5 h-5 text-blue-600" />
                 <span>Deletion Request Received</span>
               </div>
-              <p className="text-xs text-emerald-900 dark:text-emerald-200">
+              <p className="text-xs text-blue-900 dark:text-blue-200">
                 Your account deletion request for <strong className="font-mono">{identifier}</strong> has been logged. Personal profiles and cloud authentication records will be purged within 48 hours.
               </p>
               <div className="pt-2">
                 <Link
                   href="/"
-                  className="inline-block px-4 py-2 bg-emerald-600 text-white font-bold text-xs rounded-xl shadow-sm hover:bg-emerald-700"
+                  className="inline-block px-4 py-2 bg-blue-600 text-white font-bold text-xs rounded-xl shadow-sm hover:bg-blue-700"
                 >
                   Return to Dashboard
                 </Link>
@@ -139,8 +139,8 @@ export default function AccountDeletionPage() {
         {/* Security and privacy footer note */}
         <div className="flex items-center justify-between text-xs text-slate-500">
           <div className="flex items-center gap-1.5">
-            <Shield className="w-4 h-4 text-emerald-600" />
-            <span>KiranaAssist Privacy &amp; Data Governance</span>
+            <Shield className="w-4 h-4 text-blue-600" />
+            <span>Smart Self Privacy &amp; Data Governance</span>
           </div>
           <Link href="/privacy" className="underline hover:text-slate-800 dark:hover:text-slate-200">
             Read Privacy Policy

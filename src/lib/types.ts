@@ -161,6 +161,11 @@ export interface OcrExtractionResult {
   title: string;
   quantity: number | string;
   unit: string;
+  /**
+   * Unit of the printed pack size (for example `ml` in "500 ml"). This can
+   * differ from `unit`, which is the inventory unit used for stock counts.
+   */
+  pack_size_unit?: string;
   expiry_date: string; // YYYY-MM-DD
   mfg_date?: string;
   mrp?: number;
@@ -169,7 +174,7 @@ export interface OcrExtractionResult {
   category?: string;
   barcode?: string;
   raw_text?: string;
-  source: 'google-vision-api' | 'kirana-ocr-engine' | 'sample-data';
+  source: 'google-vision-api' | 'smartself-ocr-engine' | 'sample-data';
   /** Completeness of extraction, not a model confidence score. */
   confidence: number;
   /** Fields that came from the bundled reference rather than the photo. */

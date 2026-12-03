@@ -1,6 +1,6 @@
-# KiranaAssist — Member Management & Login UI Report
+﻿# Smart Self — Member Management & Login UI Report
 
-**Project:** KiranaAssist (Next.js 14 static export + Supabase + Capacitor)
+**Project:** Smart Self (Next.js 14 static export + Supabase + Capacitor)
 **Supabase Project:** `https://upnyfzqdrbshmewceuyj.supabase.co`
 **Date:** 2026-11-16
 **Status:** Implemented and verified locally. Database migration is **staged and not applied**.
@@ -156,7 +156,7 @@ Additional safeguards:
 
 - **Desktop (`lg+`):** two-column layout with a forest-green brand panel and the form on a warm off-white canvas.
 - **Mobile/tablet:** single-column form with compact brand lockup, back link, and language toggle.
-- The brand panel includes the KiranaAssist lockup, Hindi descriptor, feature highlights (secure access, team management, multi-branch), and a footer note.
+- The brand panel includes the Smart Self lockup, Hindi descriptor, feature highlights (secure access, team management, multi-branch), and a footer note.
 - The auth page intentionally renders **without** the global header and bottom navigation. The page owns its branding and controls, which removes duplicate chrome and narrow-phone overflow.
 
 ### 3.2 Form and States

@@ -1,5 +1,5 @@
-/**
- * KiranaAssist — Real Supabase staging RLS verification
+﻿/**
+ * Smart Self — Real Supabase staging RLS verification
  *
  * This script is NOT executed by `npm test` and must never point at production.
  * It requires a throwaway Supabase staging project that already has the

@@ -1,4 +1,4 @@
-# KiranaAssist — Member Migration Security Review
+﻿# Smart Self — Member Migration Security Review
 
 **Review date:** 2026-11-16
 **Target:** `supabase/migrations/20261116_member_management.sql`

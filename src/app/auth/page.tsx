@@ -220,7 +220,7 @@ export default function AuthPage() {
           aria-pressed={language === option.code}
           className={`min-h-[30px] min-w-[36px] rounded-full px-2 text-[11px] font-bold transition-colors ${
             language === option.code
-              ? 'bg-[#14532D] text-white shadow-xs dark:bg-emerald-700'
+              ? 'bg-[#1E3A8A] text-white shadow-xs dark:bg-blue-700'
               : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
           }`}
         >
@@ -234,8 +234,8 @@ export default function AuthPage() {
     <div className="min-h-screen bg-[#F6F7F4] text-slate-900 dark:bg-slate-950 dark:text-white">
       <div className="mx-auto grid min-h-screen w-full max-w-6xl lg:grid-cols-[1.02fr_0.98fr]">
         {/* Brand panel */}
-        <aside className="relative hidden overflow-hidden bg-[#14532D] px-10 py-12 text-white lg:flex lg:flex-col lg:justify-between">
-          <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-emerald-400/20 blur-2xl" />
+        <aside className="relative hidden overflow-hidden bg-[#1E3A8A] px-10 py-12 text-white lg:flex lg:flex-col lg:justify-between">
+          <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-blue-400/20 blur-2xl" />
           <div className="pointer-events-none absolute -bottom-28 -left-20 h-80 w-80 rounded-full bg-lime-300/10 blur-2xl" />
 
           <div className="relative">
@@ -246,22 +246,22 @@ export default function AuthPage() {
                 className="h-11 w-11 rounded-2xl object-contain bg-white p-1 ring-1 ring-white/30 shadow-sm"
               />
               <div>
-                <p className="text-lg font-bold tracking-tight">KiranaAssist</p>
-                <p className="text-xs font-medium text-emerald-100/70">
+                <p className="text-lg font-bold tracking-tight">Smart Self</p>
+                <p className="text-xs font-medium text-blue-100/70">
                   किराना स्टोर रजिस्टर
                 </p>
               </div>
             </div>
 
             <div className="mt-16 max-w-md space-y-5">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold text-emerald-50">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold text-blue-50">
                 <Sparkles className="h-3.5 w-3.5" />
                 {t('auth.brandEyebrow')}
               </div>
               <h1 className="text-3xl font-black leading-tight tracking-tight">
                 {t('auth.brandTitle')}
               </h1>
-              <p className="text-sm leading-relaxed text-emerald-50/80">
+              <p className="text-sm leading-relaxed text-blue-50/80">
                 {t('auth.brandSubtitle')}
               </p>
             </div>
@@ -292,7 +292,7 @@ export default function AuthPage() {
                     </span>
                     <div>
                       <p className="text-sm font-semibold">{feature.title}</p>
-                      <p className="mt-0.5 text-xs leading-relaxed text-emerald-50/70">
+                      <p className="mt-0.5 text-xs leading-relaxed text-blue-50/70">
                         {feature.body}
                       </p>
                     </div>
@@ -302,7 +302,7 @@ export default function AuthPage() {
             </ul>
           </div>
 
-          <p className="relative mt-12 text-[11px] font-medium text-emerald-100/50">
+          <p className="relative mt-12 text-[11px] font-medium text-blue-100/50">
             {t('auth.brandFooter')}
           </p>
         </aside>
@@ -332,7 +332,7 @@ export default function AuthPage() {
                 />
                 <div>
                   <p className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
-                    KiranaAssist
+                    Smart Self
                   </p>
                   <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                     {t('auth.brandFooter')}
@@ -343,7 +343,7 @@ export default function AuthPage() {
               {isLoading ? (
                 <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                   <div className="flex flex-col items-center gap-3 text-center">
-                    <Loader2 className="h-6 w-6 animate-spin text-emerald-700 dark:text-emerald-400" />
+                    <Loader2 className="h-6 w-6 animate-spin text-blue-700 dark:text-blue-400" />
                     <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                       {t('auth.checkingSession')}
                     </p>
@@ -351,10 +351,10 @@ export default function AuthPage() {
                 </div>
               ) : isAuthenticated && user ? (
                 <div className="space-y-4">
-                  <section className="rounded-3xl border border-emerald-200 bg-white p-5 shadow-sm dark:border-emerald-900/70 dark:bg-slate-900">
+                  <section className="rounded-3xl border border-blue-200 bg-white p-5 shadow-sm dark:border-blue-900/70 dark:bg-slate-900">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#14532D] text-lg font-bold text-white shadow-sm">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#1E3A8A] text-lg font-bold text-white shadow-sm">
                           {user.name.charAt(0).toUpperCase()}
                         </div>
                         <div className="min-w-0">
@@ -362,14 +362,14 @@ export default function AuthPage() {
                             <h1 className="truncate text-base font-bold text-slate-900 dark:text-white">
                               {user.name}
                             </h1>
-                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#14532D] ring-1 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-800">
+                            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#1E3A8A] ring-1 ring-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:ring-blue-800">
                               {user.role}
                             </span>
                           </div>
                           <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
                             {user.email || user.phone || '—'}
                           </p>
-                          <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                          <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-blue-700 dark:text-blue-400">
                             <CheckCircle2 className="h-3 w-3" />
                             {t('auth.loggedInAs')} {providerLabel}
                           </p>
@@ -392,7 +392,7 @@ export default function AuthPage() {
 
                     <Link
                       href={nextPath}
-                      className="mt-4 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#14532D] px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600"
+                      className="mt-4 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#1E3A8A] px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600"
                     >
                       <span>{t('auth.continueToApp')}</span>
                       <ArrowRight className="h-4 w-4" />
@@ -402,7 +402,7 @@ export default function AuthPage() {
                   {/* Branch switcher */}
                   <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                     <div className="flex items-center gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
-                      <Building2 className="h-4 w-4 text-[#14532D] dark:text-emerald-400" />
+                      <Building2 className="h-4 w-4 text-[#1E3A8A] dark:text-blue-400" />
                       <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                         {t('settings.sectionStore')}
                       </h2>
@@ -420,7 +420,7 @@ export default function AuthPage() {
                             }}
                             className={`flex min-h-[52px] w-full items-center justify-between rounded-xl border p-3 text-left transition-colors ${
                               isSelected
-                                ? 'border-emerald-600 bg-emerald-50/70 ring-1 ring-emerald-600 dark:border-emerald-700 dark:bg-emerald-950/40'
+                                ? 'border-blue-600 bg-blue-50/70 ring-1 ring-blue-600 dark:border-blue-700 dark:bg-blue-950/40'
                                 : 'border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700'
                             }`}
                           >
@@ -436,7 +436,7 @@ export default function AuthPage() {
                             <span
                               className={`ml-2 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
                                 isSelected
-                                  ? 'border-[#14532D] bg-[#14532D] text-white dark:border-emerald-600 dark:bg-emerald-600'
+                                  ? 'border-[#1E3A8A] bg-[#1E3A8A] text-white dark:border-blue-600 dark:bg-blue-600'
                                   : 'border-slate-300 dark:border-slate-600'
                               }`}
                             >
@@ -504,13 +504,13 @@ export default function AuthPage() {
                             onChange={(event) =>
                               field.onChange(event.target.value)
                             }
-                            className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 outline-none transition-colors focus:border-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-emerald-500"
+                            className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 outline-none transition-colors focus:border-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-blue-500"
                           />
                         </div>
                       ))}
                       <button
                         type="submit"
-                        className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#14532D] text-sm font-bold text-white transition-colors hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600"
+                        className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#1E3A8A] text-sm font-bold text-white transition-colors hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600"
                       >
                         {profileSaved ? (
                           <>
@@ -543,7 +543,7 @@ export default function AuthPage() {
                         }}
                         className={`min-h-[40px] rounded-xl text-xs font-bold transition-colors ${
                           authMode === tab.mode
-                            ? 'bg-[#14532D] text-white shadow-xs dark:bg-emerald-700'
+                            ? 'bg-[#1E3A8A] text-white shadow-xs dark:bg-blue-700'
                             : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                         }`}
                       >
@@ -553,7 +553,7 @@ export default function AuthPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#14532D] ring-1 ring-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-900">
+                    <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#1E3A8A] ring-1 ring-blue-100 dark:bg-blue-950/50 dark:text-blue-300 dark:ring-blue-900">
                       <Lock className="h-3 w-3" />
                       {t('auth.secureAccess')}
                     </div>
@@ -572,7 +572,7 @@ export default function AuthPage() {
                   {authSuccessNotice && (
                     <div
                       role="status"
-                      className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold leading-relaxed text-emerald-900 dark:border-emerald-900/70 dark:bg-emerald-950/40 dark:text-emerald-200"
+                      className="mt-5 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs font-semibold leading-relaxed text-blue-900 dark:border-blue-900/70 dark:bg-blue-950/40 dark:text-blue-200"
                     >
                       {authSuccessNotice}
                     </div>
@@ -621,7 +621,7 @@ export default function AuthPage() {
                               if (authError) setAuthError('');
                             }}
                             placeholder={t('auth.fullNamePlaceholder')}
-                            className="min-h-[50px] w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 text-sm font-semibold text-slate-900 outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 focus:border-[#14532D] focus:ring-2 focus:ring-emerald-700/15 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-emerald-500"
+                            className="min-h-[50px] w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 text-sm font-semibold text-slate-900 outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 focus:border-[#1E3A8A] focus:ring-2 focus:ring-blue-700/15 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-blue-500"
                           />
                         </div>
                       </div>
@@ -653,7 +653,7 @@ export default function AuthPage() {
                           aria-describedby={
                             authError ? 'auth-error' : undefined
                           }
-                          className="min-h-[50px] w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 text-sm font-semibold text-slate-900 outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 focus:border-[#14532D] focus:ring-2 focus:ring-emerald-700/15 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-emerald-500"
+                          className="min-h-[50px] w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 text-sm font-semibold text-slate-900 outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 focus:border-[#1E3A8A] focus:ring-2 focus:ring-blue-700/15 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-blue-500"
                         />
                       </div>
                     </div>
@@ -682,7 +682,7 @@ export default function AuthPage() {
                           aria-describedby={
                             authError ? 'auth-error' : undefined
                           }
-                          className="min-h-[50px] w-full rounded-xl border border-slate-300 bg-white pl-10 pr-12 text-sm font-semibold text-slate-900 outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 focus:border-[#14532D] focus:ring-2 focus:ring-emerald-700/15 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-emerald-500"
+                          className="min-h-[50px] w-full rounded-xl border border-slate-300 bg-white pl-10 pr-12 text-sm font-semibold text-slate-900 outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 focus:border-[#1E3A8A] focus:ring-2 focus:ring-blue-700/15 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-blue-500"
                         />
                         <button
                           type="button"
@@ -717,7 +717,7 @@ export default function AuthPage() {
                     <button
                       type="submit"
                       disabled={!isSupabaseConfigured || isSubmitting}
-                      className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#14532D] px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-700 dark:hover:bg-emerald-600"
+                      className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#1E3A8A] px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-700 dark:hover:bg-blue-600"
                     >
                       {isSubmitting && (
                         <Loader2 className="h-4 w-4 animate-spin" />

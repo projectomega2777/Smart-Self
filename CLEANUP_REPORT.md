@@ -1,4 +1,4 @@
-# KiranaAssist — Codebase Cleanup and Consolidation Report
+﻿# Smart Self — Codebase Cleanup and Consolidation Report
 
 **Document Version:** 1.0.0  
 **Date:** 2026-11-22  
@@ -27,7 +27,7 @@ This document tracks every file removed, merged, relocated, modified, or retaine
 | `check-types.cmd` | Windows batch typecheck script | Redundant with `npx tsc --noEmit` and npm scripts. | Redundant with standard tooling. |
 | `run-tests.cmd` | Windows batch test runner | Redundant with `npm test`. | Redundant with standard tooling. |
 | `run-tests.js` | Ad-hoc single test executor | Hardcoded path to a single test. | Redundant with standard tooling. |
-| `KiranaAssist_Agent_Typography_Kit.zip` | Archive zip file | Binary zip archive cluttering repository root. | Checked contents against repo files. |
+| `Smart Self_Agent_Typography_Kit.zip` | Archive zip file | Binary zip archive cluttering repository root. | Checked contents against repo files. |
 | `.dev-3000.err.log` | Local dev server log | Ephemeral runtime log file. | Zero bytes; safe to delete. |
 | `.dev-3000.out.log` | Local dev server log | Ephemeral runtime log file. | Safe to delete. |
 
@@ -57,7 +57,7 @@ This document tracks every file removed, merged, relocated, modified, or retaine
 | File / Folder Path | Architecture Role | Justification for Retention |
 |---|---|---|
 | `supabase/migrations/*` (12 files) | Database migrations | Strict version control of database schema, RLS, triggers, and RPCs. |
-| `supabase/schema.sql` | Authoritative DB schema | Complete unified PostgreSQL schema for KiranaAssist. |
+| `supabase/schema.sql` | Authoritative DB schema | Complete unified PostgreSQL schema for Smart Self. |
 | `src/lib/sales-service.ts` | Application Service | Manages POS transactions, unit-aware deduction, and offline queueing. |
 | `src/lib/grn-service.ts` | Application Service | Manages Goods Received Notes and stock intake. |
 | `src/lib/units.ts` | Domain Engine | Core dimensional conversion and unit validation engine. |

@@ -99,7 +99,7 @@ export default function AuthCallbackPage() {
             </p>
             <Link
               href="/auth"
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-emerald-800 px-4 text-xs font-bold text-white hover:bg-emerald-900"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-blue-800 px-4 text-xs font-bold text-white hover:bg-blue-900"
             >
               <ArrowLeft className="w-4 h-4" />
               Back to sign in
@@ -107,7 +107,7 @@ export default function AuthCallbackPage() {
           </>
         ) : (
           <>
-            <Loader2 className="w-8 h-8 mx-auto animate-spin text-emerald-700 dark:text-emerald-400" />
+            <Loader2 className="w-8 h-8 mx-auto animate-spin text-blue-700 dark:text-blue-400" />
             <h1 className="text-base font-bold text-slate-900 dark:text-white">
               Completing sign-in…
             </h1>

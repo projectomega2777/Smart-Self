@@ -1,4 +1,4 @@
-# KiranaAssist — Production Go-Live Checklist & Runbook
+﻿# Smart Self — Production Go-Live Checklist & Runbook
 
 **Audit Date:** November 22, 2026  
 **Auditor:** Independent Principal Software Architect & Reliability Engineer  
@@ -109,11 +109,11 @@ jarsigner -verify -verbose -certs app-release.aab
 ## 5. Google Play Console Pre-Launch Checklist
 
 - [ ] **Target API Level:** Confirmed Target SDK 34 (Android 14).
-- [ ] **Package Name:** `com.kiranaassist.app` (matches appId and manifest).
+- [ ] **Package Name:** `com.Smart Self.app` (matches appId and manifest).
 - [ ] **Version Bump:** `versionCode 2`, `versionName 1.1.1` (increment per release).
 - [ ] **Exact Alarm Policy Resolution:** Remove `SCHEDULE_EXACT_ALARM` from `AndroidManifest.xml` prior to Play Store submission (Finding AND-03).
-- [ ] **Privacy Policy URL:** Publicly accessible URL (e.g. `https://kiranaassist.app/privacy`).
-- [ ] **Account Deletion URL:** Publicly accessible self-service deletion link (e.g. `https://kiranaassist.app/account/delete`).
+- [ ] **Privacy Policy URL:** Publicly accessible URL (e.g. `https://Smart Self.app/privacy`).
+- [ ] **Account Deletion URL:** Publicly accessible self-service deletion link (e.g. `https://Smart Self.app/account/delete`).
 - [ ] **Data Safety Declarations:**
   - Data collected: User Account Info (Email), Store Inventory (Product names, prices), Transaction logs.
   - Encryption in transit: Yes (HTTPS / TLS 1.3).

@@ -1,4 +1,4 @@
-# KiranaAssist — Android Production Validation Report
+﻿# Smart Self — Android Production Validation Report
 
 **Audit Date:** November 22, 2026  
 **Auditor:** Independent Android Production Engineer & Mobile QA Specialist  
@@ -9,11 +9,11 @@
 
 ## 1. Native Architecture & Capacitor Framework Integration
 
-KiranaAssist packages its Next.js 14 static export (`out/`) into an Android native APK/AAB container using **Capacitor 8.6.0**.
+Smart Self packages its Next.js 14 static export (`out/`) into an Android native APK/AAB container using **Capacitor 8.6.0**.
 
 ### Core Configuration (`capacitor.config.ts`)
-- **Application ID:** `com.kiranaassist.app` (matches `namespace` and `applicationId` in `build.gradle`).
-- **Application Name:** `KiranaAssist`.
+- **Application ID:** `com.Smart Self.app` (matches `namespace` and `applicationId` in `build.gradle`).
+- **Application Name:** `Smart Self`.
 - **Web Asset Directory:** `out` (produced via Next.js `output: 'export'`).
 - **Android Scheme:** `https` (ensures modern secure WebView context without mixed-content vulnerabilities).
 - **Cleartext Traffic:** Disabled (`cleartext: false` in Capacitor, `usesCleartextTraffic="false"` in manifest).
@@ -82,7 +82,7 @@ In a retail cashier workflow, pressing the hardware back button must never abrup
 - **Observation:** `android/app/build.gradle` lines 25 and 27 declare:
   ```groovy
   storePassword System.getenv("KEYSTORE_PASSWORD") ?: "kirana123"
-  keyAlias System.getenv("KEY_ALIAS") ?: "kiranaassist"
+  keyAlias System.getenv("KEY_ALIAS") ?: "Smart Self"
   keyPassword System.getenv("KEY_PASSWORD") ?: "kirana123"
   ```
 - **Severity:** **MEDIUM**

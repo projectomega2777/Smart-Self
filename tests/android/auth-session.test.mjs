@@ -29,7 +29,7 @@ test('AUTH SESSION: Supabase token keys are recognised without catching unrelate
   assert.equal(isSupabaseAuthTokenKey('sb-upnyfzqdrbshmewceuyj-auth-token'), true);
   assert.equal(isSupabaseAuthTokenKey('sb-project-ref-auth-token.0'), true);
   assert.equal(isSupabaseAuthTokenKey('sb-project-ref-auth-token.12'), true);
-  assert.equal(isSupabaseAuthTokenKey('kirana_language_preference'), false);
+  assert.equal(isSupabaseAuthTokenKey('smart_self_language_preference'), false);
   assert.equal(isSupabaseAuthTokenKey('auth-token'), false);
   assert.equal(isSupabaseAuthTokenKey('sb-project-ref-auth-token-extra'), false);
 });

@@ -1,6 +1,6 @@
-# Environment Variables Guide — KiranaAssist
+﻿# Environment Variables Guide — Smart Self
 
-This document catalogs every environment variable used by **KiranaAssist** across client builds, server-side routes, Capacitor Android builds, and verification/staging test suites.
+This document catalogs every environment variable used by **Smart Self** across client builds, server-side routes, Capacitor Android builds, and verification/staging test suites.
 
 ---
 

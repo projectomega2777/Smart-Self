@@ -1,4 +1,4 @@
-# KiranaAssist Theme Architecture & Implementation
+﻿# Smart Self Theme Architecture & Implementation
 ## Document ID: `THEME_IMPLEMENTATION.md`
 **Author:** Lead UI/UX Engineer & Frontend Architect  
 **Version:** 2.0.0-production  
@@ -8,7 +8,7 @@
 
 ## 1. Executive Summary
 
-KiranaAssist features a complete, zero-flash theme engine supporting **System Default**, **Light Mode**, and **Dark Mode**. The theme engine is decoupled from device reloads, reacts instantaneously to user input, and persists across application restarts in both web browsers and the compiled Android APK.
+Smart Self features a complete, zero-flash theme engine supporting **System Default**, **Light Mode**, and **Dark Mode**. The theme engine is decoupled from device reloads, reacts instantaneously to user input, and persists across application restarts in both web browsers and the compiled Android APK.
 
 ---
 
@@ -22,7 +22,7 @@ Tailwind CSS is configured with `darkMode: 'class'`. When dark mode is active:
 
 ### 2.2 Theme Modes
 1. **System Default (`system`):**
-   Listens to the operating system / Android device preference via `window.matchMedia('(prefers-color-scheme: dark)')`. If the shopkeeper switches their Android device to Dark Mode at sunset, KiranaAssist automatically synchronizes without needing manual intervention.
+   Listens to the operating system / Android device preference via `window.matchMedia('(prefers-color-scheme: dark)')`. If the shopkeeper switches their Android device to Dark Mode at sunset, Smart Self automatically synchronizes without needing manual intervention.
 2. **Light Mode (`light`):**
    Forces a clean, warm retail-finance light palette (`#f8fafc` background, `#ffffff` surface, `#14532d` deep forest green accents).
 3. **Dark Mode (`dark`):**
@@ -30,7 +30,7 @@ Tailwind CSS is configured with `darkMode: 'class'`. When dark mode is active:
 
 ### 2.3 Elimination of White Flash on Startup
 In standard Single Page Applications (SPAs), reading theme preference in a React `useEffect` causes a white flash if the stored preference is dark mode.
-KiranaAssist eliminates this by injecting an inline, zero-dependency bootstrap script in `src/app/layout.tsx`:
+Smart Self eliminates this by injecting an inline, zero-dependency bootstrap script in `src/app/layout.tsx`:
 ```javascript
 (function() {
   try {

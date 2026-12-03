@@ -1,7 +1,7 @@
-# KiranaAssist — UI Modernization & Usability Improvement Report
+﻿# Smart Self — UI Modernization & Usability Improvement Report
 
 **Generated:** 2026-11-16  
-**Application:** KiranaAssist (Next.js 14 + Tailwind CSS + Capacitor)  
+**Application:** Smart Self (Next.js 14 + Tailwind CSS + Capacitor)  
 **Target Environment:** Smart Self Staging / Production Read-Ready  
 **Test Suite:** 81/81 Passing (0 Failures)  
 **TypeScript Build:** `npx tsc --noEmit` exited 0 (Clean)  
@@ -11,7 +11,7 @@
 
 ## 1. Executive Summary
 
-This report documents the comprehensive UI Modernization and Usability Improvement Phase completed for KiranaAssist. Every goal defined in the design brief has been implemented with strict adherence to architectural security boundaries, multi-tenant isolation, Supabase Row-Level Security (RLS), offline-first synchronization, bilingual parity (English/Hindi), and the brand's signature White-and-Forest-Green identity (`#14532D` primary, `#16A34A` action).
+This report documents the comprehensive UI Modernization and Usability Improvement Phase completed for Smart Self. Every goal defined in the design brief has been implemented with strict adherence to architectural security boundaries, multi-tenant isolation, Supabase Row-Level Security (RLS), offline-first synchronization, bilingual parity (English/Hindi), and the brand's signature White-and-Forest-Green identity (`#14532D` primary, `#16A34A` action).
 
 ### Key Accomplishments
 1. **Owner-Only Member Management:** Real-time visibility, role delegation (`owner`, `manager`, `cashier`, `staff`), invitation handling, and safe member removal with fail-closed RLS and sync-queue integration.

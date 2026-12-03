@@ -1,4 +1,4 @@
-# KiranaAssist — INR Currency Standardization & Arithmetic Engine Report
+﻿# Smart Self — INR Currency Standardization & Arithmetic Engine Report
 
 **Status:** IMPLEMENTED & VERIFIED  
 **Date:** 2026-11-22  
@@ -8,7 +8,7 @@
 
 ## 1. Overview & Standard Specification
 
-KiranaAssist is designed for retail kirana stores operating in India. In Phase 4.4.1, all monetary operations across the application layers (domain logic, presentation, database serialization, offline mutation queue) were standardized to use Indian Rupees (INR) exclusively.
+Smart Self is designed for retail kirana stores operating in India. In Phase 4.4.1, all monetary operations across the application layers (domain logic, presentation, database serialization, offline mutation queue) were standardized to use Indian Rupees (INR) exclusively.
 
 ### Canonical Currency Specifications
 - **ISO Currency Code:** `INR`

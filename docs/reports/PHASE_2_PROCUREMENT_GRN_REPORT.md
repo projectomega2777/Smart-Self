@@ -1,4 +1,4 @@
-# KiranaAssist — Phase 2: Procurement & GRN Unit-Aware Intake Report
+﻿# Smart Self — Phase 2: Procurement & GRN Unit-Aware Intake Report
 
 **Document Version:** 1.0.0  
 **Phase:** 2 of 5 (Unit-Aware Inventory & Smart Billing)  

@@ -1,4 +1,4 @@
-# KiranaAssist — Phase 3 Implementation Report
+﻿# Smart Self — Phase 3 Implementation Report
 ## POS & Smart Billing Unit-Aware Dispensation Flow
 
 **Date:** 2026-11-20  
@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary
 
-Phase 3 delivers the **POS & Smart Billing Unit-Aware Dispensation Flow** for KiranaAssist. Building upon the Phase 1 canonical quantity model (`NUMERIC(18,3)` in `g`, `ml`, `pcs`) and Phase 2 procurement intake, Phase 3 enables high-speed, unit-aware POS counter billing with exact decimal conversions, overselling prevention, server-side atomicity, immutable audit snapshots, and offline queue resilience.
+Phase 3 delivers the **POS & Smart Billing Unit-Aware Dispensation Flow** for Smart Self. Building upon the Phase 1 canonical quantity model (`NUMERIC(18,3)` in `g`, `ml`, `pcs`) and Phase 2 procurement intake, Phase 3 enables high-speed, unit-aware POS counter billing with exact decimal conversions, overselling prevention, server-side atomicity, immutable audit snapshots, and offline queue resilience.
 
 ### Key Achievements:
 1. **Unit-Aware POS Dispensation:** Support for sales in configured sale units, canonical base units, or dimensional counterparts (e.g., selling 500 g from a product stocked in kg; selling 250 ml from oil stocked in litres; selling 2 bottles of a configured 500 ml bottle product).

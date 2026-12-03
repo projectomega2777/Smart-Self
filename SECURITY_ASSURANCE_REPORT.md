@@ -1,4 +1,4 @@
-# KiranaAssist — Independent Security Assurance Report
+﻿# Smart Self — Independent Security Assurance Report
 
 **Audit Date:** November 22, 2026  
 **Auditor:** Independent Principal Application Security Architect  
@@ -8,7 +8,7 @@
 
 ## 1. Security Architecture & Threat Model
 
-KiranaAssist operates as a multi-tenant Point-of-Sale (POS) and inventory platform deployed to mobile devices via Capacitor and web browsers via Next.js. In this operational model, client devices are treated as untrusted runtime environments.
+Smart Self operates as a multi-tenant Point-of-Sale (POS) and inventory platform deployed to mobile devices via Capacitor and web browsers via Next.js. In this operational model, client devices are treated as untrusted runtime environments.
 
 ### Core Security Guarantees
 1. **Zero Trust Frontend Boundary:** No client-side check is treated as authoritative. All access controls, tenant isolation, and pricing constraints are enforced by PostgreSQL Row Level Security (RLS), security-definer procedures in the isolated `private` schema, and database triggers.

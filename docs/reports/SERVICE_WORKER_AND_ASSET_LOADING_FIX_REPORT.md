@@ -1,7 +1,7 @@
-# KiranaAssist — Critical Service Worker & Stale Asset Fix Report
+﻿# Smart Self — Critical Service Worker & Stale Asset Fix Report
 
 **Generated:** 2026-11-16  
-**Application:** KiranaAssist (Next.js 14 + Tailwind CSS + Capacitor)  
+**Application:** Smart Self (Next.js 14 + Tailwind CSS + Capacitor)  
 **Target Environment:** Local Development & Production PWA  
 **Status:** Resolved, Tested & Verified  
 **Browser Verification:** 100% 200 OK asset responses, 0 404s, 0 Service Worker errors, clean auth resolution  
@@ -76,7 +76,7 @@ AuthGate Resolution Time: < 1.0 second (redirected cleanly to /auth?next=%2F)
 ### 1. `public/sw.js` (PWA Service Worker Engine)
 - **Localhost Auto-Bypass & Self-Unregistration:** Added immediate environment check (`self.location.hostname === 'localhost' || '127.0.0.1'`). When detected, the Service Worker immediately self-unregisters via `self.registration.unregister()`, purges all existing caches, claims clients, and completely skips the `fetch` listener.
 - **Removed HTML Precaching from Install:** Replaced full HTML route pre-caching with immutable static public assets (`/manifest.webmanifest`, `/icons/icon-192.svg`, `/icons/icon-512.svg`). HTML pages are never cached during installation to prevent locking obsolete chunk hashes.
-- **Versioned Cache Separation:** Replaced single `kirana-assist-v1` cache with explicit versioning:
+- **Versioned Cache Separation:** Replaced single `smart-self-v1` cache with explicit versioning:
   - `STATIC_CACHE = 'kirana-static-v2'`
   - `RUNTIME_CACHE = 'kirana-runtime-v2'`
 - **Cache Purging on Activate:** Deletes all obsolete caches that do not match `STATIC_CACHE` or `RUNTIME_CACHE`.

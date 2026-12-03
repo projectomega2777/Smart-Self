@@ -1,7 +1,7 @@
 import type { SyncEventPayload } from './types.ts';
 import { getSupabase, isSupabaseConfigured } from './supabase.ts';
 
-const SYNC_CHANNEL_NAME = 'kirana_assist_realtime_sync';
+const SYNC_CHANNEL_NAME = 'smart_self_realtime_sync';
 type SyncCallback = (payload: SyncEventPayload) => void;
 
 class RealTimeSyncEngine {
@@ -27,7 +27,7 @@ class RealTimeSyncEngine {
     // Storage event fallback for cross-tab sync in older mobile webviews
     if (this.isClient) {
       window.addEventListener('storage', (e: StorageEvent) => {
-        if (e.key === 'kirana_assist_sync_event' && e.newValue) {
+        if (e.key === 'smart_self_sync_event' && e.newValue) {
           try {
             const payload = JSON.parse(e.newValue);
             this.notifyListeners(payload);
@@ -71,7 +71,7 @@ class RealTimeSyncEngine {
     // 2. Storage event trigger for legacy browsers / same-origin tabs
     if (this.isClient) {
       try {
-        localStorage.setItem('kirana_assist_sync_event', JSON.stringify(fullPayload));
+        localStorage.setItem('smart_self_sync_event', JSON.stringify(fullPayload));
       } catch {}
     }
 
@@ -115,7 +115,7 @@ class RealTimeSyncEngine {
     };
 
     const channel = supabase
-      .channel(`kirana-cloud-sync-${storeId}`)
+      .channel(`smartself-cloud-sync-${storeId}`)
       .on(
         'postgres_changes',
         {

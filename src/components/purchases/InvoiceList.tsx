@@ -54,9 +54,9 @@ const STATUS_CONFIG: Record<
   },
   paid: {
     label: 'Paid',
-    bg: 'bg-emerald-50',
-    text: 'text-emerald-700',
-    border: 'border-emerald-200',
+    bg: 'bg-blue-50',
+    text: 'text-blue-700',
+    border: 'border-blue-200',
     icon: CheckCircle2,
   },
 };
@@ -158,7 +158,7 @@ export function InvoiceList({
           <span className="text-[11px] font-medium text-[#64748B] dark:text-slate-400 block">
             Amount Paid
           </span>
-          <span className="text-xl font-bold text-emerald-700 dark:text-emerald-400 mt-1 block">
+          <span className="text-xl font-bold text-blue-700 dark:text-blue-400 mt-1 block">
             {formatCurrency(totalPaid)}
           </span>
           <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 block">
@@ -193,7 +193,7 @@ export function InvoiceList({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by invoice #, supplier name..."
-            className="w-full h-9 pl-9 pr-3 bg-[#F8FAF9] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-white placeholder-slate-400 dark:placeholder:text-slate-500 focus:outline-hidden focus:ring-1 focus:ring-[#14532D] focus:border-[#14532D] dark:focus:border-emerald-500 transition-colors"
+            className="w-full h-9 pl-9 pr-3 bg-[#F8FAF9] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-white placeholder-slate-400 dark:placeholder:text-slate-500 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] focus:border-[#1E3A8A] dark:focus:border-blue-500 transition-colors"
           />
         </div>
 
@@ -203,7 +203,7 @@ export function InvoiceList({
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-9 px-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-white focus:outline-hidden focus:ring-1 focus:ring-[#14532D]"
+            className="h-9 px-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-white focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A]"
           >
             <option value="all">All Statuses</option>
             <option value="unpaid">Unpaid</option>
@@ -215,7 +215,7 @@ export function InvoiceList({
           <select
             value={supplierFilter}
             onChange={(e) => setSupplierFilter(e.target.value)}
-            className="h-9 px-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-white focus:outline-hidden focus:ring-1 focus:ring-[#14532D] max-w-[150px] truncate"
+            className="h-9 px-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-[#1E293B] dark:text-white focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A] max-w-[150px] truncate"
           >
             <option value="all">All Suppliers</option>
             {suppliers.map((s) => (
@@ -232,7 +232,7 @@ export function InvoiceList({
                 triggerHaptic(15);
                 onAdd();
               }}
-              className="h-9 px-3 rounded-lg bg-[#14532D] hover:bg-[#166534] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors shrink-0"
+              className="h-9 px-3 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Record Bill</span>
@@ -244,7 +244,7 @@ export function InvoiceList({
       {/* Invoice List Content */}
       {loading ? (
         <div className="p-8 text-center bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xs">
-          <div className="w-6 h-6 border-2 border-[#14532D] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+          <div className="w-6 h-6 border-2 border-[#1E3A8A] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
           <p className="text-xs text-[#64748B] dark:text-slate-400">Loading invoices...</p>
         </div>
       ) : filteredInvoices.length === 0 ? (
@@ -264,7 +264,7 @@ export function InvoiceList({
             <button
               type="button"
               onClick={onAdd}
-              className="h-8 px-3.5 rounded-lg bg-[#14532D] hover:bg-[#166534] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-colors"
+              className="h-8 px-3.5 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Record First Bill</span>
@@ -298,7 +298,7 @@ export function InvoiceList({
                   }}
                   className="flex items-start gap-3 text-left min-w-0 flex-1 w-full sm:w-auto"
                 >
-                  <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-[#14532D] dark:text-emerald-300 border border-emerald-100 dark:border-emerald-800 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0 font-bold">
+                  <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-950 text-[#1E3A8A] dark:text-blue-300 border border-blue-100 dark:border-blue-800 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0 font-bold">
                     <Receipt className="w-4 h-4" />
                   </div>
 
@@ -347,7 +347,7 @@ export function InvoiceList({
                         <div
                           className={`h-full ${
                             percentPaid >= 100
-                              ? 'bg-emerald-600'
+                              ? 'bg-blue-600'
                               : percentPaid > 0
                               ? 'bg-amber-500'
                               : 'bg-transparent'
@@ -374,7 +374,7 @@ export function InvoiceList({
                         {formatCurrency(balance)} due
                       </div>
                     ) : (
-                      <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                      <div className="text-[11px] font-semibold text-blue-700 dark:text-blue-400">
                         Settled
                       </div>
                     )}
@@ -388,7 +388,7 @@ export function InvoiceList({
                           triggerHaptic(10);
                           onRecordPayment(inv);
                         }}
-                        className="h-8 px-2.5 rounded-lg bg-[#14532D] hover:bg-[#166534] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-xs font-semibold text-white flex items-center gap-1 shadow-2xs transition-colors"
+                        className="h-8 px-2.5 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600 text-xs font-semibold text-white flex items-center gap-1 shadow-2xs transition-colors"
                         title="Record Payment"
                       >
                         <CreditCard className="w-3.5 h-3.5" />

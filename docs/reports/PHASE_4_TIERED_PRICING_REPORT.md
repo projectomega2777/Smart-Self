@@ -1,4 +1,4 @@
-# KiranaAssist — Phase 4 Completion Report
+﻿# Smart Self — Phase 4 Completion Report
 ## Price Lists & Multi-Unit Tiered Pricing
 
 **Date:** November 20, 2026  
@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary
 
-Phase 4 of the KiranaAssist Unit-Aware Inventory & Smart Billing architecture has been designed, implemented, and comprehensively verified locally. 
+Phase 4 of the Smart Self Unit-Aware Inventory & Smart Billing architecture has been designed, implemented, and comprehensively verified locally. 
 
 This phase introduces an enterprise-grade pricing engine for neighborhood kirana stores, supporting:
 - **Multiple sale units** per inventory item with unit-specific price points.

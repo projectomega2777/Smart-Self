@@ -15,7 +15,7 @@ export function Badge({
   ...props
 }: BadgeProps) {
   const variantClasses = {
-    ok: 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-900 dark:text-emerald-300 border-emerald-400 dark:border-emerald-700',
+    ok: 'bg-blue-100 dark:bg-blue-950/80 text-blue-900 dark:text-blue-300 border-blue-400 dark:border-blue-700',
     warning:
       'bg-amber-100 dark:bg-amber-950/80 text-amber-950 dark:text-amber-300 border-amber-400 dark:border-amber-700',
     critical:

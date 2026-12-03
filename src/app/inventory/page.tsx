@@ -81,7 +81,7 @@ export default function InventoryPage() {
             </Link>
             <div>
               <div className="flex items-center gap-2">
-                <span className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-100 dark:border-emerald-800 text-[#14532D] dark:text-emerald-400 flex items-center justify-center font-bold">
+                <span className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-800 text-[#1E3A8A] dark:text-blue-400 flex items-center justify-center font-bold">
                   <Package className="w-4 h-4" />
                 </span>
                 <h1 className="text-base sm:text-lg font-bold text-[#1E293B] dark:text-white tracking-tight">
@@ -108,7 +108,7 @@ export default function InventoryPage() {
                 }}
                 className={`h-8 px-3 rounded-md text-xs font-medium transition-colors ${
                   viewScope === 'branch'
-                    ? 'bg-white dark:bg-slate-700 text-[#14532D] dark:text-emerald-400 font-semibold shadow-2xs'
+                    ? 'bg-white dark:bg-slate-700 text-[#1E3A8A] dark:text-blue-400 font-semibold shadow-2xs'
                     : 'text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white'
                 }`}
               >
@@ -122,7 +122,7 @@ export default function InventoryPage() {
                 }}
                 className={`h-8 px-3 rounded-md text-xs font-medium transition-colors ${
                   viewScope === 'all'
-                    ? 'bg-white dark:bg-slate-700 text-[#14532D] dark:text-emerald-400 font-semibold shadow-2xs'
+                    ? 'bg-white dark:bg-slate-700 text-[#1E3A8A] dark:text-blue-400 font-semibold shadow-2xs'
                     : 'text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white'
                 }`}
               >
@@ -134,7 +134,7 @@ export default function InventoryPage() {
               href="/scan"
               className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[#1E293B] dark:text-slate-200 font-semibold text-xs flex items-center gap-1.5 shadow-2xs transition-colors"
             >
-              <QrCode className="w-3.5 h-3.5 text-[#14532D] dark:text-emerald-400" />
+              <QrCode className="w-3.5 h-3.5 text-[#1E3A8A] dark:text-blue-400" />
               <span>Scan Item</span>
             </Link>
 
@@ -144,7 +144,7 @@ export default function InventoryPage() {
                 triggerHaptic(15);
                 setIsQuickAddOpen(true);
               }}
-              className="h-8 px-3.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors"
+              className="h-8 px-3.5 rounded-lg bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors"
             >
               <Zap className="w-3.5 h-3.5 fill-white stroke-none" />
               <span>Quick Add Stock</span>
@@ -168,15 +168,15 @@ export default function InventoryPage() {
         <div
           className={`rounded-xl p-3 border flex items-center justify-between text-xs transition-all ${
             syncPulse
-              ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
+              ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-400 dark:border-blue-700 text-blue-900 dark:text-blue-200'
               : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-[#64748B] dark:text-slate-400'
           }`}
         >
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
             <span className="font-medium text-[#1E293B] dark:text-slate-200">
               {syncPulse ? (
-                <strong className="text-emerald-800 dark:text-emerald-300">
+                <strong className="text-blue-800 dark:text-blue-300">
                   ⚡ Stock updated and synchronized across devices!
                 </strong>
               ) : (
@@ -194,7 +194,7 @@ export default function InventoryPage() {
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="text-[#14532D] dark:text-emerald-400 font-semibold hover:underline flex items-center gap-1"
+              className="text-[#1E3A8A] dark:text-blue-400 font-semibold hover:underline flex items-center gap-1"
             >
               <span>Store Dashboard</span>
               <ArrowRight className="w-3.5 h-3.5" />

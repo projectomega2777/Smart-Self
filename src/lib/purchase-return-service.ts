@@ -84,7 +84,7 @@ function toDbMovementRow(m: StockMovement): Record<string, unknown> {
 
 export class PurchaseReturnService {
   private static getStorageKey(storeId: string): string {
-    return `kirana_returns_${storeId}`;
+    return `smart_self_returns_${storeId}`;
   }
 
   // ─── Local Storage Helpers ─────────────────────────────────────────────────

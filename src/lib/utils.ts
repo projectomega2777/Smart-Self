@@ -42,9 +42,9 @@ export function getItemStatusInfo(item: InventoryItem): ItemStatusInfo {
   const isLowStock = !isOutOfStock && item.current_stock <= item.min_stock_threshold;
 
   let badgeColor = {
-    bg: 'bg-emerald-100 dark:bg-emerald-950',
-    text: 'text-emerald-900 dark:text-emerald-300 font-bold',
-    border: 'border-emerald-500',
+    bg: 'bg-blue-100 dark:bg-blue-950',
+    text: 'text-blue-900 dark:text-blue-300 font-bold',
+    border: 'border-blue-500',
     label: `${daysUntilExpiry}d left`,
   };
 

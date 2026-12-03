@@ -1,4 +1,4 @@
-# KiranaAssist — Database Migration Guide
+﻿# Smart Self — Database Migration Guide
 
 **Scope:** `supabase/schema.sql` and `supabase/migrations/*.sql` (19 migrations, up through `20261201_phase_4_5_security_remediation.sql`).
 

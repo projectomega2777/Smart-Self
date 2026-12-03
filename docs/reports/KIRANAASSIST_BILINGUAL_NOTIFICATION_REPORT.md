@@ -1,4 +1,4 @@
-# KIRANAASSIST_BILINGUAL_NOTIFICATION_REPORT.md
+﻿# Smart Self_BILINGUAL_NOTIFICATION_REPORT.md
 
 ## Bilingual Notification System Report
 
@@ -285,7 +285,7 @@ This report documents the implementation of complete Hindi/English bilingual mes
 ##### Portal Messages
 | Key | English | Hindi |
 |-----|---------|-------|
-| `portal.title` | KiranaAssist Owner Executive Portal | किरानाअसिस्ट मालिक एग्जीक्यूटिव पोर्टल |
+| `portal.title` | Smart Self Owner Executive Portal | किरानाअसिस्ट मालिक एग्जीक्यूटिव पोर्टल |
 | `portal.subtitle` | Financial metrics, expiry risk and wholesale purchase orders across your store | वित्तीय आंकड़े, एक्सपायरी जोखिम और थोक खरीद आदेश |
 | `portal.activeBranch` | Active Branch | सक्रिय शाखा |
 | `portal.allBranches` | All Branches ({{count}} SKUs) | सभी शाखाएं ({{count}} SKUs) |
@@ -345,7 +345,7 @@ This report documents the implementation of complete Hindi/English bilingual mes
 | `settings.userPhone` | Phone Number | फ़ोन नंबर |
 | `settings.userRole` | Role | पद (Role) |
 | `settings.logout` | Log Out | लॉग आउट करें |
-| `settings.logoutConfirm` | Are you sure you want to log out of KiranaAssist? | क्या आप वाकई किरानाअसिस्ट से लॉग आउट करना चाहते हैं? |
+| `settings.logoutConfirm` | Are you sure you want to log out of Smart Self? | क्या आप वाकई किरानाअसिस्ट से लॉग आउट करना चाहते हैं? |
 | `settings.notLoggedIn` | You are not signed in. | आप अभी लॉग इन नहीं हैं। |
 | `settings.goToLogin` | Go to Login | लॉगिन पर जाएं |
 | `settings.authProvider` | Sign-in method | साइन-इन का तरीका |
@@ -399,7 +399,7 @@ This report documents the implementation of complete Hindi/English bilingual mes
 | `settings.privacyPolicy` | Privacy Policy | गोपनीयता नीति (Privacy Policy) |
 | `termsOfService` | Terms | नियम और शर्तें (Terms) |
 | `helpSupport` | Help & Owner Support | दुकानदार हेल्पलाइन सहायता |
-| `aboutApp` | About KiranaAssist | किरानाअसिस्ट के बारे में |
+| `aboutApp` | About Smart Self | किरानाअसिस्ट के बारे में |
 | `aboutVersion` | Version | वर्शन |
 | `aboutFramework` | Framework | फ्रेमवर्क |
 | `aboutSync` | Sync | सिंक |
@@ -413,18 +413,18 @@ This report documents the implementation of complete Hindi/English bilingual mes
 | `confirmDelete` | Clear local data | लोकल डेटा साफ़ करें |
 | `accountDeletionInfo` | To request deletion of your cloud account and data, use the account deletion portal. | क्लाउड खाता और डेटा हटाने का अनुरोध करने के लिए खाता हटाने का पोर्टल इस्तेमाल करें। |
 | `accountDeletionPortal` | Account deletion portal | खाता हटाने का पोर्टल |
-| `privacyTitle` | KiranaAssist privacy commitment | किरानाअसिस्ट की गोपनीयता प्रतिबद्धता |
+| `privacyTitle` | Smart Self privacy commitment | किरानाअसिस्ट की गोपनीयता प्रतिबद्धता |
 | `privacyBody1` | Your store data (items, costs, selling prices and purchase orders) belongs to your business. It is never sold or shared with advertisers. | आपकी दुकान का डेटा (सामान, लागत, बिक्री भाव और खरीद आदेश) आपके व्यापार का है। इसे कभी बेचा या विज्ञापनदाताओं से साझा नहीं किया जाता। |
 | `privacyBody2` | Inventory is stored on this device and, when you are signed in and Supabase is configured, in your private PostgreSQL project protected by row-level security. | इन्वेंट्री इस डिवाइस पर और, जब आप लॉग इन हैं और सुपाबेस कॉन्फ़िगर है, आपके निजी पोस्टग्रेस प्रोजेक्ट में row-level security के साथ सुरक्षित रहती है। |
 | `privacyBody3` | Packaging photos are sent to the OCR service only when a Vision API key is configured on the server. Otherwise the app uses on-device parsing or asks you to enter details manually. | पैकेट की फोटो ओसीआर सेवा को केवल तब भेजी जाती है जब सर्वर पर Vision API कुंजी कॉन्फ़िगर हो। अन्यथा ऐप डिवाइस पर पढ़ता है या जानकारी मैनुअल दर्ज करने को कहता है। |
 | `privacyBody4` | Customer phone numbers entered for WhatsApp deals stay on this device and are only used to open WhatsApp. | व्हाट्सएप डील के लिए दर्ज ग्राहक फोन नंबर इस डिवाइस पर रहते हैं और केवल व्हाट्सएप खोलने के लिए इस्तेमाल होते हैं। |
 | `privacyFullLink` | Open the full privacy policy | पूरी गोपनीयता नीति खोलें |
 | `deletionPortalLink` | Open the account deletion portal | खाता हटाने का पोर्टल खोलें |
-| `termsTitle` | KiranaAssist commercial terms | किरानाअसिस्ट के व्यावसायिक नियम |
-| `termsBody1` | KiranaAssist supports retail inventory management, expiry loss prevention and supplier ordering. | किरानाअसिस्ट खुदरा इन्वेंट्री प्रबंधन, एक्सपायरी नुकसान रोकथाम और सप्लायर ऑर्डर में सहायता करता है। |
+| `termsTitle` | Smart Self commercial terms | किरानाअसिस्ट के व्यावसायिक नियम |
+| `termsBody1` | Smart Self supports retail inventory management, expiry loss prevention and supplier ordering. | किरानाअसिस्ट खुदरा इन्वेंट्री प्रबंधन, एक्सपायरी नुकसान रोकथाम और सप्लायर ऑर्डर में सहायता करता है। |
 | `termsBody2` | OCR and barcode matching can be wrong. The store operator must verify the physical package, price and expiry before saving or billing. | ओसीआर और बारकोड मिलान गलत हो सकते हैं। सहेदने या बिल बनाने से पहले दुकानदार को पैकेट, भाव और एक्सपायरी खुद जांचनी चाहिए। |
 | `termsBody3` | Stock and price records are only as accurate as the data entered. Keep regular backups and review sync status. | स्टॉक और भाव की सटीकता दर्ज किए गए डेटा पर निर्भर है। नियमित बैकअप रखें और सिंक स्थिति देखें। |
-| `aboutBody` | KiranaAssist is a dual-interface retail workspace for Indian grocery stores and multi-branch owners. It combines a mobile stock floor with an owner analytics portal. | किरानाअसिस्ट भारतीय किराना दुकानों और मल्टी-ब्रांच मालिकों के लिए दोहरे इंटरफ़ेस वाला खुदरा वर्कस्पेस है। इसमें मोबाइल स्टॉक फ्लोर और मालिक एनालिटिक्स पोर्टल शामिल हैं। |
+| `aboutBody` | Smart Self is a dual-interface retail workspace for Indian grocery stores and multi-branch owners. It combines a mobile stock floor with an owner analytics portal. | किरानाअसिस्ट भारतीय किराना दुकानों और मल्टी-ब्रांच मालिकों के लिए दोहरे इंटरफ़ेस वाला खुदरा वर्कस्पेस है। इसमें मोबाइल स्टॉक फ्लोर और मालिक एनालिटिक्स पोर्टल शामिल हैं। |
 | `aboutVersion` | Version | वर्शन |
 | `aboutFramework` | Framework | फ्रेमवर्क |
 | `aboutSync` | Sync | सिंक |
@@ -497,7 +497,7 @@ This report documents the implementation of complete Hindi/English bilingual mes
 |-----|---------|-------|
 | `billing.title` | Billing & Checkout | बिलिंग और चेकआउट |
 | `billing.unavailableTitle` | Billing is not available in this build | इस बिल्ड में बिलिंग उपलब्ध नहीं है |
-| `billing.unavailableDesc` | KiranaAssist currently manages inventory and WhatsApp deals. There is no cart, checkout, GST invoice or payment recording screen, so no billing totals are reported as verified. | KiranaAssist अभी इन्वेंट्री और व्हाट्सएप डील संभालता है। कार्ट, चेकआउट, जीएसटी बिल या भुगतान दर्ज करने की स्क्रीन नहीं है, इसलिए किसी बिलिंग कुल राशि को सत्यापित नहीं बताया जाता। |
+| `billing.unavailableDesc` | Smart Self currently manages inventory and WhatsApp deals. There is no cart, checkout, GST invoice or payment recording screen, so no billing totals are reported as verified. | Smart Self अभी इन्वेंट्री और व्हाट्सएप डील संभालता है। कार्ट, चेकआउट, जीएसटी बिल या भुगतान दर्ज करने की स्क्रीन नहीं है, इसलिए किसी बिलिंग कुल राशि को सत्यापित नहीं बताया जाता। |
 
 ### Language Selector Implementation
 

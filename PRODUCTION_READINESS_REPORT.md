@@ -1,4 +1,4 @@
-# KiranaAssist — Production Readiness Report
+﻿# Smart Self — Production Readiness Report
 
 **Date:** 2026-12-02  
 **Branch:** `main` (head commit `7553319` + release-prep hardening)  

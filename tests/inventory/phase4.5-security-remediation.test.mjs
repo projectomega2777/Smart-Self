@@ -1,7 +1,7 @@
-/**
+﻿/**
  * phase4.5-security-remediation.test.mjs
  *
- * KiranaAssist — Phase 4.5 Security Remediation & Offline Ticket Verification Suite
+ * Smart Self — Phase 4.5 Security Remediation & Offline Ticket Verification Suite
  *
  * Verifies:
  * - SEC-01: post_grn_receipt_atomic & post_purchase_return_atomic as authenticated

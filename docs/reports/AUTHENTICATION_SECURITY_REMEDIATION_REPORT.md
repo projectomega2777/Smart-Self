@@ -1,4 +1,4 @@
-# KiranaAssist — Authentication Security Remediation Report
+﻿# Smart Self — Authentication Security Remediation Report
 
 **Date:** 2026-11-14
 **Scope:** Supabase Auth integration, session lifecycle, login/logout, OAuth callback, protected routes, role display, local user persistence, auth-related UI and tests
@@ -8,7 +8,7 @@
 
 ## 1. Executive summary
 
-KiranaAssist previously presented a fully authenticated owner session to every visitor without contacting Supabase. The application initialised React state with `DEMO_USER` ("Ramesh Sharma"), re-created that user from `localStorage` whenever no user was stored, fabricated a Google user with `usr-${Date.now()}`, and accepted a hard-coded phone OTP (`482910` / `123456`). It never called `signInWithPassword`, `signInWithOAuth`, `getSession`, `onAuthStateChange` or `signOut`. Logging out immediately re-created the demo session.
+Smart Self previously presented a fully authenticated owner session to every visitor without contacting Supabase. The application initialised React state with `DEMO_USER` ("Ramesh Sharma"), re-created that user from `localStorage` whenever no user was stored, fabricated a Google user with `usr-${Date.now()}`, and accepted a hard-coded phone OTP (`482910` / `123456`). It never called `signInWithPassword`, `signInWithOAuth`, `getSession`, `onAuthStateChange` or `signOut`. Logging out immediately re-created the demo session.
 
 This remediation replaces that entire path with genuine Supabase Auth:
 
@@ -752,7 +752,7 @@ insert into public.stores (id, owner_id, name, owner_name, phone, address)
 values (
   '00000000-0000-4000-8000-000000000001',
   'bd6a97ad-b1d4-4ca3-b030-091cc06faef0',
-  'KiranaAssist Staging Store',
+  'Smart Self Staging Store',
   'Staging Owner',
   '+910000000000',
   'Staging only — no real customer data'
