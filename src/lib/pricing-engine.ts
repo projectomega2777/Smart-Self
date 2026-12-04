@@ -106,8 +106,15 @@ export class PricingEngine {
     assertConvertible(inputResolution, stock);
 
     // 1. Calculate canonical base quantity & stock delta
+    // `quantityBase` is the authoritative amount that gets persisted and
+    // deducted. `stockDelta` is only the display/legacy equivalent in the
+    // item's stock unit, so it may be rounded: selling 2 pcs of a 12-pc pack
+    // is exactly 2 base pieces but 0.167 packs, which must not abort billing.
     const quantityBase = toBase(quantity, unit, context, { decimals: 3 });
-    const stockDelta = fromBase(quantityBase, stock.unit, context, { decimals: 3 });
+    const stockDelta = fromBase(quantityBase, stock.unit, context, {
+      decimals: 3,
+      strict: false,
+    });
 
     // 2. Base pricing per configured sale unit (canonical integer paise)
     const baseSellingPricePaise = toPaise(item.selling_price ?? 0);

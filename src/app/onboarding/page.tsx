@@ -11,11 +11,13 @@ import {
   ShieldCheck,
   Store,
   User as UserIcon,
+  Users,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage, LanguageCode } from '@/context/LanguageContext';
 import { safeInternalNextPath } from '@/lib/auth-session';
 import { triggerHaptic } from '@/lib/utils';
+import { MemberService } from '@/lib/member-service';
 
 const E164_PHONE_PATTERN = /^\+[1-9]\d{7,14}$/;
 
@@ -34,10 +36,18 @@ export default function OnboardingPage() {
     user,
     currentStore,
     isLoading,
+    hasResolvedStore,
     sendPhoneVerificationOtp,
     verifyPhoneOtp,
     completeOnboarding,
   } = useAuth();
+
+  const [invitations, setInvitations] = useState<Array<{
+    id: string;
+    store_name?: string;
+    role: string;
+  }>>([]);
+  const [invitesLoading, setInvitesLoading] = useState(true);
 
   const [fullName, setFullName] = useState('');
   const [storeName, setStoreName] = useState('');
@@ -58,6 +68,31 @@ export default function OnboardingPage() {
     const params = new URLSearchParams(window.location.search);
     setNextPath(safeInternalNextPath(params.get('next')));
   }, []);
+
+  useEffect(() => {
+    if (hasResolvedStore && user) {
+      router.replace('/');
+      return;
+    }
+  }, [hasResolvedStore, user, router]);
+
+  useEffect(() => {
+    const loadInvitations = async () => {
+      if (!user) {
+        setInvitesLoading(false);
+        return;
+      }
+      try {
+        const data = await MemberService.getMyInvitations();
+        setInvitations(data);
+      } catch {
+        // Ignore errors - invitations are optional
+      } finally {
+        setInvitesLoading(false);
+      }
+    };
+    loadInvitations();
+  }, [user]);
 
   useEffect(() => {
     if (user?.name && !fullName) setFullName(user.name);
@@ -248,6 +283,50 @@ export default function OnboardingPage() {
               {t('onboarding.subtitle')}
             </p>
           </div>
+
+          {!invitesLoading && invitations.length > 0 && (
+            <div className="mt-4 rounded-2xl border border-blue-200 bg-blue-50 p-4 dark:border-blue-900/70 dark:bg-blue-950/30">
+              <div className="flex items-start gap-3">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-100 dark:bg-blue-900/60">
+                  <Users className="h-4 w-4 text-blue-700 dark:text-blue-400" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                    {t('onboarding.pendingInvitationsTitle')}
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                    {t('onboarding.pendingInvitationsBody', { count: invitations.length })}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {invitations.slice(0, 3).map((inv) => (
+                      <span
+                        key={inv.id}
+                        className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
+                      >
+                        {inv.store_name || t('members.unknownStore')}
+                        <span className="text-[9px] opacity-70">
+                          {t(`members.${inv.role}`)}
+                        </span>
+                      </span>
+                    ))}
+                    {invitations.length > 3 && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        +{invitations.length - 3} more
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => router.push('/join')}
+                    className="mt-3 inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-700 px-3 text-xs font-bold text-white hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-700"
+                  >
+                    <ArrowRight className="h-3.5 w-3.5" />
+                    {t('onboarding.joinStore')}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
             <div className="space-y-1.5">

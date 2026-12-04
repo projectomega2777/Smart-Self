@@ -103,15 +103,15 @@ export default function OwnerPortalPage() {
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="text-[#1E3A8A] dark:text-blue-400 font-semibold hover:underline flex items-center gap-1"
+              className="text-emerald-800 dark:text-emerald-400 font-semibold hover:underline flex items-center gap-1"
             >
-              <span>Store Dashboard</span>
+              <span>{t('nav.posBilling') || 'Store Dashboard'}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
             {canManageMembers && (
               <Link
                 href="/members"
-                className="text-[#1E3A8A] dark:text-blue-400 font-semibold hover:underline flex items-center gap-1"
+                className="text-emerald-800 dark:text-emerald-400 font-semibold hover:underline flex items-center gap-1"
               >
                 <span>{t('members.title')}</span>
                 <ArrowRight className="w-3.5 h-3.5" />

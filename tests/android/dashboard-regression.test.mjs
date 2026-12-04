@@ -121,14 +121,18 @@ test('Dashboard - Billing transactions decrement stock without going negative', 
 test('Dashboard - Role restrictions prevent staff from accessing owner-only actions', () => {
   const sidebarContent = readFileSync(join(WORKSPACE, 'src/components/dashboard/Sidebar.tsx'), 'utf8');
 
-  // Verify role check is implemented
-  assert.match(sidebarContent, /isOwner\s*=\s*!user\s*\|\|\s*user\.role\s*===\s*'owner'\s*\|\|\s*user\.role\s*===\s*'manager'/);
+  // Verify strict ownership: only the primary store owner gets owner items.
+  assert.match(
+    sidebarContent,
+    /const isOwner = isStoreOwner\(user, currentStore\)/
+  );
+  assert.doesNotMatch(sidebarContent, /user\.role === 'manager'/);
 
-  // Verify purchases and members have ownerOnly flag
-  assert.match(sidebarContent, /id:\s*'purchases'[\s\S]*?ownerOnly:\s*true/);
+  // Verify purchases and members are owner-gated
+  assert.match(sidebarContent, /id:\s*'purchases'[\s\S]*?storeOwnerOnly:\s*true/);
   assert.match(sidebarContent, /id:\s*'members'[\s\S]*?ownerOnly:\s*true/);
 
-  // Verify that item.ownerOnly hides the nav item when not owner/manager
+  // Verify that item.ownerOnly hides the nav item when not the owner
   assert.match(sidebarContent, /if\s*\(item\.ownerOnly\s*&&\s*!isOwner\)\s*\{\s*return\s+null;\s*\}/);
 });
 

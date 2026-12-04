@@ -43,7 +43,7 @@ import {
   findDuplicateItem,
   DuplicateMatch,
 } from '@/lib/inventory-duplicates';
-import { isNativePlatform, takeNativePhoto } from '@/lib/capacitor-bridge';
+import { isNativePlatform, takeNativePhoto, processOcrRequest } from '@/lib/capacitor-bridge';
 
 type ScanTab = 'camera' | 'manual' | 'ocr';
 
@@ -94,7 +94,7 @@ function resultTitleKey(kind: DecodedScanResult['kind']): string {
 
 export function CameraScanner() {
   const { items, store, adjustStock, addItem, updateItem } = useInventory();
-  const { t, formatCurrency } = useLanguage();
+  const { t, language, formatCurrency } = useLanguage();
   const toast = useToast();
 
   const [activeTab, setActiveTab] = useState<ScanTab>('camera');
@@ -575,7 +575,7 @@ export function CameraScanner() {
     setHasCopiedText(false);
   };
 
-  // OCR handler for Tab 3 (real photo OCR without fake fallback)
+  // OCR handler for Tab 3 (real photo OCR using native ML Kit or server API)
   const handleOcrUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -592,13 +592,11 @@ export function CameraScanner() {
       setCapturedOcrImage(dataUrl);
 
       try {
-        const response = await fetch('/api/scan', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ image: dataUrl }),
-        });
+        // Use native ML Kit on Android, server API on web. Hindi labels need
+        // the Devanagari recognizer.
+        const script = language === 'hi' ? 'devanagari' : 'latin';
+        const data = await processOcrRequest({ image: dataUrl, script });
 
-        const data = await response.json();
         if (data.success && data.result) {
           const result = data.result as OcrExtractionResult;
           const suggested = result.suggested_fields ?? [];

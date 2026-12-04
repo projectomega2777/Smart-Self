@@ -1,10 +1,17 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
+import { Receipt } from 'lucide-react';
 import { PortalSidebar } from './PortalSidebar';
 import { DesktopTitleBar } from '../desktop/DesktopTitleBar';
 import { RemoteStatusBanner } from '../RemoteStatusBanner';
 import { AuthGate } from '../AuthGate';
+import { Navigation } from '../Navigation';
+import { useAuth } from '@/context/AuthContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { isStoreOwner } from '@/lib/member-permissions';
+import { triggerHaptic } from '@/lib/utils';
 import { isDesktopApp } from '@/lib/desktop-bridge';
 
 interface PortalLayoutProps {
@@ -14,10 +21,15 @@ interface PortalLayoutProps {
 export function PortalLayout({ children }: PortalLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [desktopMode, setDesktopMode] = useState(false);
+  const { user, currentStore } = useAuth();
+  const { t } = useLanguage();
 
   React.useEffect(() => {
     setDesktopMode(isDesktopApp());
   }, []);
+
+  // One-tap return to POS for the primary store owner only.
+  const isStrictStoreOwner = isStoreOwner(user, currentStore);
 
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex flex-col">
@@ -46,17 +58,36 @@ export function PortalLayout({ children }: PortalLayoutProps) {
                 </svg>
               </button>
               <span className="text-sm font-semibold text-[#1E293B] dark:text-white">
-                Smart Self Portal
+                {isStrictStoreOwner
+                  ? 'Smart Self Portal'
+                  : t('nav.staffWorkspace') || 'Staff Workspace'}
               </span>
-              <div className="w-10" />
+              <Link
+                href="/"
+                onClick={() => triggerHaptic(15)}
+                className="min-w-[40px] min-h-[40px] px-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-800 text-white text-xs font-bold active:scale-95 transition-transform"
+                title={t('nav.posBilling') || 'POS Billing'}
+                aria-label={t('nav.posBilling') || 'POS Billing'}
+              >
+                <Receipt className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t('nav.pos') || 'POS'}</span>
+              </Link>
             </div>
           </header>
 
-          <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
+          <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 lg:pb-6">
             <AuthGate>{children}</AuthGate>
           </main>
         </div>
       </div>
+
+      {/* Mobile / tablet bottom navigation — hidden while the sidebar drawer
+          is open so it does not overlay the drawer/backdrop */}
+      {!sidebarOpen && (
+        <div className="lg:hidden">
+          <Navigation />
+        </div>
+      )}
     </div>
   );
 }

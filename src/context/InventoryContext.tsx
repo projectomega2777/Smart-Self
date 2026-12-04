@@ -51,8 +51,11 @@ const InventoryContext = createContext<InventoryContextType | undefined>(undefin
 export function InventoryProvider({ children }: { children: React.ReactNode }) {
   const { currentStore } = useAuth();
   const toast = useToast();
-  const [allItems, setAllItems] = useState<InventoryItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Local-first: initialize from local cache synchronously, then refresh from cloud in background
+  const [allItems, setAllItems] = useState<InventoryItem[]>(() =>
+    StorageService.getLocalItems()
+  );
+  const [loading, setLoading] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState<number>(Date.now());
   const [syncPulse, setSyncPulse] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
@@ -74,14 +77,19 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
       console.error('Failed to load inventory data:', err);
       setAllItems(StorageService.getLocalItems());
       toast.error('messages.loadFailed');
-    } finally {
-      setLoading(false);
     }
   }, [toast]);
 
+  // Initial background refresh from cloud (non-blocking)
   useEffect(() => {
-    refreshItems();
+    let mounted = true;
+    StorageService.getItems().then((fetchedItems) => {
+      if (mounted) setAllItems(fetchedItems);
+    });
+    return () => { mounted = false; };
+  }, []);
 
+  useEffect(() => {
     // Subscribe to cross-tab / cross-device real-time sync
     const unsubscribe = syncEngine.subscribe((payload) => {
       setLastSyncTime(payload.timestamp);
@@ -100,14 +108,15 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
       } else if (payload.type === 'ITEM_DELETED' && payload.itemId) {
         setAllItems((prev) => prev.filter((i) => i.id !== payload.itemId));
       } else if (payload.type === 'STORE_SWITCHED') {
-        refreshItems();
+        // Trigger background refresh
+        StorageService.getItems().then((fetchedItems) => setAllItems(fetchedItems));
       } else if (payload.type === 'BULK_STOCK_RESTORE') {
-        refreshItems();
+        StorageService.getItems().then((fetchedItems) => setAllItems(fetchedItems));
       }
     });
 
     return () => unsubscribe();
-  }, [refreshItems]);
+  }, []);
 
   const syncNow = useCallback(async () => {
     if (isSyncing) return;

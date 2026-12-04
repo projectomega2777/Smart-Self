@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
+import { MemberService } from '@/lib/member-service';
 
 export default function AuthCallbackPage() {
   const router = useRouter();
@@ -49,13 +50,23 @@ export default function AuthCallbackPage() {
     // parse/exchange the OAuth response before returning the session.
     supabase.auth
       .getSession()
-      .then(({ data, error: sessionError }) => {
+      .then(async ({ data, error: sessionError }) => {
         if (!active) return;
         if (sessionError) {
           setError(sessionError.message);
           return;
         }
         if (data.session) {
+          // Check for pending invitations after successful auth
+          try {
+            const invitations = await MemberService.getMyInvitations();
+            if (invitations.length > 0) {
+              router.replace('/join');
+              return;
+            }
+          } catch {
+            // Don't block login on failed invitation lookup
+          }
           router.replace(safeNext);
           return;
         }
@@ -76,7 +87,20 @@ export default function AuthCallbackPage() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!active) return;
-      if (session) router.replace(safeNext);
+      if (session) {
+        // Check for pending invitations on auth state change too
+        MemberService.getMyInvitations()
+          .then((invitations) => {
+            if (invitations.length > 0) {
+              router.replace('/join');
+            } else {
+              router.replace(safeNext);
+            }
+          })
+          .catch(() => {
+            router.replace(safeNext);
+          });
+      }
     });
 
     return () => {

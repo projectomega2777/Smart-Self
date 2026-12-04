@@ -48,8 +48,9 @@ test('MEMBERS: dedicated route and portal navigation are wired', () => {
   assert.match(sidebar, /id:\s*'members'[\s\S]*?storeOwnerOnly:\s*true/);
   assert.match(
     sidebar,
-    /isOwner\s*=\s*!user\s*\|\|\s*user\.role\s*===\s*'owner'\s*\|\|\s*user\.role\s*===\s*'manager'/
+    /const isOwner = isStoreOwner\(user, currentStore\)/
   );
+  assert.doesNotMatch(sidebar, /user\.role === 'manager'/);
   assert.match(
     sidebar,
     /if\s*\(item\.ownerOnly\s*&&\s*!isOwner\)\s*\{\s*return\s+null;\s*\}/

@@ -205,3 +205,102 @@ export function safeInternalNextPath(
   }
   return candidate;
 }
+
+/**
+ * Reads the `sub` (user id) from the persisted Supabase access token without
+ * any network call. This lets an offline cold boot verify that a cached
+ * profile belongs to the same user as the persisted token before rendering it.
+ *
+ * Returns null for chunked/opaque sessions where the token cannot be decoded.
+ * Callers must treat null as "identity unknown" and fail closed (require a
+ * network check) rather than rendering a cached profile.
+ */
+export function readPersistedSessionUserId(
+  storage: BrowserStorageLike | null = getBrowserStorage()
+): string | null {
+  if (!storage) return null;
+
+  const decodePayload = (token: string): Record<string, unknown> | null => {
+    try {
+      const segment = token.split('.')[1];
+      if (!segment) return null;
+      const normalized = segment.replace(/-/g, '+').replace(/_/g, '/');
+      const padded =
+        normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+      const json =
+        typeof atob === 'function'
+          ? atob(padded)
+          : '';
+      if (!json) return null;
+      return JSON.parse(json) as Record<string, unknown>;
+    } catch {
+      return null;
+    }
+  };
+
+  const assembleChunkedValue = (baseKey: string): string | null => {
+    const chunks: string[] = [];
+    let hasChunkZero = false;
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (!key || !key.startsWith(baseKey + '.')) continue;
+      const suffix = key.slice(baseKey.length + 1);
+      if (!/^\d+$/.test(suffix)) continue;
+      const chunkIndex = parseInt(suffix, 10);
+      if (chunkIndex === 0) hasChunkZero = true;
+      const raw = storage.getItem(key);
+      if (raw) chunks[chunkIndex] = raw;
+    }
+    if (!hasChunkZero || chunks.length === 0) return null;
+    return chunks.join('');
+  };
+
+  try {
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (!key || !isSupabaseAuthTokenKey(key)) continue;
+
+      let accessToken: string | null = null;
+
+      if (key.endsWith('.0')) {
+        // Chunked session: reassemble from .0, .1, ...
+        const baseKey = key.slice(0, -2);
+        const assembled = assembleChunkedValue(baseKey);
+        if (!assembled) continue;
+        try {
+          const parsed = JSON.parse(assembled) as Record<string, unknown> | null;
+          accessToken =
+            typeof parsed?.access_token === 'string'
+              ? parsed.access_token
+              : null;
+        } catch {
+          continue;
+        }
+      } else {
+        // Single-key session
+        const raw = storage.getItem(key);
+        if (!raw) continue;
+        try {
+          const parsed = JSON.parse(raw) as Record<string, unknown> | null;
+          accessToken =
+            typeof parsed?.access_token === 'string'
+              ? parsed.access_token
+              : null;
+        } catch {
+          continue;
+        }
+      }
+
+      if (!accessToken) continue;
+
+      const payload = decodePayload(accessToken);
+      if (typeof payload?.sub === 'string' && payload.sub.trim()) {
+        return payload.sub;
+      }
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+}

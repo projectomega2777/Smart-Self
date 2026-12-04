@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Receipt,
@@ -54,9 +55,16 @@ import {
 interface BillingModalProps {
   isOpen: boolean;
   onClose: () => void;
-  initialItems?: Array<{ itemId: string; quantity: number; unit: string }>;
+  initialItems?: Array<{
+    itemId: string;
+    quantity: number;
+    unit: string;
+    /** Display name from the live counter, used when the row cannot be resolved. */
+    name?: string;
+  }>;
   customerLabel?: string;
-  onBillCompleted?: () => void;
+  /** Receives the item/unit pairs that were actually recorded in the sale. */
+  onBillCompleted?: (billedItems: Array<{ itemId: string; unit: string }>) => void;
 }
 
 interface BillingLineItem {
@@ -141,15 +149,39 @@ export function BillingModal({
     }
   }, [currentStore?.id]);
 
-  // Pre-fill cart when opened from Live Counter customer slot
+  // Pre-fill cart when opened from Live Counter customer slot. The signature
+  // prevents a background inventory refresh from re-prefilling the cart and
+  // wiping manual edits while the modal is open.
+  const prefillSignature = useMemo(
+    () =>
+      initialItems && initialItems.length > 0
+        ? initialItems
+            .map((entry) => `${entry.itemId}|${entry.quantity}|${entry.unit}`)
+            .join('::')
+        : '',
+    [initialItems]
+  );
+  const appliedPrefillRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!isOpen || !initialItems || initialItems.length === 0) return;
+    if (!isOpen) {
+      appliedPrefillRef.current = null;
+      return;
+    }
+    if (!prefillSignature || !initialItems || initialItems.length === 0) return;
+    if (appliedPrefillRef.current === prefillSignature) return;
+
     const prefilled: BillingLineItem[] = [];
+    const skipped: string[] = [];
     const userRole = user?.role || 'cashier';
 
     for (const entry of initialItems) {
+      if (!Number.isFinite(entry.quantity) || entry.quantity <= 0) continue;
       const inv = items.find((i) => i.id === entry.itemId);
-      if (!inv || entry.quantity <= 0) continue;
+      if (!inv) {
+        skipped.push(entry.name || entry.itemId);
+        continue;
+      }
       try {
         const calc = SalesService.calculateLineTotal(entry.quantity, entry.unit, inv, {
           tiers,
@@ -183,15 +215,29 @@ export function BillingModal({
           marginPercent: calc.marginPercent,
         });
       } catch {
-        // Skip invalid entry
+        skipped.push(inv.name);
       }
     }
 
+    // On a cold start the local inventory cache can still be empty. Wait for
+    // the first batch instead of marking these rows as permanently unbillable.
+    if (prefilled.length === 0 && skipped.length > 0 && items.length === 0) {
+      return;
+    }
+
+    appliedPrefillRef.current = prefillSignature;
+
     if (prefilled.length > 0) {
       setLineItems(prefilled);
+    }
+    if (skipped.length > 0) {
+      setErrorBanner(
+        t('dashboard.billingPrefillWarning', { items: skipped.join(', ') })
+      );
+    } else if (prefilled.length > 0) {
       setErrorBanner(null);
     }
-  }, [isOpen, initialItems, items, tiers, policy, user?.role]);
+  }, [isOpen, prefillSignature, initialItems, items, tiers, policy, user?.role, t]);
 
   const selectedItem = useMemo(
     () => items.find((i) => i.id === selectedItemId),
@@ -821,6 +867,10 @@ export function BillingModal({
     if (lineItems.length === 0 || isProcessing) return;
     setIsProcessing(true);
     setErrorBanner(null);
+    const billedItems = lineItems.map((li) => ({
+      itemId: li.itemId,
+      unit: li.unit,
+    }));
 
     try {
       await SalesService.recordSale({
@@ -856,7 +906,7 @@ export function BillingModal({
 
       // Update inventory items in context
       await refreshItems();
-      onBillCompleted?.();
+      onBillCompleted?.(billedItems);
 
       const amount = formatCurrency(billTotal);
       toast.success(
@@ -880,11 +930,16 @@ export function BillingModal({
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
+  // Portal to <body> and sit above the mobile bottom navigation (z-50). When
+  // rendered inside the portal layout, the nav used to paint over this modal
+  // and swallow taps on "Record & Issue Receipt".
+  return createPortal(
     <div
-      className="fixed inset-0 bg-slate-900/50 backdrop-blur-2xs z-50 flex items-center justify-center p-3 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 bg-slate-900/50 backdrop-blur-2xs z-[100] flex items-center justify-center p-3 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -1279,7 +1334,10 @@ export function BillingModal({
         </div>
 
         {/* Footer Total & Complete */}
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 space-y-2.5">
+        <div
+          className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 space-y-2.5"
+          style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+        >
           <div className="flex items-baseline justify-between">
             <div>
               <span className="text-xs font-medium text-[#64748B] dark:text-slate-400">
@@ -1323,6 +1381,7 @@ export function BillingModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

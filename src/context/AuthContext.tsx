@@ -18,8 +18,10 @@ import { mutationQueue } from '@/lib/mutation-queue';
 import { getSupabase, isGoogleOAuthEnabled } from '@/lib/supabase';
 import {
   AuthSessionTimeoutError,
+  getBrowserStorage,
   hasPersistedSupabaseSession,
   isDefinitiveAuthFailure,
+  readPersistedSessionUserId,
   withAuthTimeout,
 } from '@/lib/auth-session';
 
@@ -37,12 +39,16 @@ interface AuthContextType {
   isSessionRecoveryRequired: boolean;
   /** True only after Supabase confirmed that the session is gone/expired. */
   sessionExpired: boolean;
-  signInWithEmail: (email: string, password: string) => Promise<void>;
+  /** True when we are rendering from a cached profile without live Supabase confirmation. */
+  isOfflineSession: boolean;
+  /** True when the authenticated user has a resolved store (owned store or active membership). */
+  hasResolvedStore: boolean;
+  signInWithEmail: (email: string, password: string) => Promise<{ hasResolvedStore: boolean }>;
   signUpWithEmail: (
     email: string,
     password: string,
     fullName?: string
-  ) => Promise<{ needsEmailConfirmation: boolean }>;
+  ) => Promise<{ needsEmailConfirmation: boolean; hasResolvedStore: boolean }>;
   signInWithGoogle: (nextPath?: string) => Promise<void>;
   sendPhoneVerificationOtp: (phoneE164: string) => Promise<void>;
   verifyPhoneOtp: (phoneE164: string, token: string) => Promise<void>;
@@ -56,6 +62,7 @@ interface AuthContextType {
   switchStore: (storeId: string) => void;
   updateStoreProfile: (store: Store) => void;
   refreshSession: () => Promise<void>;
+  resendConfirmationEmail: (email: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -82,36 +89,43 @@ function getAuthProvider(authUser: SupabaseUser): User['auth_provider'] {
 async function loadAuthoritativeProfile(authUser: SupabaseUser): Promise<{
   role: UserRole;
   storeId?: string;
+  hasStore: boolean;
 }> {
   const supabase = getSupabase();
-  if (!supabase) return { role: 'staff' };
+  if (!supabase) return { role: 'staff', hasStore: false };
 
   // Ownership takes precedence over a membership row. A primary owner may have
   // a legacy/missing store_members row, and a stale membership label must never
   // downgrade the authority derived from stores.owner_id.
   try {
-    const { data: ownedStore, error } = await supabase
-      .from('stores')
-      .select('id')
-      .eq('owner_id', authUser.id)
-      .limit(1)
-      .maybeSingle();
+    const { data: ownedStore, error } = await withAuthTimeout(
+      supabase
+        .from('stores')
+        .select('id')
+        .eq('owner_id', authUser.id)
+        .limit(1)
+        .maybeSingle(),
+      4000
+    );
 
     if (!error && ownedStore?.id) {
-      return { role: 'owner', storeId: ownedStore.id as string };
+      return { role: 'owner', storeId: ownedStore.id as string, hasStore: true };
     }
   } catch {
     // Ignore profile-enrichment failures; RLS still protects every request.
   }
 
   try {
-    const { data: membership, error } = await supabase
-      .from('store_members')
-      .select('store_id, role')
-      .eq('user_id', authUser.id)
-      .order('created_at', { ascending: true })
-      .limit(1)
-      .maybeSingle();
+    const { data: membership, error } = await withAuthTimeout(
+      supabase
+        .from('store_members')
+        .select('store_id, role')
+        .eq('user_id', authUser.id)
+        .order('created_at', { ascending: true })
+        .limit(1)
+        .maybeSingle(),
+      4000
+    );
 
     if (
       !error &&
@@ -121,6 +135,7 @@ async function loadAuthoritativeProfile(authUser: SupabaseUser): Promise<{
       return {
         role: membership.role as UserRole,
         storeId: membership.store_id as string,
+        hasStore: true,
       };
     }
   } catch {
@@ -128,13 +143,13 @@ async function loadAuthoritativeProfile(authUser: SupabaseUser): Promise<{
     // Fall through to the least-privilege default.
   }
 
-  return { role: 'staff' };
+  return { role: 'staff', hasStore: false };
 }
 
 async function mapSupabaseUser(
   authUser: SupabaseUser,
   fallbackStoreId: string
-): Promise<User> {
+): Promise<{ user: User; hasResolvedStore: boolean }> {
   const profile = await loadAuthoritativeProfile(authUser);
   const metadata = authUser.user_metadata || {};
   const email = authUser.email || undefined;
@@ -146,7 +161,7 @@ async function mapSupabaseUser(
   const avatar =
     readString(metadata.avatar_url) || readString(metadata.picture);
 
-  return {
+  const user: User = {
     id: authUser.id,
     name,
     phone: authUser.phone || '',
@@ -156,6 +171,8 @@ async function mapSupabaseUser(
     auth_provider: getAuthProvider(authUser),
     store_id: profile.storeId || fallbackStoreId,
   };
+
+  return { user, hasResolvedStore: profile.hasStore };
 }
 
 function toAuthErrorMessage(error: unknown): string {
@@ -204,6 +221,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [stores, setStores] = useState<Store[]>(STORE_BRANCHES);
   const [currentStore, setCurrentStore] = useState<Store>(STORE_BRANCHES[0]);
+  const [hasResolvedStore, setHasResolvedStore] = useState(false);
 
   const currentStoreIdRef = useRef(currentStore.id);
   const currentUserIdRef = useRef<string | null>(null);
@@ -213,6 +231,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isSessionRecoveryRequired, setIsSessionRecoveryRequired] =
     useState(false);
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [isOfflineSession, setIsOfflineSession] = useState(false);
 
   useEffect(() => {
     currentStoreIdRef.current = currentStore.id;
@@ -246,9 +265,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       currentUserIdRef.current = null;
       mutationQueue.setActiveUser(null);
       mutationQueue.setActiveStore(null);
+      // A signed-out/expired session must not leave a profile behind for the
+      // next offline cold boot to restore.
+      StorageService.setCachedAuthUser(null);
       setUser(null);
+      setHasResolvedStore(false);
       setIsLoading(false);
-      return;
+      setIsOfflineSession(false);
+      return { user: null, hasResolvedStore: false };
     }
 
     // Clear tenant caches & queue if an implicit account switch occurs without explicit logout
@@ -266,31 +290,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     hadAuthenticatedSessionRef.current = true;
     setIsSessionRecoveryRequired(false);
     setSessionExpired(false);
+    setIsOfflineSession(false);
 
     try {
-      const mapped = await mapSupabaseUser(
+      const isOnline = typeof navigator !== 'undefined' && navigator.onLine === true;
+      const { user: mappedUser, hasResolvedStore } = await mapSupabaseUser(
         authUser,
         currentStoreIdRef.current
       );
-      if (requestId !== authRequestIdRef.current) return;
-      currentUserIdRef.current = mapped.id;
-      mutationQueue.setActiveStore(mapped.store_id || null);
-      setUser(mapped);
+      if (requestId !== authRequestIdRef.current) return { user: null, hasResolvedStore: false };
+      currentUserIdRef.current = mappedUser.id;
+      mutationQueue.setActiveStore(mappedUser.store_id || null);
+      setUser(mappedUser);
+      setHasResolvedStore(hasResolvedStore);
+
+      // Persist cached profile snapshot for offline-first restore (non-secret fields only)
+      StorageService.setCachedAuthUser(mappedUser, hasResolvedStore);
 
       // Sync cloud store metadata so currentStore uses the real Supabase UUID and owner_id
       // instead of local demo fixtures (e.g. 'store-branch-1').
+      // Skip network lookups when offline — use cached profile's role/store when ids match.
       const supabase = getSupabase();
-      if (supabase && mapped.store_id) {
+      if (supabase && mappedUser.store_id && isOnline) {
         try {
-          const { data: cloudStores, error: storesErr } = await supabase
-            .from('stores')
-            .select('id, name, owner_name, phone, owner_id, address, created_at')
-            .order('created_at', { ascending: true });
+          const { data: cloudStores, error: storesErr } = await withAuthTimeout(
+            supabase
+              .from('stores')
+              .select('id, name, owner_name, phone, owner_id, address, created_at')
+              .order('created_at', { ascending: true }),
+            4000
+          );
           if (!storesErr && Array.isArray(cloudStores) && cloudStores.length > 0) {
             const typedStores: Store[] = cloudStores.map((row: Record<string, unknown>) => ({
               id: String(row.id),
               name: String(row.name ?? 'My Store'),
-              owner_name: String(row.owner_name ?? mapped.name),
+              owner_name: String(row.owner_name ?? mappedUser.name),
               phone: String(row.phone ?? ''),
               owner_id: typeof row.owner_id === 'string' ? row.owner_id : undefined,
               gstin: typeof row.gstin === 'string' ? row.gstin : undefined,
@@ -304,7 +338,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const activeValid = typedStores.find((s) => s.id === currentStoreIdRef.current);
             const preferred =
               activeValid ||
-              typedStores.find((s) => s.id === mapped.store_id) ||
+              typedStores.find((s) => s.id === mappedUser.store_id) ||
               typedStores[0];
             if (preferred) {
               setCurrentStore(preferred);
@@ -315,9 +349,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch {
           // Offline or transient error: keep existing local store state.
         }
+      } else if (!isOnline && supabase && mappedUser.store_id) {
+        // Offline: skip network, keep local store state. Use cached profile's role/store when ids match.
+        // The mapped profile already has the correct store_id from the cached session.
       }
+      return { user: mappedUser, hasResolvedStore };
     } catch {
-      if (requestId !== authRequestIdRef.current) return;
+      if (requestId !== authRequestIdRef.current) return { user: null, hasResolvedStore: false };
       // Authentication succeeded; only profile enrichment failed. Never fall
       // back to a demo identity. Use a least-privilege display profile instead.
       const email = authUser.email || undefined;
@@ -333,6 +371,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       currentUserIdRef.current = fallbackUser.id;
       mutationQueue.setActiveStore(fallbackUser.store_id || null);
       setUser(fallbackUser);
+      setHasResolvedStore(false);
+      // Do NOT cache fallback profile — it has no authoritative role/store.
+      return { user: fallbackUser, hasResolvedStore: false };
     } finally {
       if (requestId === authRequestIdRef.current) setIsLoading(false);
     }
@@ -432,6 +473,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       if (refreshed.indeterminate) {
+        // Instead of marking indeterminate (showing recovery card), restore cached profile as offline session
+        const cachedProfile = StorageService.getCachedAuthUser();
+        // Decode the persisted access token offline and require the cached
+        // profile to belong to that same user. A profile cached for a
+        // different account must never be rendered. If the token subject
+        // cannot be read, fail closed and require a network check.
+        const persistedUserId = readPersistedSessionUserId();
+        const profileMatchesToken =
+          Boolean(persistedUserId) && cachedProfile?.id === persistedUserId;
+        if (cachedProfile && profileMatchesToken) {
+          console.warn('Session check indeterminate; restoring cached profile as offline session');
+          currentUserIdRef.current = cachedProfile.id;
+          mutationQueue.setActiveUser(cachedProfile.id);
+          mutationQueue.setActiveStore(cachedProfile.store_id || null);
+          hadAuthenticatedSessionRef.current = true;
+          setUser(cachedProfile);
+          setHasResolvedStore(cachedProfile.has_resolved_store === true);
+          setIsLoading(false);
+          setIsOfflineSession(true);
+          setIsSessionRecoveryRequired(false);
+          // Register online listener to attempt refresh when connectivity returns
+          if (typeof window !== 'undefined') {
+            const onOnline = () => {
+              window.removeEventListener('online', onOnline);
+              void refreshSession();
+            };
+            window.addEventListener('online', onOnline);
+          }
+          return;
+        }
         markIndeterminate(refreshed.error ?? reason);
         return;
       }
@@ -440,7 +511,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const restoreSession = async () => {
       const persisted = hasPersistedSupabaseSession();
+      const cachedProfile = StorageService.getCachedAuthUser();
 
+      // The cached profile must belong to the same user as the persisted
+      // access token. Decoding the JWT locally costs nothing and prevents a
+      // leftover profile from another account being rendered offline. If the
+      // subject cannot be read, fail closed and use the network path.
+      const persistedUserId = readPersistedSessionUserId();
+      const cachedProfileMatchesToken =
+        Boolean(persistedUserId) && cachedProfile?.id === persistedUserId;
+      if (persisted && cachedProfile && !cachedProfileMatchesToken) {
+        // Different user: clear all caches and queue to prevent identity leak
+        StorageService.clearSessionCaches();
+        mutationQueue.clearQueue();
+      }
+
+      // OPTIMISTIC OFFLINE-FIRST: If we have a persisted session AND a cached profile
+      // that matches the token's user, restore the cached profile IMMEDIATELY
+      // without waiting for network. This makes cold boot instant offline.
+      // Background verification will replace with live session if available,
+      // or keep offline session if indeterminate.
+      if (persisted && cachedProfile && cachedProfileMatchesToken) {
+        console.log('Optimistic restore: applying cached profile immediately');
+        currentUserIdRef.current = cachedProfile.id;
+        mutationQueue.setActiveUser(cachedProfile.id);
+        mutationQueue.setActiveStore(cachedProfile.store_id || null);
+        hadAuthenticatedSessionRef.current = true;
+        setUser(cachedProfile);
+        // Persisted at cache time; background verification refines it.
+        setHasResolvedStore(cachedProfile.has_resolved_store === true);
+        setIsLoading(false);
+        setIsOfflineSession(true);
+        setIsSessionRecoveryRequired(false);
+        // Register online listener to attempt refresh when connectivity returns
+        if (typeof window !== 'undefined') {
+          const onOnline = () => {
+            window.removeEventListener('online', onOnline);
+            void refreshSession();
+          };
+          window.addEventListener('online', onOnline);
+        }
+        // Still run background verification to upgrade to live session if possible
+        void backgroundVerifySession();
+        return;
+      }
+
+      // No cached profile, or token/user mismatch: fall back to network-dependent logic
       try {
         const result = await withAuthTimeout(supabase.auth.getSession());
         if (!active) return;
@@ -492,6 +608,68 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
+    // Background verification: tries to get a live session and upgrade from offline to online
+    const backgroundVerifySession = async () => {
+      if (!active) return;
+      const supabase = getSupabase();
+      if (!supabase) return;
+
+      // Check if a Supabase token is persisted (same logic as hasPersistedSupabaseSession)
+      const storage = getBrowserStorage();
+      const persisted = storage ? hasPersistedSupabaseSession(storage) : false;
+
+      try {
+        const result = await withAuthTimeout(supabase.auth.getSession());
+        if (!active) return;
+
+        if (!result.error && result.data.session) {
+          // Live session found — upgrade from offline to online
+          await applySession(result.data.session);
+          return;
+        }
+
+        if (result.error) {
+          const definitive = isDefinitiveAuthFailure(result.error);
+          if (definitive) {
+            // Definitive failure (invalid/revoked token) — sign out
+            await finishWithoutSession(true);
+            return;
+          }
+          // Indeterminate: keep offline session, no recovery card (already have cached profile)
+          console.warn('Background verify indeterminate; keeping offline session');
+          return;
+        }
+
+        // No session returned but persisted token exists
+        if (persisted) {
+          // Try one forced refresh
+          const refreshed = await tryRefreshSession();
+          if (!active) return;
+          if (refreshed.session) {
+            await applySession(refreshed.session);
+            return;
+          }
+          if (refreshed.indeterminate) {
+            // Keep offline session
+            console.warn('Background refresh indeterminate; keeping offline session');
+            return;
+          }
+          // Definitive failure
+          await finishWithoutSession(true);
+          return;
+        }
+      } catch (error) {
+        if (!active) return;
+        const definitive = isDefinitiveAuthFailure(error);
+        if (definitive) {
+          await finishWithoutSession(true);
+          return;
+        }
+        // Indeterminate: keep offline session
+        console.warn('Background verify error; keeping offline session');
+      }
+    };
+
     void restoreSession();
 
     const {
@@ -532,6 +710,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    const isOnline = typeof navigator !== 'undefined' && navigator.onLine === true;
     setIsSessionRecoveryRequired(false);
     setIsLoading(true);
 
@@ -545,22 +724,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (refreshed.indeterminate) {
         if (currentUserIdRef.current) {
-          // Keep the current signed-in UI; a later token refresh can recover.
+          // Keep the current signed-in UI (offline or online); a later token refresh can recover.
+          // If we're in offline session mode, stay in it.
+          setIsLoading(false);
           return;
         }
-        setIsSessionRecoveryRequired(true);
+        // No current user and indeterminate — only show recovery card if no cached profile exists
+        const cachedProfile = StorageService.getCachedAuthUser();
+        if (!cachedProfile) {
+          setIsSessionRecoveryRequired(true);
+        }
+        setIsLoading(false);
         return;
       }
 
+      // Definitive failure (invalid/revoked token)
       const wasSignedIn =
         hadAuthenticatedSessionRef.current ||
         currentUserIdRef.current !== null;
       hadAuthenticatedSessionRef.current = false;
       if (wasSignedIn) setSessionExpired(true);
+
+      // If offline, network absence is not proof of sign-out — keep offline session if we have one
+      if (!isOnline && currentUserIdRef.current) {
+        console.warn('Definitive auth failure while offline; keeping offline session');
+        setIsLoading(false);
+        return;
+      }
+
       await applySession(null);
     } catch (error) {
       console.warn('Session refresh failed:', error);
-      if (currentUserIdRef.current) return;
+      if (currentUserIdRef.current) {
+        // If we have a current user (offline session), keep it on indeterminate errors
+        const definitive = isDefinitiveAuthFailure(error);
+        if (!definitive || !isOnline) {
+          setIsLoading(false);
+          return;
+        }
+      }
       if (!isDefinitiveAuthFailure(error)) {
         setIsSessionRecoveryRequired(true);
       } else {
@@ -570,6 +772,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(false);
     }
   }, [applySession, tryRefreshSession]);
+
+  const resendConfirmationEmail = useCallback(async (email: string) => {
+    const supabase = getSupabase();
+    if (!supabase) {
+      throw new Error(
+        'Supabase authentication is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.'
+      );
+    }
+
+    const normalizedEmail = email.trim();
+    if (!normalizedEmail) throw new Error('Enter your email address.');
+
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: normalizedEmail,
+    });
+
+    if (error) throw new Error(toAuthErrorMessage(error));
+  }, []);
 
   // Retry automatically when connectivity returns after an indeterminate
   // session check. The gate also exposes a manual retry button.
@@ -584,7 +805,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [isSessionRecoveryRequired, refreshSession]);
 
   const signInWithEmail = useCallback(
-    async (email: string, password: string) => {
+    async (email: string, password: string): Promise<{ hasResolvedStore: boolean }> => {
       const supabase = getSupabase();
       if (!supabase) {
         throw new Error(
@@ -608,7 +829,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         );
       }
 
-      await applySession(data.session);
+      const result = await applySession(data.session);
+      return { hasResolvedStore: result?.hasResolvedStore ?? false };
     },
     [applySession]
   );
@@ -618,7 +840,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email: string,
       password: string,
       fullName?: string
-    ): Promise<{ needsEmailConfirmation: boolean }> => {
+    ): Promise<{ needsEmailConfirmation: boolean; hasResolvedStore: boolean }> => {
       const supabase = getSupabase();
       if (!supabase) {
         throw new Error(
@@ -635,7 +857,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const trimmedName = fullName?.trim();
       const emailRedirectTo =
         typeof window !== 'undefined'
-          ? `${window.location.origin}/auth/callback?next=${encodeURIComponent('/onboarding')}`
+          ? `${window.location.origin}/auth/callback?next=${encodeURIComponent('/join')}`
           : undefined;
 
       const { data, error } = await supabase.auth.signUp({
@@ -653,11 +875,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (data.session) {
-        await applySession(data.session);
-        return { needsEmailConfirmation: false };
+        const result = await applySession(data.session);
+        return { needsEmailConfirmation: false, hasResolvedStore: result?.hasResolvedStore ?? false };
       }
 
-      return { needsEmailConfirmation: true };
+      return { needsEmailConfirmation: true, hasResolvedStore: false };
     },
     [applySession]
   );
@@ -818,6 +1040,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               }
             : prev
         );
+        setHasResolvedStore(true);
       }
     },
     [user?.id]
@@ -881,9 +1104,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     mutationQueue.clearQueue();
     StorageService.clearSessionCaches();
     setUser(null);
+    setHasResolvedStore(false);
     setIsLoading(false);
     setIsSessionRecoveryRequired(false);
     setSessionExpired(false);
+    setIsOfflineSession(false);
     manualSignOutRef.current = false;
   }, []);
 
@@ -950,6 +1175,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isLoading,
       isSessionRecoveryRequired,
       sessionExpired,
+      isOfflineSession,
+      hasResolvedStore,
       signInWithEmail,
       signUpWithEmail,
       signInWithGoogle,
@@ -960,6 +1187,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       switchStore,
       updateStoreProfile,
       refreshSession,
+      resendConfirmationEmail,
     }),
     [
       user,
@@ -968,6 +1196,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isLoading,
       isSessionRecoveryRequired,
       sessionExpired,
+      isOfflineSession,
+      hasResolvedStore,
       signInWithEmail,
       signUpWithEmail,
       signInWithGoogle,
@@ -978,6 +1208,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       switchStore,
       updateStoreProfile,
       refreshSession,
+      resendConfirmationEmail,
     ]
   );
 

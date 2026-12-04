@@ -31,7 +31,7 @@ export function Navigation({ urgentCount = 0 }: NavigationProps) {
   const sideItemClass = (active: boolean) =>
     `flex flex-col items-center justify-center min-h-[52px] rounded-xl transition-all relative select-none active:scale-95 px-1 ${
       active
-        ? 'text-[#1E3A8A] dark:text-blue-400 font-semibold'
+        ? 'text-emerald-800 dark:text-emerald-400 font-semibold'
         : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium'
     }`;
 
@@ -50,7 +50,7 @@ export function Navigation({ urgentCount = 0 }: NavigationProps) {
         >
           <div
             className={`px-3 py-1 rounded-full transition-colors ${
-              isHome ? 'bg-blue-100/90 dark:bg-blue-950/80' : ''
+              isHome ? 'bg-emerald-100/90 dark:bg-emerald-950/80' : ''
             }`}
           >
             <LayoutDashboard
@@ -70,7 +70,7 @@ export function Navigation({ urgentCount = 0 }: NavigationProps) {
         >
           <div
             className={`relative px-3 py-1 rounded-full transition-colors ${
-              isStock ? 'bg-blue-100/90 dark:bg-blue-950/80' : ''
+              isStock ? 'bg-emerald-100/90 dark:bg-emerald-950/80' : ''
             }`}
           >
             <Package
@@ -122,7 +122,7 @@ export function Navigation({ urgentCount = 0 }: NavigationProps) {
         >
           <div
             className={`px-3 py-1 rounded-full transition-colors ${
-              isDeals ? 'bg-blue-100/90 dark:bg-blue-950/80' : ''
+              isDeals ? 'bg-emerald-100/90 dark:bg-emerald-950/80' : ''
             }`}
           >
             <MessageSquare
@@ -142,7 +142,7 @@ export function Navigation({ urgentCount = 0 }: NavigationProps) {
         >
           <div
             className={`px-3 py-1 rounded-full transition-colors ${
-              isSettings ? 'bg-blue-100/90 dark:bg-blue-950/80' : ''
+              isSettings ? 'bg-emerald-100/90 dark:bg-emerald-950/80' : ''
             }`}
           >
             <Settings

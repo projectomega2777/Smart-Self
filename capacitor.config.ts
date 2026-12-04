@@ -16,7 +16,7 @@ const config: CapacitorConfig = {
   plugins: {
     LocalNotifications: {
       smallIcon: 'ic_stat_kirana_notification',
-      iconColor: '#1D4ED8',
+      iconColor: '#14532D',
       sound: 'beep.wav',
     },
     Camera: {
@@ -25,7 +25,7 @@ const config: CapacitorConfig = {
     SplashScreen: {
       launchShowDuration: 1500,
       launchAutoHide: true,
-      backgroundColor: '#0f172a',
+      backgroundColor: '#14532D',
       androidSplashResourceName: 'splash',
       androidScaleType: 'CENTER_CROP',
       showSpinner: false,

@@ -282,3 +282,25 @@ export function clearCustomerSlot(
   );
   return { ...state, slots: nextSlots };
 }
+
+/**
+ * Remove only the lines that were actually billed. When the billing modal
+ * skips a row (missing item or invalid unit), that row must stay on the
+ * customer's live-counter card so it is not silently lost.
+ */
+export function removeBilledItemsFromSlot(
+  state: LiveCounterState,
+  slotIndex: number,
+  billedKeys: ReadonlySet<string>
+): LiveCounterState {
+  if (billedKeys.size === 0) return state;
+  const nextSlots = state.slots.map((slot) => {
+    if (slot.index !== slotIndex) return slot;
+    const remaining = slot.items.filter(
+      (li) => !billedKeys.has(`${li.itemId}|${li.unit}`)
+    );
+    if (remaining.length === slot.items.length) return slot;
+    return { ...slot, items: remaining, updatedAt: Date.now() };
+  });
+  return { ...state, slots: nextSlots };
+}

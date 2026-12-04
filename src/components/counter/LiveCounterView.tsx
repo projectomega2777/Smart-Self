@@ -47,6 +47,7 @@ import {
   updateSlotItemQuantity,
   removeSlotItem,
   clearCustomerSlot,
+  removeBilledItemsFromSlot,
 } from '@/lib/live-counter-store';
 import {
   isDesktopApp,
@@ -309,6 +310,7 @@ export function LiveCounterView({ isPopout = false }: LiveCounterViewProps) {
     if (!billingSlot) return undefined;
     return billingSlot.items.map((li) => ({
       itemId: li.itemId,
+      name: li.name,
       quantity: li.quantity,
       unit: li.unit,
     }));
@@ -656,10 +658,14 @@ export function LiveCounterView({ isPopout = false }: LiveCounterViewProps) {
         onClose={() => setBillingSlot(null)}
         initialItems={billingInitialItems}
         customerLabel={billingSlot?.label}
-        onBillCompleted={() => {
+        onBillCompleted={(billedItems) => {
           if (billingSlot) {
+            const billedKeys = new Set(
+              billedItems.map((item) => `${item.itemId}|${item.unit}`)
+            );
             commitState(
-              (prev) => clearCustomerSlot(prev, billingSlot.index),
+              (prev) =>
+                removeBilledItemsFromSlot(prev, billingSlot.index, billedKeys),
               false
             );
           }

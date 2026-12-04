@@ -13,6 +13,17 @@ import { QuickStockCheckModal } from './inventory/QuickStockCheckModal';
 import { setupBackButtonHandler, onAppStateChange, isNativePlatform } from '@/lib/capacitor-bridge';
 import { getDesktopBridge } from '@/lib/desktop-bridge';
 import { PortalLayout } from './portal/PortalLayout';
+import { OwnerRouteGuard } from './OwnerRouteGuard';
+
+/** Routes reserved for the primary store owner (exact match or sub-path). */
+const OWNER_ONLY_ROUTES = ['/portal', '/members', '/purchases'] as const;
+
+function isOwnerOnlyRoute(pathname: string | null): boolean {
+  if (!pathname) return false;
+  return OWNER_ONLY_ROUTES.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`)
+  );
+}
 
 export function ClientShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -87,8 +98,13 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
 
   // The auth screen owns its own branding, back link and language switcher.
   // Rendering the app chrome there is redundant and the header's controls can
-  // overflow a narrow phone, so keep the sign-in screen standalone.
-  if (pathname === '/auth' || pathname.startsWith('/auth/')) {
+  // overflow a narrow phone, so keep the sign-in screen standalone. The join
+  // screen is also standalone: it is shown before a user has a store.
+  if (
+    pathname === '/auth' ||
+    pathname.startsWith('/auth/') ||
+    pathname === '/join'
+  ) {
     return (
       <div className="min-h-screen flex flex-col">
         <DesktopTitleBar />
@@ -99,11 +115,19 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Owner Portal routes use the new PortalLayout with sidebar navigation
+  // Owner Portal routes use the new PortalLayout with sidebar navigation.
+  // `/portal`, `/members` and `/purchases` are additionally gated to the
+  // primary store owner; `/counter` and `/settings` stay accessible to staff.
   if (isPortalRoute) {
     return (
       <>
-        <PortalLayout>{children}</PortalLayout>
+        <PortalLayout>
+          {isOwnerOnlyRoute(pathname) ? (
+            <OwnerRouteGuard>{children}</OwnerRouteGuard>
+          ) : (
+            children
+          )}
+        </PortalLayout>
         <QuickStockCheckModal
           isOpen={showStockCheck}
           onClose={() => setShowStockCheck(false)}

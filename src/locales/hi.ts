@@ -140,8 +140,19 @@ export const hi = {
     purchases: 'खरीद प्रबंधन',
     purchasesSub: 'आपूर्तिकर्ता व आदेश',
     mobileApp: 'मोबाइल ऐप',
+    pos: 'पीओएस',
+    joinStore: 'स्टोर से जुड़ें',
+    posBilling: 'पीओएस बिलिंग',
+    portalShort: 'पोर्टल',
+    ownerPortal: 'ओनर पोर्टल',
     liveSync: 'लाइव सिंक',
     syncedJustNow: 'अभी सिंक हुआ!',
+    staffWorkspace: 'स्टाफ कार्यक्षेत्र',
+    staffBadge: 'स्टाफ',
+    ownerPortalOnlyTitle: 'मालिक एक्सेस आवश्यक',
+    ownerPortalOnlyBody:
+      'ओनर पोर्टल केवल मुख्य दुकान मालिक के लिए है। बिलिंग और स्टॉक के लिए पीओएस का उपयोग करें।',
+    goToPos: 'पीओएस पर जाएं',
   },
   header: {
     online: 'ऑनलाइन',
@@ -277,6 +288,7 @@ export const hi = {
     stockAlerts: 'स्टॉक चेतावनी',
     quickActions: 'त्वरित क्रियाएं',
     startBilling: 'बिलिंग शुरू करें (F1)',
+    newBill: 'नया बिल',
     addProduct: 'नया सामान जोड़ें',
     scanBarcode: 'बारकोड स्कैन करें',
     viewAnalytics: 'एनालिटिक्स देखें',
@@ -307,6 +319,7 @@ export const hi = {
     billingUpi: 'यूपीआई / क्यूआर (UPI)',
     billingComplete: 'बिक्री पूरी करें',
     billingTotal: 'कुल रकम',
+    billingPrefillWarning: 'इस बिल में {{items}} नहीं जोड़े जा सके। इन्वेंटरी में आइटम खोलकर उसकी कीमत और यूनिट सेटिंग जाँचें, फिर कोशिश करें।',
     billingSuccess: 'बिक्री सफलतापूर्वक पूरी हुई! ₹{{amount}} प्राप्त हुए।',
     navDashboard: 'डैशबोर्ड',
     navBilling: 'बिलिंग / POS',
@@ -713,12 +726,18 @@ export const hi = {
     clearLocalDataWarning:
       'चेतावनी: बिना सिंक हुए लोकल बदलाव खो जाएंगे। यह वापस नहीं होगा।',
     typeDeleteToConfirm: 'पुष्टि के लिए DELETE टाइप करें',
-    confirmDelete: 'लोकल डेटा साफ़ करें',
+    confirmDelete: 'खाता हटाएँ',
+    confirmDeleteBody:
+      'इस अनुरोध को पूरा करने के लिए आपको खाता हटाने के पोर्टल पर ले जाया जाएगा। यह वापस नहीं होगा।',
     accountDeletionInfo:
       'क्लाउड खाता और डेटा हटाने का अनुरोध करने के लिए खाता हटाने का पोर्टल इस्तेमाल करें।',
     accountDeletionPortal: 'खाता हटाने का पोर्टल',
   },
   auth: {
+    confirmationResent:
+      'पुष्टिकरण ईमेल भेज दिया गया। अपना इनबॉक्स और स्पैम फ़ोल्डर देखें।',
+    resendConfirmation: 'पुष्टिकरण ईमेल फिर भेजें',
+    switchAccount: 'खाता बदलें',
     title: 'दुकान लॉगिन और शाखा चयन',
     subtitle: 'ईमेल और पासवर्ड या गूगल खाते से साइन इन करें',
     emailLogin: 'ईमेल और पासवर्ड',
@@ -729,6 +748,7 @@ export const hi = {
     signingIn: 'साइन इन हो रहा है...',
     showPassword: 'पासवर्ड दिखाएं',
     hidePassword: 'पासवर्ड छिपाएं',
+    joinTeamPrompt: 'निमंत्रण है? अपनी टीम से जुड़ें',
     googleRedirectNote: 'साइन इन पूरा करने के लिए आपको गूगल पर भेजा जाएगा।',
     redirecting: 'रीडायरेक्ट हो रहा है...',
     emailRequired: 'अपना ईमेल पता दर्ज करें।',
@@ -797,6 +817,10 @@ export const hi = {
     needAnAccount: 'Smart Self पर नए हैं?',
   },
   onboarding: {
+    pendingInvitationsTitle: 'आपके पास लंबित स्टोर निमंत्रण हैं',
+    pendingInvitationsBody:
+      '{{count}} निमंत्रण प्रतीक्षा में हैं। टीम से जुड़ने के लिए कोई एक स्वीकार करें।',
+    joinStore: 'निमंत्रण देखें',
     badge: 'त्वरित सेटअप',
     title: 'अपनी दुकान सेट करें',
     subtitle: 'दुकान की बुनियादी जानकारी भरें और अपना मोबाइल नंबर सत्यापित करें।',
@@ -826,6 +850,15 @@ export const hi = {
     skipPhoneNote: 'आप अभी फ़ोन सत्यापित कर सकते हैं या जानकारी सहेजकर आगे बढ़ सकते हैं।',
   },
   members: {
+    signedInAs: '{{email}} से साइन इन हैं',
+    signedInEmail: 'निमंत्रण {{email}} पर भेजे गए थे।',
+    noInvitationsBody:
+      'इस खाते के लिए कोई लंबित निमंत्रण नहीं मिला। स्टोर मालिक से निमंत्रण माँगें, या अपना स्टोर बनाएँ।',
+    createNewStore: 'नया स्टोर बनाएँ',
+    backToApp: 'ऐप पर वापस जाएँ',
+    mustMatchEmail:
+      'निमंत्रण केवल उसी ईमेल पते से स्वीकार किया जा सकता है जिस पर भेजा गया था। ज़रूरत हो तो उस खाते में स्विच करें।',
+    switchAccount: 'खाता बदलें',
     title: 'सदस्य प्रबंधन',
     subtitle:
       'अपनी टीम को आमंत्रित करें और तय करें कि इस दुकान तक किसकी पहुंच हो',
@@ -892,6 +925,14 @@ export const hi = {
     cancelInvitation: 'निमंत्रण रद्द करें',
     cancelInvitationTitle: 'निमंत्रण रद्द करें',
     confirmCancelInvitation: '{{email}} के लिए निमंत्रण रद्द करें?',
+    shareInvite: 'निमंत्रण शेयर करें',
+    shareInviteCopied:
+      'निमंत्रण संदेश कॉपी हो गया। इसे व्यक्ति को WhatsApp या SMS पर भेजें।',
+    inviteRequiresSignup:
+      'निमंत्रण से लॉगिन नहीं बनता। व्यक्ति को इसी ईमेल से साइन अप करना होगा, ईमेल सत्यापित करना होगा, फिर जॉइन लिंक खोलना होगा। लिंक भेजने के लिए "निमंत्रण शेयर करें" दबाएं।',
+    loadingInvitations: 'निमंत्रण लोड हो रहे हैं...',
+    shareInviteMessage:
+      'आपको Smart Self पर "{{storeName}}" में शामिल होने के लिए आमंत्रित किया गया है!\n\nभूमिका: {{role}}\nनिमंत्रण आईडी: {{invitationId}}\n\nइस सटीक ईमेल ({{email}}) से साइन अप करें, अपना ईमेल सत्यापित करें, फिर यहाँ स्वीकार करें:\n{{inviteLink}}',
     yourInvitations: 'आपके निमंत्रण',
     yourInvitationsHint: 'दुकान की टीम में शामिल होने के लिए निमंत्रण स्वीकार करें।',
     acceptInvitation: 'स्वीकार करें',
@@ -1011,6 +1052,11 @@ export const hi = {
     syncing: 'सिंक हो रहा है…',
     pendingSync: 'बाकी',
     cloudSyncMeta: 'सिंक {{time}} · मोबाइल · PC · वेब',
+    membersSub: 'टीम और अनुमतियाँ',
+    offlineModeTitle: 'ऑफ़लाइन मोड',
+    offlineModeBody:
+      '{{count}} बदलाव इस डिवाइस पर सुरक्षित हैं। कनेक्शन आने पर अपने आप सिंक होंगे।',
+    retrySync: 'फिर सिंक करें',
   },
   remoteConfig: {
     updateDownloading: 'Smart Self डेस्कटॉप अपडेट डाउनलोड हो रहा है ({{percent}}%)…',

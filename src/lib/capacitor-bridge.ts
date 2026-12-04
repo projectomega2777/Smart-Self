@@ -290,12 +290,98 @@ export async function cancelAllNotifications(): Promise<void> {
   }
 }
 
-// ─── OCR Processing (Client-side fallback for static APK) ────────────────────
-// In the Android APK (static export), /api/scan doesn't exist.
-// This function routes OCR requests appropriately.
+// ─── OCR Processing (Native ML Kit + Web Fallback) ───────────────────────────
+// Native Android: uses @capacitor-mlkit/text-recognition (fully offline).
+// Web: POSTs to /api/scan (requires server). In static export/APK, server endpoint
+// is not available, so native bridge is the primary path on Android.
+
+export type OcrScript = 'latin' | 'devanagari';
+
+/**
+ * Recognizes text from a base64 data URL image using native ML Kit (Android)
+ * or the server API (web). Never invents text — throws/returns clear failure
+ * when recognition is unavailable.
+ */
+export async function recognizeTextFromImage(
+  dataUrl: string,
+  script: OcrScript = 'latin'
+): Promise<string> {
+  if (isNativePlatform()) {
+    // Native Android path using ML Kit Text Recognition
+    try {
+      const { Filesystem, Directory } = await import('@capacitor/filesystem');
+      const { TextRecognition, Script } = await import('@capacitor-mlkit/text-recognition');
+
+      // Strip data URL header
+      const base64Data = dataUrl.replace(/^data:image\/[a-zA-Z]+;base64,/, '');
+      const fileName = `ocr_${Date.now()}_${Math.random().toString(36).slice(2)}.jpg`;
+
+      // Write to cache directory
+      const writeResult = await Filesystem.writeFile({
+        path: fileName,
+        data: base64Data,
+        directory: Directory.Cache,
+        recursive: true,
+      });
+
+      // Get the file URI for ML Kit
+      const uri = writeResult.uri;
+
+      // Process with ML Kit
+      const mlScript = script === 'devanagari' ? Script.Devanagari : Script.Latin;
+      const result = await TextRecognition.processImage({ path: uri, script: mlScript });
+
+      // Clean up temp file
+      try {
+        await Filesystem.deleteFile({ path: fileName, directory: Directory.Cache });
+      } catch {
+        // Ignore cleanup errors
+      }
+
+      if (result.text && result.text.trim()) {
+        return result.text.trim();
+      }
+      throw new Error('No text recognized in image');
+    } catch (err) {
+      console.warn('Native ML Kit OCR failed:', err);
+      throw new Error('Native OCR unavailable');
+    }
+  }
+
+  // Web fallback: POST to /api/scan (requires running server)
+  try {
+    const res = await fetch('/api/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image: dataUrl }),
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      // Server returns { success: true, result: { raw_text: '...' } }
+      if (data.success && data.result?.raw_text) {
+        return data.result.raw_text;
+      }
+      if (data.success && data.result?.title) {
+        // Single item result — reconstruct a reasonable text representation
+        return data.result.title;
+      }
+    }
+    throw new Error(`API returned ${res.status}`);
+  } catch (err) {
+    console.warn('Server OCR unavailable:', err);
+    throw new Error('Server OCR unavailable');
+  }
+}
 
 export async function processOcrRequest(
-  payload: { image?: string; sampleType?: string; textOverride?: string }
+  payload: {
+    image?: string;
+    sampleType?: string;
+    textOverride?: string;
+    /** Native ML Kit script; defaults to Latin. Web falls back to /api/scan. */
+    script?: OcrScript;
+  }
 ): Promise<any> {
   // If we have a sampleType or textOverride, use the local parser directly
   if (payload.sampleType || payload.textOverride) {
@@ -311,27 +397,37 @@ export async function processOcrRequest(
     }
   }
   
-  // For image-based OCR:
-  // 1. Try the server API endpoint (works when web server is running)
-  // 2. Fall back to local OCR parser with a random sample (offline/APK mode)
-  try {
-    const res = await fetch('/api/scan', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    
-    if (res.ok) {
-      return await res.json();
+  // For image-based OCR: use native ML Kit or server API
+  if (payload.image) {
+    try {
+      const { parseSmartSelfOcrText, parsePurchaseBillLines } = await import('./ocr-parser');
+      
+      const recognizedText = await recognizeTextFromImage(
+        payload.image,
+        payload.script ?? 'latin'
+      );
+      const result = parseSmartSelfOcrText(recognizedText, 'smartself-ocr-engine');
+      const billItems = parsePurchaseBillLines(recognizedText);
+      
+      return { 
+        success: true, 
+        result, 
+        billItems,
+        source: isNativePlatform() ? 'mlkit-native' : 'server-api'
+      };
+    } catch (err) {
+      console.warn('Image OCR failed:', err);
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'Could not process image text. Please use the QR & Barcode Scanner or enter details manually.',
+      };
     }
-    throw new Error(`API returned ${res.status}`);
-  } catch (err) {
-    console.warn('Server OCR unavailable:', err);
-    return {
-      success: false,
-      error: 'Could not process image text. Please use the QR & Barcode Scanner or enter details manually.',
-    };
   }
+
+  return {
+    success: false,
+    error: 'No image, sample, or text provided for OCR.',
+  };
 }
 
 // ─── Native Android Speech Recognition ───────────────────────────────────────

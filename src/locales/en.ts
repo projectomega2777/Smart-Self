@@ -140,8 +140,19 @@ export const en = {
     purchases: 'Purchases',
     purchasesSub: 'Suppliers & Orders',
     mobileApp: 'Mobile App',
+    pos: 'POS',
+    joinStore: 'Join a store',
+    posBilling: 'POS Billing',
+    portalShort: 'Portal',
+    ownerPortal: 'Owner Portal',
     liveSync: 'Live Sync',
     syncedJustNow: 'Synced Just Now!',
+    staffWorkspace: 'Staff Workspace',
+    staffBadge: 'Staff',
+    ownerPortalOnlyTitle: 'Owner access required',
+    ownerPortalOnlyBody:
+      'The Owner Portal is available only to the primary store owner. Use the POS for billing and stock work.',
+    goToPos: 'Go to POS',
   },
   header: {
     online: 'Online',
@@ -278,6 +289,7 @@ export const en = {
     stockAlerts: 'Stock Alerts',
     quickActions: 'Quick Actions',
     startBilling: 'Start Billing (F1)',
+    newBill: 'New Bill',
     addProduct: 'Add Product',
     scanBarcode: 'Scan Barcode',
     viewAnalytics: 'View Analytics',
@@ -308,6 +320,7 @@ export const en = {
     billingUpi: 'UPI / QR',
     billingComplete: 'Complete Sale',
     billingTotal: 'Total Amount',
+    billingPrefillWarning: 'Could not add {{items}} to this bill. Open the item in Inventory to check its price and unit settings, then try again.',
     billingSuccess: 'Sale completed successfully! ₹{{amount}} received.',
     navDashboard: 'Dashboard',
     navBilling: 'Billing / POS',
@@ -721,7 +734,9 @@ export const en = {
     clearLocalDataWarning:
       'Warning: unsynced local changes will be lost. This cannot be undone.',
     typeDeleteToConfirm: 'Type DELETE to confirm',
-    confirmDelete: 'Clear local data',
+    confirmDelete: 'Delete account',
+    confirmDeleteBody:
+      'You will be taken to the account deletion portal to complete this request. This cannot be undone.',
     accountDeletionInfo:
       'To request deletion of your cloud account and data, use the account deletion portal.',
     accountDeletionPortal: 'Account deletion portal',
@@ -802,10 +817,18 @@ export const en = {
     passwordMinLength: 'Password must be at least 6 characters.',
     confirmEmailNotice:
       'Account created! Check your email inbox to confirm your address, then sign in.',
+    resendConfirmation: 'Resend confirmation email',
+    confirmationResent: 'Confirmation email sent. Check your inbox.',
+    switchAccount: 'Sign in with a different account',
+    joinTeamPrompt: 'Joined a team? Sign up / accept your invitation',
     alreadyHaveAccount: 'Already have an account?',
     needAnAccount: 'New to Smart Self?',
   },
   onboarding: {
+    pendingInvitationsTitle: 'You have pending store invitations',
+    pendingInvitationsBody:
+      '{{count}} invitation(s) are waiting. Accept one to join a team.',
+    joinStore: 'Review invitations',
     badge: 'Quick Setup',
     title: 'Set up your store',
     subtitle: 'Add basic store details and verify your mobile number.',
@@ -835,6 +858,15 @@ export const en = {
     skipPhoneNote: 'You can verify your phone now or continue after saving store details.',
   },
   members: {
+    signedInAs: 'Signed in as {{email}}',
+    signedInEmail: 'Invitations are sent to {{email}}.',
+    noInvitationsBody:
+      'No pending invitations were found for this account. Ask the store owner to invite you, or create your own store.',
+    createNewStore: 'Create a new store',
+    backToApp: 'Back to app',
+    mustMatchEmail:
+      'An invitation can only be accepted by the email address it was sent to. Switch to that account if needed.',
+    switchAccount: 'Switch account',
     title: 'Member Management',
     subtitle: 'Invite your team and control who can access this store',
     invite: 'Invite member',
@@ -899,6 +931,14 @@ export const en = {
     cancelInvitation: 'Cancel invitation',
     cancelInvitationTitle: 'Cancel invitation',
     confirmCancelInvitation: 'Cancel the invitation for {{email}}?',
+    shareInvite: 'Share invite',
+    shareInviteCopied:
+      'Invite message copied. Send it to the person on WhatsApp or SMS.',
+    inviteRequiresSignup:
+      'An invitation does not create a login. The person must sign up with this exact email, confirm it, then open the join link. Use "Share invite" to send the link.',
+    loadingInvitations: 'Loading invitations...',
+    shareInviteMessage:
+      'You\'re invited to join "{{storeName}}" on Smart Self!\n\nRole: {{role}}\nInvitation ID: {{invitationId}}\n\nSign up with this exact email ({{email}}), confirm your email, then accept here:\n{{inviteLink}}',
     yourInvitations: 'Your invitations',
     yourInvitationsHint: 'Accept an invitation to join a store team.',
     acceptInvitation: 'Accept',
@@ -1019,6 +1059,11 @@ export const en = {
     syncing: 'Syncing…',
     pendingSync: 'pending',
     cloudSyncMeta: 'Synced {{time}} · Mobile · PC · Web',
+    membersSub: 'Team & permissions',
+    offlineModeTitle: 'Offline mode',
+    offlineModeBody:
+      '{{count}} changes saved on this device. They sync automatically when you reconnect.',
+    retrySync: 'Retry sync',
   },
   remoteConfig: {
     updateDownloading: 'Downloading Smart Self Desktop update ({{percent}}%)…',

@@ -2,6 +2,7 @@
 import type {
   InventoryItem,
   Store,
+  User,
   DashboardActivity,
   SaleTransaction,
   ProductPriceTier,
@@ -21,6 +22,7 @@ const STORAGE_KEYS = {
   STORES: 'smart_self_stores',
   ITEMS: 'smart_self_items',
   OFFLINE_QUEUE: 'smart_self_offline_queue',
+  CACHED_AUTH_USER: 'smart_self_cached_auth_user',
 };
 
 const isClient = typeof window !== 'undefined';
@@ -162,9 +164,15 @@ export class StorageService {
    * a valid answer: it must not fall back to bundled demo fixtures, otherwise
    * a real shop sees fake products. Offline-created rows are preserved when
    * they have not been written to the cloud yet.
+   *
+   * Offline-first: if navigator.onLine is false, return local cache immediately.
+   * Online: bound the cloud query with a ~4s timeout so a flaky network falls
+   * back to local cache instead of hanging.
    */
   static async getItems(storeId?: string): Promise<InventoryItem[]> {
-    if (isSupabaseConfigured) {
+    const isOnline = typeof navigator !== 'undefined' && navigator.onLine === true;
+
+    if (isSupabaseConfigured && isOnline) {
       try {
         const supabase = getSupabase();
         if (supabase) {
@@ -175,7 +183,24 @@ export class StorageService {
           if (storeId) {
             query = query.eq('store_id', storeId);
           }
-          const { data, error } = await query;
+
+          // ~4s timeout for cloud query
+          const cloudPromise = query;
+          const timeoutPromise = new Promise<{ data: null; error: { message: string } }>((_, reject) => {
+            setTimeout(() => reject(new Error('Cloud query timeout')), 4000);
+          });
+
+          let result;
+          try {
+            result = await Promise.race([cloudPromise, timeoutPromise]);
+          } catch {
+            // Timeout or network error - fall through to local cache
+            console.warn('Supabase fetch items timed out, falling back to local cache');
+            const localItems = this.getLocalItems();
+            return storeId ? localItems.filter((it) => it.store_id === storeId) : localItems;
+          }
+
+          const { data, error } = result as { data: InventoryItem[] | null; error: Error | null };
 
           if (!error && Array.isArray(data)) {
             const pendingInsertIds = new Set<string>();
@@ -239,6 +264,10 @@ export class StorageService {
           err
         );
       }
+    } else if (!isOnline) {
+      // Offline: return local cache immediately without awaiting Supabase
+      const localItems = this.getLocalItems();
+      return storeId ? localItems.filter((it) => it.store_id === storeId) : localItems;
     }
 
     const localItems = this.getLocalItems();
@@ -277,6 +306,57 @@ export class StorageService {
   }
 
   /**
+   * Cached auth user profile snapshot for offline-first session restore.
+   * Only stores non-sensitive profile fields; never tokens.
+   */
+  static setCachedAuthUser(
+    user: User | null,
+    hasResolvedStore = false
+  ): void {
+    if (!isClient) return;
+    try {
+      if (user) {
+        const profile = {
+          id: user.id,
+          name: user.name,
+          phone: user.phone,
+          email: user.email,
+          role: user.role,
+          auth_provider: user.auth_provider,
+          store_id: user.store_id,
+          // Whether store_id points at a real owned store / membership. It is
+          // not derivable from store_id alone because unresolved users keep
+          // the local fallback store id for backwards compatibility.
+          has_resolved_store: hasResolvedStore === true,
+        };
+        localStorage.setItem(STORAGE_KEYS.CACHED_AUTH_USER, JSON.stringify(profile));
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.CACHED_AUTH_USER);
+      }
+    } catch (e) {
+      console.error('Error saving cached auth user', e);
+    }
+  }
+
+  static getCachedAuthUser():
+    | (User & { has_resolved_store?: boolean })
+    | null {
+    if (!isClient) return null;
+    try {
+      const stored = localStorage.getItem(STORAGE_KEYS.CACHED_AUTH_USER);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed && typeof parsed === 'object' && parsed.id) {
+          return parsed as User & { has_resolved_store?: boolean };
+        }
+      }
+    } catch (e) {
+      console.error('Error reading cached auth user', e);
+    }
+    return null;
+  }
+
+  /**
    * Clear all user/store-scoped offline caches on logout or account switch so data
    * never leaks across user sessions on a shared device. Preserves device_id.
    */
@@ -287,6 +367,7 @@ export class StorageService {
       STORAGE_KEYS.STORES,
       STORAGE_KEYS.ITEMS,
       STORAGE_KEYS.OFFLINE_QUEUE,
+      STORAGE_KEYS.CACHED_AUTH_USER,
       'smart_self_activities',
       'smart_self_sales',
       'smart_self_price_tiers',

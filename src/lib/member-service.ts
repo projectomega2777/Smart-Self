@@ -540,15 +540,15 @@ export class MemberService {
   }
 
   static async acceptInvitation(
-    invitationId: string
+    invitationId?: string
   ): Promise<{ storeId: string; role: UserRole }> {
-    if (!isUuid(invitationId)) {
+    if (invitationId !== undefined && !isUuid(invitationId)) {
       throw new MemberServiceError('invalid', 'Invalid invitation id.');
     }
 
     const supabase = requireSupabase();
     const { data, error } = await supabase.rpc('accept_store_invitation', {
-      p_invitation_id: invitationId,
+      p_invitation_id: invitationId ?? null,
     });
 
     if (error) throw mapPostgrestError(error as PostgrestLikeError);

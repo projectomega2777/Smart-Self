@@ -45,6 +45,7 @@ export default function AuthPage() {
     logout,
     switchStore,
     updateStoreProfile,
+    resendConfirmationEmail,
   } = useAuth();
 
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
@@ -57,6 +58,8 @@ export default function AuthPage() {
   const [sessionNotice, setSessionNotice] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [nextPath, setNextPath] = useState('/');
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendNotice, setResendNotice] = useState('');
 
   // Store profile edit states (only rendered while signed in).
   const [editStoreName, setEditStoreName] = useState(currentStore.name);
@@ -72,6 +75,11 @@ export default function AuthPage() {
 
     const params = new URLSearchParams(window.location.search);
     setNextPath(safeInternalNextPath(params.get('next')));
+
+    const emailParam = params.get('email');
+    if (emailParam && EMAIL_PATTERN.test(emailParam)) {
+      setEmail(emailParam);
+    }
 
     if (params.get('reason') === 'expired' || sessionExpired) {
       setSessionNotice(t('auth.sessionExpired'));
@@ -125,16 +133,17 @@ export default function AuthPage() {
           setPassword('');
           return;
         }
-        const onboardingPath =
-          nextPath && nextPath !== '/'
-            ? `/onboarding?next=${encodeURIComponent(nextPath)}`
-            : '/onboarding';
-        router.replace(onboardingPath);
+        // Signup returned a session - redirect to join page
+        router.replace('/join');
         return;
       }
 
-      await signInWithEmail(normalizedEmail, password);
-      router.replace(nextPath);
+      const result = await signInWithEmail(normalizedEmail, password);
+      if (result.hasResolvedStore) {
+        router.replace(nextPath);
+      } else {
+        router.replace('/join');
+      }
     } catch (error) {
       setAuthError(
         error instanceof Error
@@ -171,6 +180,24 @@ export default function AuthPage() {
       await logout();
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    if (!email.trim()) return;
+    setResendLoading(true);
+    setResendNotice('');
+    try {
+      await resendConfirmationEmail(email.trim());
+      setResendNotice(t('auth.confirmationResent'));
+    } catch (error) {
+      setResendNotice(
+        error instanceof Error
+          ? error.message
+          : 'Failed to resend confirmation email.'
+      );
+    } finally {
+      setResendLoading(false);
     }
   };
 
@@ -375,19 +402,30 @@ export default function AuthPage() {
                           </p>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={handleLogout}
-                        disabled={isSubmitting}
-                        className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-slate-100 px-3 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-200 disabled:opacity-50 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                      >
-                        {isSubmitting ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <LogOut className="h-3.5 w-3.5" />
-                        )}
-                        <span>{t('settings.logout')}</span>
-                      </button>
+                      <div className="flex flex-col gap-2 shrink-0 sm:flex-row">
+                        <button
+                          type="button"
+                          onClick={handleLogout}
+                          disabled={isSubmitting}
+                          className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-slate-100 px-3 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-200 disabled:opacity-50 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                        >
+                          {isSubmitting ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <LogOut className="h-3.5 w-3.5" />
+                          )}
+                          <span>{t('settings.logout')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleLogout}
+                          disabled={isSubmitting}
+                          className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                        >
+                          <UserIcon className="h-3.5 w-3.5" />
+                          <span>{t('auth.switchAccount')}</span>
+                        </button>
+                      </div>
                     </div>
 
                     <Link
@@ -574,7 +612,27 @@ export default function AuthPage() {
                       role="status"
                       className="mt-5 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs font-semibold leading-relaxed text-blue-900 dark:border-blue-900/70 dark:bg-blue-950/40 dark:text-blue-200"
                     >
-                      {authSuccessNotice}
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <span>{authSuccessNotice}</span>
+                        <button
+                          type="button"
+                          onClick={handleResendConfirmation}
+                          disabled={resendLoading || !email.trim()}
+                          className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg border border-blue-300 bg-white px-3 text-xs font-bold text-blue-700 transition-colors hover:bg-blue-50 disabled:opacity-50 dark:border-blue-700 dark:bg-slate-800 dark:text-blue-300 dark:hover:bg-blue-950/40"
+                        >
+                          {resendLoading ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Mail className="h-3.5 w-3.5" />
+                          )}
+                          <span>{t('auth.resendConfirmation')}</span>
+                        </button>
+                      </div>
+                      {resendNotice && (
+                        <p className="mt-2 text-[11px] font-medium text-blue-700 dark:text-blue-300">
+                          {resendNotice}
+                        </p>
+                      )}
                     </div>
                   )}
 
@@ -777,6 +835,16 @@ export default function AuthPage() {
                         : t('auth.googleLogin')}
                     </span>
                   </button>
+
+                  <p className="mt-4 text-center text-sm text-slate-500 dark:text-slate-400">
+                    <Link
+                      href="/join"
+                      className="font-semibold text-blue-700 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300 underline"
+                      onClick={() => triggerHaptic(15)}
+                    >
+                      {t('auth.joinTeamPrompt')}
+                    </Link>
+                  </p>
 
                   <p className="mt-5 text-center text-[11px] leading-relaxed text-slate-400 dark:text-slate-500">
                     {t('auth.secureNote')}

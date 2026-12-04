@@ -1,6 +1,6 @@
 // Smart Self Progressive Web App Service Worker
 // Cache Versioning: Bump version on deployment to invalidate obsolete assets
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const STATIC_CACHE = `smartself-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `smartself-runtime-${CACHE_VERSION}`;
 const ALL_CACHES = [STATIC_CACHE, RUNTIME_CACHE];
@@ -11,6 +11,22 @@ const PRECACHE_ASSETS = [
   '/manifest.webmanifest',
   '/icons/icon-192.svg',
   '/icons/icon-512.svg',
+];
+
+// Static export routes to best-effort precache at install (Vercel static export)
+// Cached individually so one 404 does not abort install.
+// Inside the APK the SW is irrelevant because assets are local.
+const ROUTE_DOCUMENTS = [
+  '/',
+  '/inventory',
+  '/scan',
+  '/purchases',
+  '/members',
+  '/counter',
+  '/add-stock',
+  '/deal-generator',
+  '/portal',
+  '/settings',
 ];
 
 // Check if running in a local development environment
@@ -45,13 +61,29 @@ if (isLocalhost) {
   // Production Service Worker lifecycle
   self.addEventListener('install', (event) => {
     event.waitUntil(
-      caches.open(STATIC_CACHE).then((cache) => {
-        return cache.addAll(PRECACHE_ASSETS).catch((err) => {
+      (async () => {
+        const cache = await caches.open(STATIC_CACHE);
+
+        // Precache static assets. Best-effort: one missing icon must not abort
+        // the whole install.
+        await cache.addAll(PRECACHE_ASSETS).catch((err) => {
           console.warn('PWA precache warning:', err);
         });
-      })
+
+        // Precache route documents individually and AWAIT them, so a cold
+        // offline start on a deep route works on the very first launch after
+        // install. One 404 must not abort the rest.
+        await Promise.all(
+          ROUTE_DOCUMENTS.map((route) =>
+            cache.add(route).catch(() => {
+              // Ignore individual route failures (host-specific 404s).
+            })
+          )
+        );
+
+        await self.skipWaiting();
+      })()
     );
-    self.skipWaiting();
   });
 
   self.addEventListener('activate', (event) => {
@@ -109,11 +141,20 @@ if (isLocalhost) {
             return networkResponse;
           })
           .catch(async () => {
-            // Offline fallback: try exact route match in runtime cache, then fall back to cached '/'
-            const cachedPage = await caches.match(request);
-            if (cachedPage) return cachedPage;
+            // Offline fallback: exact match → cached pathname.html → cached '/'
+            // In static export, routes resolve to .html files
+            const cachedExact = await caches.match(request);
+            if (cachedExact) return cachedExact;
+
+            // Try .html extension (static export output)
+            const htmlUrl = new URL(request.url);
+            htmlUrl.pathname = htmlUrl.pathname.replace(/\/$/, '') + '.html';
+            const cachedHtml = await caches.match(htmlUrl.pathname);
+            if (cachedHtml) return cachedHtml;
+
             const fallbackHome = await caches.match('/');
             if (fallbackHome) return fallbackHome;
+
             return new Response('Offline - Smart Self is unavailable', {
               status: 503,
               statusText: 'Service Unavailable',

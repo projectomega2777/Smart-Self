@@ -5,6 +5,7 @@ import {
   hasPersistedSupabaseSession,
   isDefinitiveAuthFailure,
   isSupabaseAuthTokenKey,
+  readPersistedSessionUserId,
   safeInternalNextPath,
   shouldAttemptSessionRecovery,
   withAuthTimeout,
@@ -116,4 +117,72 @@ test('AUTH SESSION: post-login redirects stay inside the application', () => {
   assert.equal(safeInternalNextPath('/auth/callback'), '/');
   assert.equal(safeInternalNextPath('/auth?next=%2Fmembers'), '/');
   assert.equal(safeInternalNextPath('/portal\u0000'), '/');
+});
+
+test('AUTH SESSION: readPersistedSessionUserId extracts sub from valid JWT payload', () => {
+  // Valid JWT with sub claim
+  const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const payload = btoa(JSON.stringify({ sub: 'user-123', exp: 9999999999 }));
+  const signature = 'signature';
+  const token = `${header}.${payload}.${signature}`;
+
+  const storage = createStorage({
+    'sb-project-auth-token': JSON.stringify({
+      access_token: token,
+      refresh_token: 'refresh',
+    }),
+  });
+
+  assert.equal(readPersistedSessionUserId(storage), 'user-123');
+});
+
+test('AUTH SESSION: readPersistedSessionUserId reassembles chunked .0/.1 session', () => {
+  const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const payload = btoa(JSON.stringify({ sub: 'user-456', exp: 9999999999 }));
+  const signature = 'signature';
+  const token = `${header}.${payload}.${signature}`;
+  const sessionObj = JSON.stringify({
+    access_token: token,
+    refresh_token: 'refresh',
+  });
+  // Split into two chunks
+  const mid = Math.floor(sessionObj.length / 2);
+  const chunk0 = sessionObj.slice(0, mid);
+  const chunk1 = sessionObj.slice(mid);
+
+  const storage = createStorage({
+    'sb-project-auth-token.0': chunk0,
+    'sb-project-auth-token.1': chunk1,
+  });
+
+  assert.equal(readPersistedSessionUserId(storage), 'user-456');
+});
+
+test('AUTH SESSION: readPersistedSessionUserId returns null for garbage/absent', () => {
+  assert.equal(readPersistedSessionUserId(null), null);
+
+  const emptyStorage = createStorage({});
+  assert.equal(readPersistedSessionUserId(emptyStorage), null);
+
+  // Invalid token
+  const badStorage = createStorage({
+    'sb-project-auth-token': JSON.stringify({
+      access_token: 'not.a.valid.token',
+      refresh_token: 'refresh',
+    }),
+  });
+  assert.equal(readPersistedSessionUserId(badStorage), null);
+
+  // Missing sub
+  const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const payload = btoa(JSON.stringify({ exp: 9999999999 }));
+  const signature = 'signature';
+  const token = `${header}.${payload}.${signature}`;
+  const noSubStorage = createStorage({
+    'sb-project-auth-token': JSON.stringify({
+      access_token: token,
+      refresh_token: 'refresh',
+    }),
+  });
+  assert.equal(readPersistedSessionUserId(noSubStorage), null);
 });

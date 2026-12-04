@@ -45,3 +45,11 @@ yarn-error.log*
 # OS files
 .DS_Store
 Thumbs.db
+
+.vercel
+.env*
+
+# Local tooling artifacts
+.playwright-mcp/
+dev-server.log
+tmp-pricing-test.mjs

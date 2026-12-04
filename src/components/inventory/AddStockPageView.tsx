@@ -26,6 +26,7 @@ import {
   isNativePlatform,
   takeNativePhoto,
   pickNativePhoto,
+  processOcrRequest,
 } from '@/lib/capacitor-bridge';
 import {
   parsePurchaseBillLines,
@@ -54,7 +55,7 @@ function makeEmptyRow(): PreviewStockRow {
 }
 
 export function AddStockPageView() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { items, addItem, updateItem } = useInventory();
   const { currentStore } = useAuth();
   const toast = useToast();
@@ -101,14 +102,12 @@ export function AddStockPageView() {
     setScanNotice(null);
 
     try {
-      const res = await fetch('/api/scan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image: dataUrl }),
-      });
-
-      const data = await res.json();
-      if (res.ok && data?.success) {
+      // Use native ML Kit on Android, server API on web. Hindi labels need the
+      // Devanagari recognizer; Latin covers English and most product labels.
+      const script = language === 'hi' ? 'devanagari' : 'latin';
+      const data = await processOcrRequest({ image: dataUrl, script });
+      
+      if (data?.success) {
         if (Array.isArray(data.billItems) && data.billItems.length > 0) {
           applyParsedLines(data.billItems);
           toast.success(

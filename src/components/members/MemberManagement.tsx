@@ -11,6 +11,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock3,
+  Copy,
   Lock,
   Mail,
   RefreshCw,
@@ -262,6 +263,50 @@ export function MemberManagement({
     triggerHaptic(15);
     setInviteError(null);
     setIsInviteOpen(true);
+  };
+
+  /**
+   * Builds the message the owner can send over WhatsApp/SMS. The recipient
+   * signs up with the invited email, confirms it, and lands on /join, where
+   * the server verifies that the signed-in email matches the invitation.
+   */
+  const buildInviteShareMessage = (invitation: StoreInvitation): string => {
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : '';
+    const params = new URLSearchParams({
+      email: invitation.email,
+      next: '/join',
+    });
+    const inviteLink = `${origin}/auth?${params.toString()}`;
+    return t('members.shareInviteMessage', {
+      storeName: currentStore.name,
+      role: t(`members.${invitation.role}`),
+      invitationId: invitation.id,
+      email: invitation.email,
+      inviteLink,
+    });
+  };
+
+  const handleShareInvitation = async (invitation: StoreInvitation) => {
+    triggerHaptic(15);
+    const message = buildInviteShareMessage(invitation);
+    try {
+      if (
+        typeof navigator !== 'undefined' &&
+        navigator.clipboard?.writeText
+      ) {
+        await navigator.clipboard.writeText(message);
+        toast.success(t('members.shareInviteCopied'));
+        return;
+      }
+      throw new Error('Clipboard unavailable');
+    } catch {
+      // Older webviews (Android APK) may not expose the async clipboard API.
+      // Show the message so the owner can copy it manually.
+      if (typeof window !== 'undefined') {
+        window.prompt(t('members.shareInvite'), message);
+      }
+    }
   };
 
   const handleInvite = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -818,6 +863,9 @@ export function MemberManagement({
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                   {t('members.pendingInvitationsHint')}
                 </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                  {t('members.inviteRequiresSignup')}
+                </p>
               </div>
             </div>
           </div>
@@ -876,6 +924,18 @@ export function MemberManagement({
                       >
                         {t(invitationStatusKey(displayStatus))}
                       </Badge>
+                      {isPending && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void handleShareInvitation(invitation);
+                          }}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-semibold text-blue-800 transition-colors hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950/70"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                          {t('members.shareInvite')}
+                        </button>
+                      )}
                       {isPending && (
                         <button
                           type="button"
@@ -1037,6 +1097,10 @@ export function MemberManagement({
                 </option>
               ))}
             </select>
+          </div>
+
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+            {t('members.inviteRequiresSignup')}
           </div>
 
           {inviteError && (

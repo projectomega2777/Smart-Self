@@ -32,6 +32,8 @@ import { useToast } from '@/context/ToastContext';
 import { StorageService } from '@/lib/storage';
 import { formatQuantity, sumQuantities } from '@/lib/quantity';
 import { triggerHaptic } from '@/lib/utils';
+import { PosPortalSwitcher } from '@/components/PosPortalSwitcher';
+import { isStoreOwner } from '@/lib/member-permissions';
 
 interface MobileHomeCockpitProps {
   loading: boolean;
@@ -50,7 +52,7 @@ export function MobileHomeCockpit({
 }: MobileHomeCockpitProps) {
   const router = useRouter();
   const { t, formatCurrency } = useLanguage();
-  const { currentStore } = useAuth();
+  const { currentStore, user } = useAuth();
   const toast = useToast();
   const {
     items,
@@ -64,6 +66,12 @@ export function MobileHomeCockpit({
   } = useInventory();
 
   const [quickSearch, setQuickSearch] = useState('');
+
+  // Same primary-owner rule the `/members`, `/purchases` and `/portal` routes
+  // and the RLS policies enforce: role must be 'owner' AND the user must own
+  // the active store. Managers are denied there, so they must not be offered
+  // these cards here.
+  const isOwner = isStoreOwner(user, currentStore);
 
   const { todaySales, todayBills, recentSales, totalUnits } = useMemo(() => {
     const sales = StorageService.getSalesTransactions();
@@ -125,28 +133,31 @@ export function MobileHomeCockpit({
 
   return (
     <div className="space-y-4 pb-4">
+      {/* ── POS ⇄ Owner Portal Switcher (primary owners only) ───────────────── */}
+      <PosPortalSwitcher variant="light" className="w-full" />
+
       {/* ── Hero Store Summary Card ─────────────────────────────────────────── */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1E3A8A] via-[#1D4ED8] to-blue-700 text-white p-4 shadow-lg shadow-blue-950/15">
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#14532D] via-emerald-800 to-emerald-700 text-white p-4 shadow-lg shadow-emerald-950/15">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-white/10 blur-xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-12 -left-8 h-32 w-32 rounded-full bg-blue-400/15 blur-xl"
+          className="pointer-events-none absolute -bottom-12 -left-8 h-32 w-32 rounded-full bg-emerald-400/15 blur-xl"
         />
 
         {/* Top Store & Interactive Sync Row */}
         <div className="relative flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-white/15 backdrop-blur-sm flex items-center justify-center shrink-0 border border-white/20">
-              <StoreIcon className="w-4 h-4 text-blue-100" />
+              <StoreIcon className="w-4 h-4 text-emerald-100" />
             </div>
             <div className="min-w-0">
               <h2 className="text-sm font-bold truncate leading-tight">
                 {storeName}
               </h2>
-              <p className="text-[11px] text-blue-100/90 truncate">
+              <p className="text-[11px] text-emerald-100/90 truncate">
                 {branchName}
               </p>
             </div>
@@ -157,7 +168,7 @@ export function MobileHomeCockpit({
             onClick={handleManualSync}
             disabled={isSyncing}
             aria-label={t('mobile.syncNow')}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 text-[11px] font-medium text-blue-50 shrink-0 active:scale-95 transition-all"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 text-[11px] font-medium text-emerald-50 shrink-0 active:scale-95 transition-all"
           >
             {isSyncing ? (
               <>
@@ -178,7 +189,7 @@ export function MobileHomeCockpit({
               </>
             ) : (
               <>
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-300 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
                 <span>{t('nav.liveSync')}</span>
               </>
             )}
@@ -188,7 +199,7 @@ export function MobileHomeCockpit({
         {/* Today's Revenue & Bills */}
         <div className="relative mt-4 grid grid-cols-2 gap-3 items-end">
           <div>
-            <p className="text-[11px] uppercase tracking-wider text-blue-100/80 font-medium">
+            <p className="text-[11px] uppercase tracking-wider text-emerald-100/80 font-medium">
               {t('mobile.todaySales')}
             </p>
             {loading ? (
@@ -200,7 +211,7 @@ export function MobileHomeCockpit({
             )}
           </div>
           <div className="text-right">
-            <p className="text-[11px] uppercase tracking-wider text-blue-100/80 font-medium">
+            <p className="text-[11px] uppercase tracking-wider text-emerald-100/80 font-medium">
               {t('mobile.billsToday')}
             </p>
             {loading ? (
@@ -221,7 +232,7 @@ export function MobileHomeCockpit({
               triggerHaptic(20);
               onOpenBilling();
             }}
-            className="min-h-[48px] rounded-xl bg-white text-[#1E3A8A] font-bold text-xs px-2.5 flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.97] transition-transform"
+            className="min-h-[48px] rounded-xl bg-white text-emerald-800 font-bold text-xs px-2.5 flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.97] transition-transform"
           >
             <Receipt className="w-4 h-4 stroke-[2.2px] shrink-0" />
             <span className="truncate">{t('mobile.quickBill')}</span>
@@ -233,7 +244,7 @@ export function MobileHomeCockpit({
               triggerHaptic(20);
               onOpenBilling();
             }}
-            className="min-h-[48px] rounded-xl bg-blue-950/40 hover:bg-blue-950/55 border border-white/25 text-white font-semibold text-xs px-2.5 flex items-center justify-center gap-1.5 active:scale-[0.97] transition-transform"
+            className="min-h-[48px] rounded-xl bg-emerald-950/40 hover:bg-emerald-950/55 border border-white/25 text-white font-semibold text-xs px-2.5 flex items-center justify-center gap-1.5 active:scale-[0.97] transition-transform"
           >
             <Mic className="w-4 h-4 stroke-[2px] shrink-0" />
             <span className="truncate">{t('mobile.voiceBill')}</span>
@@ -245,7 +256,7 @@ export function MobileHomeCockpit({
               triggerHaptic(20);
               onOpenScanner();
             }}
-            className="min-h-[48px] rounded-xl bg-blue-950/40 hover:bg-blue-950/55 border border-white/25 text-white font-semibold text-xs px-2.5 flex items-center justify-center gap-1.5 active:scale-[0.97] transition-transform"
+            className="min-h-[48px] rounded-xl bg-emerald-950/40 hover:bg-emerald-950/55 border border-white/25 text-white font-semibold text-xs px-2.5 flex items-center justify-center gap-1.5 active:scale-[0.97] transition-transform"
           >
             <ScanBarcode className="w-4 h-4 stroke-[2px] shrink-0" />
             <span className="truncate">{t('nav.scanSub')}</span>
@@ -285,6 +296,31 @@ export function MobileHomeCockpit({
         </div>
       </section>
 
+      {/* ── Offline Banner (pending count already shows in the hero pill) ───── */}
+      {!syncStatus.isOnline && (
+        <section className="rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 p-3 flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <WifiOff className="w-4 h-4" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-amber-800 dark:text-amber-300 truncate">
+              {t('mobile.offlineModeTitle')}
+            </p>
+            <p className="text-[11px] text-amber-700/90 dark:text-amber-400/90 leading-snug">
+              {t('mobile.offlineModeBody', { count: syncStatus.pendingCount })}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleManualSync}
+            disabled={isSyncing}
+            className="shrink-0 min-h-[36px] px-3 rounded-lg bg-amber-600 dark:bg-amber-500 text-white text-[11px] font-semibold active:scale-95 transition-transform disabled:opacity-50"
+          >
+            {t('mobile.retrySync')}
+          </button>
+        </section>
+      )}
+
       {/* ── Instant Stock Search & 1-Tap Adjust ─────────────────────────────── */}
       <section className="space-y-2">
         <div className="relative">
@@ -299,7 +335,7 @@ export function MobileHomeCockpit({
               }
             }}
             placeholder={t('dashboard.topSearchPlaceholder')}
-            className="w-full h-11 pl-10 pr-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-[#1E3A8A] dark:focus:border-blue-500 shadow-xs"
+            className="w-full h-11 pl-10 pr-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-emerald-700 dark:focus:border-emerald-500 shadow-xs"
           />
           {quickSearch && (
             <button
@@ -330,7 +366,7 @@ export function MobileHomeCockpit({
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     {formatCurrency(item.selling_price)} ·{' '}
-                    <span className="font-mono font-semibold text-[#1E3A8A] dark:text-blue-400">
+                    <span className="font-mono font-semibold text-emerald-800 dark:text-emerald-400">
                       {formatQuantity(item.current_stock)} {item.unit}
                     </span>
                   </p>
@@ -354,7 +390,7 @@ export function MobileHomeCockpit({
                       triggerHaptic(20);
                       void adjustStock(item.id, 1);
                     }}
-                    className="w-9 h-9 rounded-lg bg-[#1E3A8A] text-white flex items-center justify-center active:scale-90"
+                    className="w-9 h-9 rounded-lg bg-emerald-800 text-white flex items-center justify-center active:scale-90"
                     aria-label={`${t('itemCard.increaseStock')}: ${item.name}`}
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -438,7 +474,7 @@ export function MobileHomeCockpit({
             }}
             className="min-h-[68px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 flex items-center gap-3 text-left shadow-xs active:scale-[0.98] transition-transform"
           >
-            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#1E3A8A] dark:text-blue-400 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <Plus className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -472,26 +508,28 @@ export function MobileHomeCockpit({
             </div>
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic(15);
-              router.push('/purchases');
-            }}
-            className="min-h-[68px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 flex items-center gap-3 text-left shadow-xs active:scale-[0.98] transition-transform"
-          >
-            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 flex items-center justify-center shrink-0">
-              <Truck className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                {t('nav.purchases')}
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic(15);
+                router.push('/purchases');
+              }}
+              className="min-h-[68px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 flex items-center gap-3 text-left shadow-xs active:scale-[0.98] transition-transform"
+            >
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <Truck className="w-5 h-5" />
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                {t('nav.purchasesSub')}
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                  {t('nav.purchases')}
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  {t('nav.purchasesSub')}
+                </div>
               </div>
-            </div>
-          </button>
+            </button>
+          )}
 
           <button
             type="button"
@@ -514,20 +552,46 @@ export function MobileHomeCockpit({
             </div>
           </button>
 
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic(15);
+                router.push('/members');
+              }}
+              className="col-span-2 min-h-[60px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between gap-3 text-left shadow-xs active:scale-[0.98] transition-transform"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <Users className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                    {t('members.title')}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                    {t('mobile.membersSub')}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => {
               triggerHaptic(15);
               window.dispatchEvent(new CustomEvent('smartself-open-stock-check'));
             }}
-            className="col-span-2 min-h-[60px] rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/60 p-3 flex items-center justify-between gap-3 text-left shadow-xs active:scale-[0.98] transition-transform"
+            className="col-span-2 min-h-[60px] rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/60 p-3 flex items-center justify-between gap-3 text-left shadow-xs active:scale-[0.98] transition-transform"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-[#1E3A8A] dark:bg-blue-700 text-white flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-emerald-800 dark:bg-emerald-700 text-white flex items-center justify-center shrink-0">
                 <PackageSearch className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-bold text-[#1E3A8A] dark:text-blue-300 truncate">
+                <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300 truncate">
                   {t('voice.stockCheckShort') || 'Stock Check'}
                 </div>
                 <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
@@ -536,7 +600,7 @@ export function MobileHomeCockpit({
                 </div>
               </div>
             </div>
-            <ChevronRight className="w-4 h-4 text-[#1E3A8A] dark:text-blue-400 shrink-0" />
+            <ChevronRight className="w-4 h-4 text-emerald-800 dark:text-emerald-400 shrink-0" />
           </button>
         </div>
       </section>
@@ -544,7 +608,7 @@ export function MobileHomeCockpit({
       {/* ── Store Stock Summary Strip ───────────────────────────────────────── */}
       <section className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-[#1E3A8A] dark:text-blue-400 flex items-center justify-center">
+          <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-400 flex items-center justify-center">
             <PackageCheck className="w-5 h-5" />
           </div>
           <div>
@@ -562,7 +626,7 @@ export function MobileHomeCockpit({
             triggerHaptic(15);
             onOpenInventory('all');
           }}
-          className="text-xs font-semibold text-[#1E3A8A] dark:text-blue-400 flex items-center gap-0.5 px-2 py-1 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950/40"
+          className="text-xs font-semibold text-emerald-800 dark:text-emerald-400 flex items-center gap-0.5 px-2 py-1 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
         >
           <span>{t('common.view')}</span>
           <ChevronRight className="w-3.5 h-3.5" />
@@ -573,19 +637,21 @@ export function MobileHomeCockpit({
       <section className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5">
         <div className="flex items-center justify-between mb-2.5">
           <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
-            <TrendingUp className="w-4 h-4 text-[#1E3A8A] dark:text-blue-400" />
+            <TrendingUp className="w-4 h-4 text-emerald-800 dark:text-emerald-400" />
             <span>{t('mobile.recentBills')}</span>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic(15);
-              router.push('/portal');
-            }}
-            className="text-[11px] font-semibold text-[#1E3A8A] dark:text-blue-400"
-          >
-            {t('nav.portal')}
-          </button>
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic(15);
+                router.push('/portal');
+              }}
+              className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-400"
+            >
+              {t('nav.portal')}
+            </button>
+          )}
         </div>
 
         {recentSales.length === 0 ? (
@@ -613,7 +679,7 @@ export function MobileHomeCockpit({
                     })}
                   </p>
                 </div>
-                <span className="font-mono font-bold text-[#1E3A8A] dark:text-blue-400 shrink-0">
+                <span className="font-mono font-bold text-emerald-800 dark:text-emerald-400 shrink-0">
                   {formatCurrency(sale.total_amount)}
                 </span>
               </div>

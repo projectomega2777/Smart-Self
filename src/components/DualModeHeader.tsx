@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import {
   Store,
   ChevronDown,
@@ -17,23 +16,15 @@ import { useInventory } from '@/context/InventoryContext';
 import { useLanguage, LanguageCode } from '@/context/LanguageContext';
 import { useToast } from '@/context/ToastContext';
 import { triggerHaptic } from '@/lib/utils';
-import { isNativePlatform } from '@/lib/capacitor-bridge';
 import { isDesktopApp } from '@/lib/desktop-bridge';
+import { PosPortalSwitcher } from '@/components/PosPortalSwitcher';
 
 export function DualModeHeader() {
-  const pathname = usePathname();
   const { user, currentStore, stores, switchStore } = useAuth();
   const { syncPulse } = useInventory();
   const { t, language, setLanguage } = useLanguage();
   const toast = useToast();
   const [showStoreDropdown, setShowStoreDropdown] = useState(false);
-
-  const isPortal =
-    pathname.startsWith('/portal') || pathname.startsWith('/members');
-
-  // Only show the Mobile App / Owner Portal switcher on native mobile (Capacitor)
-  // Hide it on Website (web) and PC Software (Electron desktop)
-  const showInterfaceSwitcher = isNativePlatform() && !isDesktopApp();
 
   const handleLanguageChange = (next: LanguageCode) => {
     if (next === language) return;
@@ -45,40 +36,10 @@ export function DualModeHeader() {
   return (
     <div className="bg-slate-900 text-white border-b border-slate-800 text-xs select-none relative z-50">
       <div className="max-w-7xl mx-auto px-3 py-1.5 flex items-center justify-between gap-2">
-        {/* Left: Dual Interface Switcher Tabs - Only on native mobile (Capacitor) */}
-        {showInterfaceSwitcher && (
-          <div className="flex items-center gap-1 bg-slate-800/90 p-0.5 rounded-xl border border-slate-700/60">
-            <Link
-              href="/"
-              onClick={() => triggerHaptic(15)}
-              className={`min-h-[36px] px-2.5 py-1 rounded-lg font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
-                !isPortal
-                  ? 'bg-[#1D4ED8] text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <svg className="w-3.5 h-3.5 stroke-[2.4px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-              </svg>
-              <span className="hidden xs:inline sm:inline">{t('nav.mobileApp')}</span>
-            </Link>
-
-            <Link
-              href="/portal"
-              onClick={() => triggerHaptic(15)}
-              className={`min-h-[36px] px-2.5 py-1 rounded-lg font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
-                isPortal
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <svg className="w-3.5 h-3.5 stroke-[2.4px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-              </svg>
-              <span>{t('nav.portal')}</span>
-            </Link>
-          </div>
-        )}
+        {/* Left: POS ⇄ Owner Portal Switcher — primary owners only.
+            Hidden in the Electron desktop shell where the window chrome
+            already provides navigation. */}
+        {!isDesktopApp() && <PosPortalSwitcher variant="dark" />}
 
         {/* Center: Multi-Store Branch Selector */}
         <div className="relative">
@@ -118,7 +79,7 @@ export function DualModeHeader() {
                   }}
                   className={`w-full text-left p-2.5 rounded-xl text-xs font-bold flex items-center justify-between transition-colors min-h-[44px] ${
                     s.id === currentStore.id
-                      ? 'bg-blue-950/90 text-blue-300 border border-blue-600'
+                      ? 'bg-emerald-950/90 text-emerald-300 border border-emerald-600'
                       : 'text-slate-300 hover:bg-slate-800'
                   }`}
                 >
@@ -129,7 +90,7 @@ export function DualModeHeader() {
                     </div>
                   </div>
                   {s.id === currentStore.id && (
-                    <Check className="w-4 h-4 text-blue-400 shrink-0" />
+                    <Check className="w-4 h-4 text-emerald-400 shrink-0" />
                   )}
                 </button>
               ))}
@@ -145,7 +106,7 @@ export function DualModeHeader() {
               triggerHaptic(15);
               window.dispatchEvent(new CustomEvent('smartself-open-stock-check'));
             }}
-            className="min-h-[34px] flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-700 hover:bg-blue-600 text-white font-bold text-[11px] transition-colors active:scale-95"
+            className="min-h-[34px] flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white font-bold text-[11px] transition-colors active:scale-95"
             title={t('voice.stockCheckTitle') || 'Quick Stock Check (F2)'}
           >
             <PackageSearch className="w-3.5 h-3.5 shrink-0" />
@@ -194,14 +155,14 @@ export function DualModeHeader() {
           <div
             className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border transition-all ${
               syncPulse
-                ? 'bg-blue-500/20 text-blue-300 border-blue-400'
+                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400'
                 : 'bg-slate-800 text-slate-400 border-slate-700'
             }`}
             title={t('header.syncTitle')}
           >
             <Zap
               className={`w-3 h-3 ${
-                syncPulse ? 'text-blue-400' : 'text-slate-500'
+                syncPulse ? 'text-emerald-400' : 'text-slate-500'
               }`}
             />
             <span>
@@ -216,7 +177,7 @@ export function DualModeHeader() {
           >
             {user ? (
               <>
-                <div className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-[10px]">
+                <div className="w-5 h-5 rounded-full bg-emerald-700 text-white flex items-center justify-center font-bold text-[10px]">
                   {user.name.charAt(0)}
                 </div>
                 <span className="hidden md:inline font-bold text-[11px] truncate max-w-[80px]">

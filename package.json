@@ -28,9 +28,11 @@
   },
   "dependencies": {
     "@capacitor-community/speech-recognition": "^8.0.0",
+    "@capacitor-mlkit/text-recognition": "^8.2.2",
     "@capacitor/app": "^8.1.2",
     "@capacitor/camera": "^8.2.6",
     "@capacitor/core": "^8.6.0",
+    "@capacitor/filesystem": "^8.1.6",
     "@capacitor/haptics": "^8.0.2",
     "@capacitor/local-notifications": "^8.3.1",
     "@capacitor/network": "^8.0.1",

@@ -36,6 +36,7 @@ import {
   BillingModal,
 } from '@/components/dashboard';
 import { MobileHomeCockpit } from '@/components/mobile/MobileHomeCockpit';
+import { PosPortalSwitcher } from '@/components/PosPortalSwitcher';
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -213,7 +214,7 @@ export default function DashboardPage() {
                   }}
                   disabled={isSyncing}
                   title="Sync across Mobile, PC & Web"
-                  className="inline-flex items-center gap-1.5 text-[#1E3A8A] dark:text-blue-400 hover:underline disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 text-emerald-800 dark:text-emerald-400 hover:underline disabled:opacity-60"
                 >
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
@@ -221,7 +222,7 @@ export default function DashboardPage() {
                         ? 'bg-amber-500 animate-ping'
                         : !syncStatus.isOnline
                         ? 'bg-amber-500'
-                        : 'bg-[#1E3A8A] dark:bg-blue-400'
+                        : 'bg-emerald-800 dark:bg-emerald-400'
                     }`}
                   />
                   {isSyncing
@@ -235,6 +236,7 @@ export default function DashboardPage() {
 
             {/* View Switcher & Quick Bill Trigger */}
             <div className="flex flex-wrap items-center gap-2">
+              <PosPortalSwitcher variant="light" className="lg:hidden" />
               <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
                 <button
                   type="button"
@@ -244,7 +246,7 @@ export default function DashboardPage() {
                   }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                     activeTab === 'dashboard'
-                      ? 'bg-white dark:bg-slate-900 text-[#1E3A8A] dark:text-blue-400 shadow-2xs font-semibold'
+                      ? 'bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-400 shadow-2xs font-semibold'
                       : 'text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white'
                   }`}
                 >
@@ -259,7 +261,7 @@ export default function DashboardPage() {
                   }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                     activeTab === 'inventory'
-                      ? 'bg-white dark:bg-slate-900 text-[#1E3A8A] dark:text-blue-400 shadow-2xs font-semibold'
+                      ? 'bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-400 shadow-2xs font-semibold'
                       : 'text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white'
                   }`}
                 >
@@ -274,11 +276,11 @@ export default function DashboardPage() {
                   triggerHaptic(15);
                   setIsBillingOpen(true);
                 }}
-                className="flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#1E3A8A] hover:bg-[#1D4ED8] dark:bg-blue-700 dark:hover:bg-blue-600 text-white text-xs font-semibold shadow-2xs transition-colors active:scale-[0.98]"
+                className="flex items-center gap-1.5 h-8 px-3 rounded-lg bg-emerald-800 hover:bg-emerald-700 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-semibold shadow-2xs transition-colors active:scale-[0.98]"
               >
                 <Receipt className="w-3.5 h-3.5 stroke-[1.5px]" />
                 <span>New Bill</span>
-                <kbd className="hidden sm:inline-block ml-1 px-1 py-0.2 text-[9px] font-mono bg-[#1D4ED8] dark:bg-blue-800 text-white rounded border border-white/20">
+                <kbd className="hidden sm:inline-block ml-1 px-1 py-0.2 text-[9px] font-mono bg-emerald-700 dark:bg-emerald-800 text-white rounded border border-white/20">
                   F1
                 </kbd>
               </button>
