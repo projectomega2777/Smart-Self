@@ -433,8 +433,8 @@ export async function processOcrRequest(
 // ─── Sherpa-ONNX Speech Recognition (SenseVoice-Small) ─────────────────────────
 
 interface SherpaOnnxSpeechPluginInterface {
-  hasModel(): Promise<{ bundled: boolean; modelPath?: string }>;
-  loadModel(): Promise<{ ok: boolean; message?: string; error?: string; modelPath?: string }>;
+  hasModel(): Promise<{ bundled: boolean; loaded?: boolean; modelPath?: string }>;
+  loadModel(options?: { lang?: string }): Promise<{ ok: boolean; message?: string; error?: string; modelPath?: string }>;
   listen(options: { lang?: string }): Promise<{
     ok: boolean;
     transcript?: string;
@@ -508,7 +508,7 @@ export function createAndroidSpeechRecognition() {
       // Ensure model is loaded
       if (!modelLoaded) {
         try {
-          const loadResult = await SherpaOnnxSpeech.loadModel();
+          const loadResult = await SherpaOnnxSpeech.loadModel({ lang: adapter.lang });
           if (!loadResult.ok) {
             throw new Error(loadResult.error || 'Model load failed');
           }
@@ -553,10 +553,8 @@ export function createAndroidSpeechRecognition() {
     
     stop() {
       if (!active) return;
-      active = false;
-      
+      // Let SherpaOnnxSpeech.listen() resolve with any flushed VAD speech before firing onend
       SherpaOnnxSpeech.stop().catch(console.warn);
-      adapter.onend?.();
     },
     
     abort() {

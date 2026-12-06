@@ -33,6 +33,7 @@ tsconfig.tsbuildinfo
 /models/
 /zip/
 *.zip
+*.onnx
 
 # Debug logs
 npm-debug.log*

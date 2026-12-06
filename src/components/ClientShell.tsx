@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useInventory } from '@/context/InventoryContext';
 import { Navigation } from './Navigation';
-import { PwaInstallPrompt } from './PwaInstallPrompt';
 import { RemoteStatusBanner } from './RemoteStatusBanner';
 import { AuthGate } from './AuthGate';
 import { DesktopTitleBar } from './desktop/DesktopTitleBar';
@@ -188,12 +187,6 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
           />
 
           <RemoteStatusBanner />
-
-          {pathname !== '/' && (
-            <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 pt-2">
-              <PwaInstallPrompt />
-            </div>
-          )}
 
           <div className="flex-1 w-full">
             <AuthGate>{children}</AuthGate>

@@ -6,12 +6,8 @@ import android.content.res.AssetManager;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
-import android.os.AsyncTask;
 import android.util.Log;
 
-import androidx.annotation.NonNull;
-
-import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -21,11 +17,20 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
+import com.k2fsa.sherpa.onnx.FeatureConfig;
+import com.k2fsa.sherpa.onnx.OfflineModelConfig;
 import com.k2fsa.sherpa.onnx.OfflineRecognizer;
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig;
+import com.k2fsa.sherpa.onnx.OfflineRecognizerResult;
+import com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig;
 import com.k2fsa.sherpa.onnx.OfflineStream;
+import com.k2fsa.sherpa.onnx.SileroVadModelConfig;
+import com.k2fsa.sherpa.onnx.SpeechSegment;
+import com.k2fsa.sherpa.onnx.Vad;
+import com.k2fsa.sherpa.onnx.VadModelConfig;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -34,14 +39,15 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Sherpa-ONNX Speech Recognition Plugin for SenseVoice-Small
- * 
- * Provides fully offline, high-accuracy speech recognition for:
- * - English, Hindi, Hinglish (code-switching)
- * - Devanagari script support
- * - No internet required
+ * Sherpa-ONNX Offline Speech Recognition Plugin (SenseVoice-Small + Silero VAD)
+ *
+ * Fully on-device, zero Google dependencies:
+ * - English, Hindi, and Hinglish (code-switching)
+ * - Built-in Inverse Text Normalization (numbers, quantities, currency)
+ * - Silero VAD automatic sentence endpointing
  */
 @CapacitorPlugin(
     name = "SherpaOnnxSpeech",
@@ -56,95 +62,168 @@ public class SherpaOnnxSpeechPlugin extends Plugin {
 
     private static final String TAG = "SherpaOnnxSpeech";
     private static final int SAMPLE_RATE = 16000;
-    private static final int BUFFER_SIZE = 4096;
+    private static final int VAD_WINDOW_SIZE = 512; // 32ms at 16kHz
+    private static final long NO_SPEECH_TIMEOUT_MS = 7000;
+    private static final long MAX_RECORD_MS = 20000;
 
-    // Model files (SenseVoice-Small)
     private static final String MODEL_DIR = "models/sherpa-onnx-sense-voice-small";
-    private static final String[] MODEL_FILES = {
-        "model.onnx",
-        "tokens.txt",
-        "itn.fst"
-    };
+    private static final String VAD_MODEL_NAME = "silero_vad.onnx";
 
     private OfflineRecognizer recognizer;
+    private Vad vad;
     private AudioRecord audioRecord;
-    private boolean isRecording = false;
+    private final AtomicBoolean isRecording = new AtomicBoolean(false);
+    private final AtomicBoolean stopRequested = new AtomicBoolean(false);
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private volatile boolean modelLoaded = false;
+    private volatile String modelPath;
+    private volatile String currentLanguage = "auto";
     private PluginCall activeCall;
-    private ExecutorService executor = Executors.newSingleThreadExecutor();
-    private boolean modelLoaded = false;
-    private String modelPath;
 
     @Override
     protected void handleOnDestroy() {
         super.handleOnDestroy();
         stopRecordingInternal();
+        releaseModels();
+        executor.shutdown();
+    }
+
+    private void releaseModels() {
+        if (vad != null) {
+            try {
+                vad.release();
+            } catch (Exception ignored) {}
+            vad = null;
+        }
         if (recognizer != null) {
-            recognizer.close();
+            try {
+                recognizer.release();
+            } catch (Exception ignored) {}
             recognizer = null;
         }
-        executor.shutdown();
+        modelLoaded = false;
     }
 
     @PluginMethod
     public void hasModel(PluginCall call) {
+        boolean bundled = modelLoaded || hasRequiredAssetFiles();
         JSObject ret = new JSObject();
-        ret.put("bundled", modelLoaded);
+        ret.put("bundled", bundled);
+        ret.put("loaded", modelLoaded);
         ret.put("modelPath", modelPath);
         call.resolve(ret);
     }
 
+    private boolean hasRequiredAssetFiles() {
+        try {
+            AssetManager am = getContext().getAssets();
+            String[] files = am.list(MODEL_DIR);
+            if (files == null) return false;
+            List<String> list = Arrays.asList(files);
+            boolean hasSenseVoice = list.contains("model.int8.onnx") || list.contains("model.onnx");
+            boolean hasTokens = list.contains("tokens.txt");
+            boolean hasVad = list.contains(VAD_MODEL_NAME);
+            return hasSenseVoice && hasTokens && hasVad;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     @PluginMethod
     public void loadModel(PluginCall call) {
+        String requestedLang = normalizeLanguage(call.getString("lang", "auto"));
         executor.execute(() -> {
-            try {
-                if (modelLoaded && recognizer != null) {
-                    call.resolve(new JSObject().put("ok", true).put("message", "Model already loaded"));
-                    return;
-                }
-
-                // Copy model files from assets to internal storage
-                modelPath = copyModelFromAssets();
-                if (modelPath == null) {
-                    call.resolve(new JSObject().put("ok", false).put("error", "Failed to copy model from assets"));
-                    return;
-                }
-
-                // Initialize SenseVoice-Small recognizer
-                OfflineRecognizerConfig config = new OfflineRecognizerConfig();
-                
-                // Model configuration for SenseVoice
-                config.modelConfig.model = modelPath + "/model.onnx";
-                config.modelConfig.tokens = modelPath + "/tokens.txt";
-                config.modelConfig.numThreads = 2;
-                config.modelConfig.provider = "cpu";
-                config.modelConfig.debug = false;
-                
-                // SenseVoice specific config
-                config.senseVoiceConfig = new OfflineRecognizerConfig.SenseVoiceConfig();
-                config.senseVoiceConfig.language = "auto"; // Auto-detect language
-                config.senseVoiceConfig.useItn = true;     // Inverse Text Normalization
-                config.senseVoiceConfig.ruleFsts = modelPath + "/itn.fst";
-                config.senseVoiceConfig.sampleRate = SAMPLE_RATE;
-
-                recognizer = new OfflineRecognizer(config);
-                modelLoaded = true;
-
-                Log.i(TAG, "SenseVoice-Small model loaded successfully from: " + modelPath);
-                
-                JSObject ret = new JSObject();
-                ret.put("ok", true);
-                ret.put("message", "Model loaded successfully");
-                ret.put("modelPath", modelPath);
-                call.resolve(ret);
-
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to load model", e);
-                JSObject ret = new JSObject();
-                ret.put("ok", false);
-                ret.put("error", e.getMessage());
-                call.resolve(ret);
-            }
+            JSObject result = ensureModelsLoaded(requestedLang);
+            call.resolve(result);
         });
+    }
+
+    private synchronized JSObject ensureModelsLoaded(String language) {
+        try {
+            if (modelLoaded && recognizer != null && vad != null && currentLanguage.equals(language)) {
+                return new JSObject()
+                    .put("ok", true)
+                    .put("message", "Model already loaded")
+                    .put("modelPath", modelPath);
+            }
+
+            if (!hasRequiredAssetFiles()) {
+                return new JSObject()
+                    .put("ok", false)
+                    .put("error", "model-files-missing: Run npm run setup:offline-voice to bundle SenseVoice-Small and Silero VAD");
+            }
+
+            modelPath = copyModelsFromAssets();
+            if (modelPath == null) {
+                return new JSObject().put("ok", false).put("error", "Failed to copy model files from assets");
+            }
+
+            releaseModels();
+
+            String modelFile = new File(modelPath, "model.int8.onnx").exists()
+                ? modelPath + "/model.int8.onnx"
+                : modelPath + "/model.onnx";
+
+            OfflineSenseVoiceModelConfig senseVoiceConfig = new OfflineSenseVoiceModelConfig();
+            senseVoiceConfig.setModel(modelFile);
+            senseVoiceConfig.setLanguage(language);
+            senseVoiceConfig.setUseInverseTextNormalization(true);
+
+            OfflineModelConfig offlineModelConfig = new OfflineModelConfig();
+            offlineModelConfig.setSenseVoice(senseVoiceConfig);
+            offlineModelConfig.setTokens(modelPath + "/tokens.txt");
+            offlineModelConfig.setNumThreads(2);
+            offlineModelConfig.setProvider("cpu");
+            offlineModelConfig.setDebug(false);
+
+            FeatureConfig featConfig = new FeatureConfig();
+            featConfig.setSampleRate(SAMPLE_RATE);
+            featConfig.setFeatureDim(80);
+
+            OfflineRecognizerConfig recognizerConfig = new OfflineRecognizerConfig();
+            recognizerConfig.setFeatConfig(featConfig);
+            recognizerConfig.setModelConfig(offlineModelConfig);
+            recognizerConfig.setDecodingMethod("greedy_search");
+
+            recognizer = new OfflineRecognizer(null, recognizerConfig);
+
+            SileroVadModelConfig sileroConfig = new SileroVadModelConfig();
+            sileroConfig.setModel(modelPath + "/" + VAD_MODEL_NAME);
+            sileroConfig.setThreshold(0.5f);
+            sileroConfig.setMinSilenceDuration(0.6f);
+            sileroConfig.setMinSpeechDuration(0.2f);
+            sileroConfig.setWindowSize(VAD_WINDOW_SIZE);
+            sileroConfig.setMaxSpeechDuration(15.0f);
+
+            VadModelConfig vadConfig = new VadModelConfig();
+            vadConfig.setSileroVadModelConfig(sileroConfig);
+            vadConfig.setSampleRate(SAMPLE_RATE);
+            vadConfig.setNumThreads(1);
+            vadConfig.setProvider("cpu");
+            vadConfig.setDebug(false);
+
+            vad = new Vad(null, vadConfig);
+            currentLanguage = language;
+            modelLoaded = true;
+
+            Log.i(TAG, "SenseVoice-Small + Silero VAD loaded from: " + modelPath + " (lang=" + language + ")");
+            return new JSObject()
+                .put("ok", true)
+                .put("message", "Model loaded successfully")
+                .put("modelPath", modelPath);
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to load Sherpa-ONNX models", e);
+            releaseModels();
+            return new JSObject().put("ok", false).put("error", e.getMessage());
+        }
+    }
+
+    private String normalizeLanguage(String lang) {
+        if (lang == null || lang.trim().isEmpty()) return "auto";
+        String lower = lang.trim().toLowerCase();
+        // Use auto for English/Hinglish so mixed Hindi+English commands work naturally
+        if (lower.startsWith("hi")) return "hi";
+        return "auto";
     }
 
     @PluginMethod
@@ -161,67 +240,36 @@ public class SherpaOnnxSpeechPlugin extends Plugin {
         if (getPermissionState("microphone") == PermissionState.GRANTED) {
             startListening(call);
         } else {
-            JSObject ret = new JSObject();
-            ret.put("ok", false);
-            ret.put("error", "not-allowed");
-            call.resolve(ret);
+            call.resolve(new JSObject().put("ok", false).put("error", "not-allowed"));
         }
     }
 
     private void startListening(PluginCall call) {
-        if (!modelLoaded || recognizer == null) {
-            // Auto-load model if not loaded
-            loadModel(new PluginCall() {
-                @Override
-                public String getCallbackId() { return ""; }
-                @Override
-                public String getPluginId() { return ""; }
-                @Override
-                public String getMethodName() { return ""; }
-                @Override
-                public JSObject getData() { return new JSObject(); }
-                @Override
-                public void resolve(JSObject result) {
-                    if (result.getBoolean("ok")) {
-                        startListening(call);
-                    } else {
-                        JSObject ret = new JSObject();
-                        ret.put("ok", false);
-                        ret.put("error", "model-load-failed: " + result.getString("error"));
-                        call.resolve(ret);
-                    }
-                }
-                @Override
-                public void reject(String error) {
-                    JSObject ret = new JSObject();
-                    ret.put("ok", false);
-                    ret.put("error", "model-load-failed: " + error);
-                    call.resolve(ret);
-                }
-                @Override
-                public void setKeepAlive(boolean keepAlive) {}
-                @Override
-                public boolean getKeepAlive() { return false; }
-            });
-            return;
-        }
-
-        if (isRecording) {
+        if (isRecording.get()) {
             call.resolve(new JSObject().put("ok", false).put("error", "already-recording"));
             return;
         }
 
+        String lang = normalizeLanguage(call.getString("lang", "auto"));
         this.activeCall = call;
-        
+        stopRequested.set(false);
+
         executor.execute(() -> {
+            JSObject loadRes = ensureModelsLoaded(lang);
+            if (!loadRes.optBoolean("ok", false)) {
+                resolveActiveCall(new JSObject()
+                    .put("ok", false)
+                    .put("error", loadRes.optString("error", "model-load-failed")));
+                return;
+            }
+
             try {
-                // Configure AudioRecord for 16kHz mono
                 int minBufferSize = AudioRecord.getMinBufferSize(
                     SAMPLE_RATE,
                     AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT
                 );
-                int bufferSize = Math.max(BUFFER_SIZE, minBufferSize);
+                int bufferSize = Math.max(VAD_WINDOW_SIZE * 4, minBufferSize);
 
                 audioRecord = new AudioRecord(
                     MediaRecorder.AudioSource.VOICE_RECOGNITION,
@@ -231,81 +279,134 @@ public class SherpaOnnxSpeechPlugin extends Plugin {
                     bufferSize
                 );
 
-                audioRecord.startRecording();
-                isRecording = true;
-
-                // Create offline stream for continuous recognition
-                OfflineStream stream = recognizer.createStream();
-                
-                // Start recognition loop
-                runRecognitionLoop(stream);
-
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to start recording", e);
-                isRecording = false;
-                if (audioRecord != null) {
-                    audioRecord.release();
-                    audioRecord = null;
+                if (audioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
+                    throw new IllegalStateException("AudioRecord failed to initialize");
                 }
-                JSObject ret = new JSObject();
-                ret.put("ok", false);
-                ret.put("error", e.getMessage());
-                call.resolve(ret);
+
+                vad.reset();
+                audioRecord.startRecording();
+                isRecording.set(true);
+
+                runVadRecognitionLoop();
+            } catch (Exception e) {
+                Log.e(TAG, "Recording failed", e);
+                stopRecordingInternal();
+                resolveActiveCall(new JSObject().put("ok", false).put("error", "audio-capture: " + e.getMessage()));
             }
         });
     }
 
-    private void runRecognitionLoop(OfflineStream stream) {
-        short[] buffer = new short[BUFFER_SIZE];
-        
-        while (isRecording && audioRecord != null) {
-            int read = audioRecord.read(buffer, 0, buffer.length);
+    private void runVadRecognitionLoop() {
+        short[] pcmBuffer = new short[VAD_WINDOW_SIZE];
+        long startTimeMs = System.currentTimeMillis();
+        boolean speechStarted = false;
+        List<String> segments = new ArrayList<>();
+
+        while (isRecording.get() && !stopRequested.get() && audioRecord != null) {
+            int read = audioRecord.read(pcmBuffer, 0, pcmBuffer.length);
             if (read > 0) {
-                // Convert to float array (normalize to [-1, 1])
-                float[] floatBuffer = new float[read];
+                float[] floatSamples = new float[read];
                 for (int i = 0; i < read; i++) {
-                    floatBuffer[i] = buffer[i] / 32768.0f;
+                    floatSamples[i] = pcmBuffer[i] / 32768.0f;
                 }
-                
-                // Feed audio to stream
-                stream.acceptWaveform(floatBuffer);
-                
-                // Get partial result (optional - for real-time feedback)
-                String partial = recognizer.decode(stream);
-                if (partial != null && !partial.trim().isEmpty() && activeCall != null) {
-                    // Send partial result
-                    JSObject ret = new JSObject();
-                    ret.put("ok", true);
-                    ret.put("transcript", partial.trim());
-                    ret.put("isFinal", false);
-                    ret.put("confidence", 0.8); // Partial confidence estimate
-                    activeCall.resolve(ret);
-                    // Note: We keep the call alive for final result
-                    // In practice, you might want to use a different mechanism for partials
+
+                vad.acceptWaveform(floatSamples);
+                if (vad.isSpeechDetected()) {
+                    speechStarted = true;
+                }
+
+                // A complete sentence/utterance segment is ready after silence
+                if (!vad.empty()) {
+                    while (!vad.empty()) {
+                        SpeechSegment segment = vad.front();
+                        vad.pop();
+                        String text = decodeSamples(segment.getSamples());
+                        if (!text.isEmpty()) {
+                            segments.add(text);
+                        }
+                    }
+                    if (!segments.isEmpty()) {
+                        break;
+                    }
+                }
+
+                long elapsed = System.currentTimeMillis() - startTimeMs;
+                if (!speechStarted && elapsed >= NO_SPEECH_TIMEOUT_MS) {
+                    break;
+                }
+                if (elapsed >= MAX_RECORD_MS) {
+                    break;
                 }
             } else if (read < 0) {
                 Log.w(TAG, "AudioRecord read error: " + read);
+                break;
             }
+        }
+
+        stopRecordingInternal();
+
+        // Flush any remaining buffered speech if user pressed Stop mid-sentence
+        if (segments.isEmpty() && vad != null) {
+            vad.flush();
+            while (!vad.empty()) {
+                SpeechSegment segment = vad.front();
+                vad.pop();
+                String text = decodeSamples(segment.getSamples());
+                if (!text.isEmpty()) {
+                    segments.add(text);
+                }
+            }
+        }
+
+        String finalTranscript = String.join(" ", segments).trim();
+        if (!finalTranscript.isEmpty()) {
+            resolveActiveCall(new JSObject()
+                .put("ok", true)
+                .put("transcript", finalTranscript)
+                .put("isFinal", true)
+                .put("confidence", 0.92));
+        } else if (stopRequested.get()) {
+            resolveActiveCall(new JSObject().put("ok", false).put("error", "aborted"));
+        } else {
+            resolveActiveCall(new JSObject().put("ok", false).put("error", "no-speech"));
+        }
+    }
+
+    private String decodeSamples(float[] samples) {
+        if (samples == null || samples.length == 0 || recognizer == null) return "";
+        OfflineStream stream = recognizer.createStream();
+        try {
+            stream.acceptWaveform(samples, SAMPLE_RATE);
+            recognizer.decode(stream);
+            OfflineRecognizerResult result = recognizer.getResult(stream);
+            return result != null && result.getText() != null ? result.getText().trim() : "";
+        } finally {
+            stream.release();
+        }
+    }
+
+    private void resolveActiveCall(JSObject ret) {
+        PluginCall call = this.activeCall;
+        this.activeCall = null;
+        if (call != null) {
+            call.resolve(ret);
         }
     }
 
     @PluginMethod
     public void stop(PluginCall call) {
+        stopRequested.set(true);
         stopRecordingInternal();
-        
-        JSObject ret = new JSObject();
-        ret.put("ok", true);
-        call.resolve(ret);
+        call.resolve(new JSObject().put("ok", true));
     }
 
     private void stopRecordingInternal() {
-        if (!isRecording) return;
-        
-        isRecording = false;
-        
+        isRecording.set(false);
         if (audioRecord != null) {
             try {
-                audioRecord.stop();
+                if (audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
+                    audioRecord.stop();
+                }
                 audioRecord.release();
             } catch (Exception e) {
                 Log.w(TAG, "Error releasing AudioRecord", e);
@@ -322,52 +423,44 @@ public class SherpaOnnxSpeechPlugin extends Plugin {
             return;
         }
 
-        if (!modelLoaded || recognizer == null) {
-            call.resolve(new JSObject().put("ok", false).put("error", "model-not-loaded"));
-            return;
-        }
-
         executor.execute(() -> {
-            try {
-                OfflineStream stream = recognizer.createStream();
-                
-                // Read WAV file and feed to recognizer
-                // For simplicity, we assume 16kHz mono WAV
-                // In production, use a proper WAV parser
-                java.io.FileInputStream fis = new java.io.FileInputStream(filePath);
-                byte[] header = new byte[44]; // Standard WAV header
-                fis.read(header);
-                
+            JSObject loadRes = ensureModelsLoaded("auto");
+            if (!loadRes.optBoolean("ok", false)) {
+                call.resolve(new JSObject().put("ok", false).put("error", loadRes.optString("error", "model-not-loaded")));
+                return;
+            }
+
+            try (FileInputStream fis = new FileInputStream(filePath)) {
+                byte[] header = new byte[44];
+                if (fis.read(header) < 44) {
+                    call.resolve(new JSObject().put("ok", false).put("error", "invalid-wav-file"));
+                    return;
+                }
+
                 byte[] buffer = new byte[4096];
+                List<Float> allSamples = new ArrayList<>();
                 int read;
                 while ((read = fis.read(buffer)) > 0) {
-                    short[] shortBuffer = new short[read / 2];
-                    for (int i = 0; i < read / 2; i++) {
-                        shortBuffer[i] = (short) ((buffer[i * 2 + 1] << 8) | (buffer[i * 2] & 0xFF));
+                    for (int i = 0; i + 1 < read; i += 2) {
+                        short s = (short) ((buffer[i + 1] << 8) | (buffer[i] & 0xFF));
+                        allSamples.add(s / 32768.0f);
                     }
-                    float[] floatBuffer = new float[shortBuffer.length];
-                    for (int i = 0; i < shortBuffer.length; i++) {
-                        floatBuffer[i] = shortBuffer[i] / 32768.0f;
-                    }
-                    stream.acceptWaveform(floatBuffer);
                 }
-                fis.close();
 
-                String result = recognizer.decode(stream);
-                
-                JSObject ret = new JSObject();
-                ret.put("ok", true);
-                ret.put("transcript", result != null ? result.trim() : "");
-                ret.put("isFinal", true);
-                ret.put("confidence", 0.95);
-                call.resolve(ret);
+                float[] samples = new float[allSamples.size()];
+                for (int i = 0; i < allSamples.size(); i++) {
+                    samples[i] = allSamples.get(i);
+                }
 
+                String transcript = decodeSamples(samples);
+                call.resolve(new JSObject()
+                    .put("ok", !transcript.isEmpty())
+                    .put("transcript", transcript)
+                    .put("isFinal", true)
+                    .put("confidence", 0.94));
             } catch (Exception e) {
                 Log.e(TAG, "File recognition failed", e);
-                JSObject ret = new JSObject();
-                ret.put("ok", false);
-                ret.put("error", e.getMessage());
-                call.resolve(ret);
+                call.resolve(new JSObject().put("ok", false).put("error", e.getMessage()));
             }
         });
     }
@@ -375,36 +468,29 @@ public class SherpaOnnxSpeechPlugin extends Plugin {
     @PluginMethod
     public void unloadModel(PluginCall call) {
         executor.execute(() -> {
-            if (recognizer != null) {
-                recognizer.close();
-                recognizer = null;
-            }
-            modelLoaded = false;
+            releaseModels();
             modelPath = null;
-            
-            JSObject ret = new JSObject();
-            ret.put("ok", true);
-            call.resolve(ret);
+            call.resolve(new JSObject().put("ok", true));
         });
     }
 
-    /**
-     * Copy model files from assets to app internal storage
-     */
-    private String copyModelFromAssets() {
+    private String copyModelsFromAssets() {
         Context context = getContext();
         File modelDir = new File(context.getFilesDir(), MODEL_DIR);
-        
-        if (!modelDir.exists()) {
-            if (!modelDir.mkdirs()) {
-                Log.e(TAG, "Failed to create model directory");
-                return null;
-            }
+        if (!modelDir.exists() && !modelDir.mkdirs()) {
+            Log.e(TAG, "Failed to create model directory");
+            return null;
         }
 
         AssetManager am = context.getAssets();
         try {
-            for (String fileName : MODEL_FILES) {
+            String[] assetFiles = am.list(MODEL_DIR);
+            if (assetFiles == null) return null;
+
+            for (String fileName : assetFiles) {
+                if (!fileName.endsWith(".onnx") && !fileName.endsWith(".txt") && !fileName.endsWith(".fst")) {
+                    continue;
+                }
                 File outFile = new File(modelDir, fileName);
                 if (!outFile.exists()) {
                     try (InputStream in = am.open(MODEL_DIR + "/" + fileName);

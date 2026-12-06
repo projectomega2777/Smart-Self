@@ -6,7 +6,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(NativeSpeechPlugin.class);
+        registerPlugin(SherpaOnnxSpeechPlugin.class);
         registerPlugin(AndroidUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
     }

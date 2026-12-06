@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * Downloads and bundles the compact multilingual (English + Hindi)
- * Sherpa-ONNX Whisper-Tiny (int8, ~105 MB) offline speech model into:
- *   1. models/sherpa-onnx/                           (bundled into Windows .exe)
- *   2. android/app/src/main/assets/models/sherpa-onnx/ (bundled into Android .apk)
+ * Downloads and bundles the offline Sherpa-ONNX speech stack:
+ *   1. sherpa-onnx-2.0.3.aar                       -> android/app/libs/
+ *   2. SenseVoice-Small (int8) + tokens.txt        -> android/app/src/main/assets/models/sherpa-onnx-sense-voice-small/
+ *   3. Silero VAD (silero_vad.onnx)                -> android/app/src/main/assets/models/sherpa-onnx-sense-voice-small/
+ *   4. Also mirrors model files into models/sherpa-onnx/ for desktop builds.
  *
  * Usage:
  *   npm run setup:offline-voice
@@ -11,12 +12,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import https from 'node:https';
-import { execSync } from 'node:child_process';
 
-const MODEL_ARCHIVE_URL =
-  'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2';
+const AAR_URL =
+  'https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar';
+const SENSE_VOICE_MODEL_URL =
+  'https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09/resolve/main/model.int8.onnx';
+const SENSE_VOICE_TOKENS_URL =
+  'https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09/resolve/main/tokens.txt';
+const SILERO_VAD_URL =
+  'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx';
 
 const ROOT = process.cwd();
+const ANDROID_LIBS_DIR = path.join(ROOT, 'android', 'app', 'libs');
 const DESKTOP_MODEL_DIR = path.join(ROOT, 'models', 'sherpa-onnx');
 const ANDROID_MODEL_DIR = path.join(
   ROOT,
@@ -26,26 +33,29 @@ const ANDROID_MODEL_DIR = path.join(
   'main',
   'assets',
   'models',
-  'sherpa-onnx'
+  'sherpa-onnx-sense-voice-small'
 );
-const TMP_ARCHIVE = path.join(ROOT, 'models', 'sherpa-onnx-whisper-tiny.tar.bz2');
-const TMP_EXTRACT = path.join(ROOT, 'models', '_tmp_extract');
 
 function downloadFile(url, dest) {
   return new Promise((resolve, reject) => {
     const file = fs.createWriteStream(dest);
     const request = (currentUrl) => {
       https
-        .get(currentUrl, (res) => {
+        .get(currentUrl, { headers: { 'User-Agent': 'smart-self-setup' } }, (res) => {
           if (
             res.statusCode >= 300 &&
             res.statusCode < 400 &&
             res.headers.location
           ) {
-            request(res.headers.location);
+            const nextUrl = res.headers.location.startsWith('http')
+              ? res.headers.location
+              : new URL(res.headers.location, currentUrl).toString();
+            request(nextUrl);
             return;
           }
           if (res.statusCode !== 200) {
+            file.close();
+            fs.rmSync(dest, { force: true });
             reject(new Error(`HTTP ${res.statusCode} downloading ${currentUrl}`));
             return;
           }
@@ -54,7 +64,11 @@ function downloadFile(url, dest) {
             file.close(resolve);
           });
         })
-        .on('error', reject);
+        .on('error', (err) => {
+          file.close();
+          fs.rmSync(dest, { force: true });
+          reject(err);
+        });
     };
     request(url);
   });
@@ -74,39 +88,35 @@ function copyDir(src, dest) {
 }
 
 async function main() {
+  fs.mkdirSync(ANDROID_LIBS_DIR, { recursive: true });
   fs.mkdirSync(DESKTOP_MODEL_DIR, { recursive: true });
   fs.mkdirSync(ANDROID_MODEL_DIR, { recursive: true });
 
-  console.log('Downloading Sherpa-ONNX Whisper-Tiny (int8, ~105 MB)...');
-  await downloadFile(MODEL_ARCHIVE_URL, TMP_ARCHIVE);
+  // Clean up any leftover temp files from previous archive-based runs
+  fs.rmSync(path.join(ROOT, 'models', 'sherpa-onnx-sense-voice-int8.tar.bz2'), { force: true });
+  fs.rmSync(path.join(ROOT, 'models', '_tmp_extract'), { recursive: true, force: true });
 
-  fs.mkdirSync(TMP_EXTRACT, { recursive: true });
-  console.log('Extracting model archive...');
-  execSync(`tar -xjf "${TMP_ARCHIVE}" -C "${TMP_EXTRACT}"`, { stdio: 'inherit' });
-
-  const extractedSubdir = path.join(TMP_EXTRACT, 'sherpa-onnx-whisper-tiny');
-  const wantedFiles = [
-    'tiny-encoder.int8.onnx',
-    'tiny-decoder.int8.onnx',
-    'tiny-tokens.txt',
-  ];
-
-  for (const file of wantedFiles) {
-    const src = path.join(extractedSubdir, file);
-    if (!fs.existsSync(src)) {
-      throw new Error(`Expected model file missing: ${src}`);
-    }
-    const targetName = file === 'tiny-tokens.txt' ? 'tokens.txt' : file;
-    fs.copyFileSync(src, path.join(DESKTOP_MODEL_DIR, targetName));
+  const aarPath = path.join(ANDROID_LIBS_DIR, 'sherpa-onnx-2.0.3.aar');
+  if (!fs.existsSync(aarPath)) {
+    console.log('Downloading Sherpa-ONNX v2.0.3 Android AAR...');
+    await downloadFile(AAR_URL, aarPath);
+  } else {
+    console.log('Sherpa-ONNX v2.0.3 Android AAR already present.');
   }
 
-  console.log('Copying model files to Android assets...');
+  console.log('Downloading Sherpa-ONNX SenseVoice-Small (model.int8.onnx)...');
+  await downloadFile(SENSE_VOICE_MODEL_URL, path.join(DESKTOP_MODEL_DIR, 'model.int8.onnx'));
+
+  console.log('Downloading SenseVoice tokens.txt...');
+  await downloadFile(SENSE_VOICE_TOKENS_URL, path.join(DESKTOP_MODEL_DIR, 'tokens.txt'));
+
+  console.log('Downloading Silero VAD (silero_vad.onnx)...');
+  await downloadFile(SILERO_VAD_URL, path.join(DESKTOP_MODEL_DIR, 'silero_vad.onnx'));
+
+  console.log('Copying SenseVoice + Silero VAD files to Android assets...');
   copyDir(DESKTOP_MODEL_DIR, ANDROID_MODEL_DIR);
 
-  fs.rmSync(TMP_ARCHIVE, { force: true });
-  fs.rmSync(TMP_EXTRACT, { recursive: true, force: true });
-
-  console.log('Offline Sherpa-ONNX speech model ready for .exe and .apk builds!');
+  console.log('Offline Sherpa-ONNX SenseVoice-Small + Silero VAD ready!');
 }
 
 main().catch((err) => {
