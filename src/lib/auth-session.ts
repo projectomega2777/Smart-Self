@@ -304,3 +304,27 @@ export function readPersistedSessionUserId(
 
   return null;
 }
+
+const DEFAULT_PUBLIC_SITE_URL = 'https://smartself-gg.vercel.app';
+
+/**
+ * Resolves the base URL for Supabase email/OAuth redirects.
+ * Uses the current web origin when running in an http(s) browser context
+ * (preserving local dev on localhost), and falls back to NEXT_PUBLIC_SITE_URL
+ * (https://smartself-gg.vercel.app) for non-http shells or SSR.
+ */
+export function getAuthRedirectUrl(path: string): string {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  const configuredSiteUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_PUBLIC_SITE_URL
+  ).replace(/\/+$/, '');
+
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    const origin = window.location.origin;
+    if (origin.startsWith('https://') || origin.startsWith('http://localhost') || origin.startsWith('http://127.0.0.1')) {
+      return `${origin.replace(/\/+$/, '')}${normalizedPath}`;
+    }
+  }
+
+  return `${configuredSiteUrl}${normalizedPath}`;
+}

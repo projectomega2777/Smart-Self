@@ -25,8 +25,14 @@ export async function POST(request: NextRequest) {
     }
 
     // 1. Check if direct text override or sample requested
-    if (sampleType && SAMPLE_OCR_PAYLOADS[sampleType]) {
-      const parsed = parseSmartSelfOcrText(SAMPLE_OCR_PAYLOADS[sampleType], 'smartself-ocr-engine');
+    if (
+      typeof sampleType === 'string' &&
+      Object.prototype.hasOwnProperty.call(SAMPLE_OCR_PAYLOADS, sampleType)
+    ) {
+      const parsed = parseSmartSelfOcrText(
+        SAMPLE_OCR_PAYLOADS[sampleType as keyof typeof SAMPLE_OCR_PAYLOADS],
+        'smartself-ocr-engine'
+      );
       return NextResponse.json({
         success: true,
         result: parsed,
@@ -34,7 +40,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    if (textOverride) {
+    if (typeof textOverride === 'string' && textOverride.trim()) {
       const parsed = parseSmartSelfOcrText(textOverride, 'smartself-ocr-engine');
       const billItems = parsePurchaseBillLines(textOverride);
       return NextResponse.json({
@@ -47,7 +53,7 @@ export async function POST(request: NextRequest) {
     // 2. Google Cloud Vision API Integration (server-only key; never read NEXT_PUBLIC_* secret)
     const visionApiKey = process.env.GOOGLE_CLOUD_VISION_API_KEY;
 
-    if (visionApiKey && image) {
+    if (visionApiKey && typeof image === 'string' && image.length > 0) {
       try {
         // Strip data URL header if present (e.g., 'data:image/jpeg;base64,')
         const base64Data = image.replace(/^data:image\/[a-zA-Z]+;base64,/, '');

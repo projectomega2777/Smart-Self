@@ -46,9 +46,10 @@ export default function AuthPage() {
     switchStore,
     updateStoreProfile,
     resendConfirmationEmail,
+    requestPasswordReset,
   } = useAuth();
 
-  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'forgot'>('signin');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -110,7 +111,7 @@ export default function AuthPage() {
       setAuthError(t('auth.invalidEmail'));
       return;
     }
-    if (!password) {
+    if (authMode !== 'forgot' && !password) {
       setAuthError(t('auth.passwordRequired'));
       return;
     }
@@ -121,6 +122,12 @@ export default function AuthPage() {
 
     setIsSubmitting(true);
     try {
+      if (authMode === 'forgot') {
+        await requestPasswordReset(normalizedEmail);
+        setAuthSuccessNotice(t('auth.resetEmailSent'));
+        return;
+      }
+
       if (authMode === 'signup') {
         const result = await signUpWithEmail(
           normalizedEmail,
@@ -598,12 +605,16 @@ export default function AuthPage() {
                     <h1 className="pt-1 text-2xl font-black tracking-tight text-slate-900 dark:text-white">
                       {authMode === 'signup'
                         ? t('auth.createAccountTitle')
-                        : t('auth.title')}
+                        : authMode === 'forgot'
+                          ? t('auth.resetPasswordTitle')
+                          : t('auth.title')}
                     </h1>
                     <p className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">
                       {authMode === 'signup'
                         ? t('auth.createAccountSubtitle')
-                        : t('auth.subtitle')}
+                        : authMode === 'forgot'
+                          ? t('auth.resetPasswordSubtitle')
+                          : t('auth.subtitle')}
                     </p>
                   </div>
 
@@ -614,19 +625,21 @@ export default function AuthPage() {
                     >
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <span>{authSuccessNotice}</span>
-                        <button
-                          type="button"
-                          onClick={handleResendConfirmation}
-                          disabled={resendLoading || !email.trim()}
-                          className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg border border-blue-300 bg-white px-3 text-xs font-bold text-blue-700 transition-colors hover:bg-blue-50 disabled:opacity-50 dark:border-blue-700 dark:bg-slate-800 dark:text-blue-300 dark:hover:bg-blue-950/40"
-                        >
-                          {resendLoading ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Mail className="h-3.5 w-3.5" />
-                          )}
-                          <span>{t('auth.resendConfirmation')}</span>
-                        </button>
+                        {authMode !== 'forgot' && (
+                          <button
+                            type="button"
+                            onClick={handleResendConfirmation}
+                            disabled={resendLoading || !email.trim()}
+                            className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg border border-blue-300 bg-white px-3 text-xs font-bold text-blue-700 transition-colors hover:bg-blue-50 disabled:opacity-50 dark:border-blue-700 dark:bg-slate-800 dark:text-blue-300 dark:hover:bg-blue-950/40"
+                          >
+                            {resendLoading ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Mail className="h-3.5 w-3.5" />
+                            )}
+                            <span>{t('auth.resendConfirmation')}</span>
+                          </button>
+                        )}
                       </div>
                       {resendNotice && (
                         <p className="mt-2 text-[11px] font-medium text-blue-700 dark:text-blue-300">
@@ -716,51 +729,69 @@ export default function AuthPage() {
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <label
-                        htmlFor="auth-password"
-                        className="block text-xs font-bold text-slate-700 dark:text-slate-300"
-                      >
-                        {t('auth.passwordLabel')}
-                      </label>
-                      <div className="relative">
-                        <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                        <input
-                          id="auth-password"
-                          type={showPassword ? 'text' : 'password'}
-                          autoComplete="current-password"
-                          required
-                          value={password}
-                          onChange={(event) => {
-                            setPassword(event.target.value);
-                            if (authError) setAuthError('');
-                          }}
-                          placeholder="••••••••"
-                          aria-invalid={Boolean(authError)}
-                          aria-describedby={
-                            authError ? 'auth-error' : undefined
-                          }
-                          className="min-h-[50px] w-full rounded-xl border border-slate-300 bg-white pl-10 pr-12 text-sm font-semibold text-slate-900 outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 focus:border-[#1E3A8A] focus:ring-2 focus:ring-blue-700/15 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-blue-500"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword((visible) => !visible)}
-                          aria-label={
-                            showPassword
-                              ? t('auth.hidePassword')
-                              : t('auth.showPassword')
-                          }
-                          aria-pressed={showPassword}
-                          className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition-colors hover:text-slate-800 dark:hover:text-slate-200"
-                        >
-                          {showPassword ? (
-                            <EyeOff className="h-4 w-4" />
-                          ) : (
-                            <Eye className="h-4 w-4" />
+                    {authMode !== 'forgot' && (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <label
+                            htmlFor="auth-password"
+                            className="block text-xs font-bold text-slate-700 dark:text-slate-300"
+                          >
+                            {t('auth.passwordLabel')}
+                          </label>
+                          {authMode === 'signin' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAuthMode('forgot');
+                                setAuthError('');
+                                setAuthSuccessNotice('');
+                                setSessionNotice('');
+                              }}
+                              className="text-xs font-semibold text-blue-700 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300"
+                            >
+                              {t('auth.forgotPassword')}
+                            </button>
                           )}
-                        </button>
+                        </div>
+                        <div className="relative">
+                          <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                          <input
+                            id="auth-password"
+                            type={showPassword ? 'text' : 'password'}
+                            autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
+                            required
+                            value={password}
+                            onChange={(event) => {
+                              setPassword(event.target.value);
+                              if (authError) setAuthError('');
+                            }}
+                            placeholder="••••••••"
+                            aria-invalid={Boolean(authError)}
+                            aria-describedby={
+                              authError ? 'auth-error' : undefined
+                            }
+                            className="min-h-[50px] w-full rounded-xl border border-slate-300 bg-white pl-10 pr-12 text-sm font-semibold text-slate-900 outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 focus:border-[#1E3A8A] focus:ring-2 focus:ring-blue-700/15 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-blue-500"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((visible) => !visible)}
+                            aria-label={
+                              showPassword
+                                ? t('auth.hidePassword')
+                                : t('auth.showPassword')
+                            }
+                            aria-pressed={showPassword}
+                            className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition-colors hover:text-slate-800 dark:hover:text-slate-200"
+                          >
+                            {showPassword ? (
+                              <EyeOff className="h-4 w-4" />
+                            ) : (
+                              <Eye className="h-4 w-4" />
+                            )}
+                          </button>
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     {authError && (
                       <div
@@ -784,13 +815,32 @@ export default function AuthPage() {
                         {isSubmitting
                           ? authMode === 'signup'
                             ? t('auth.signingUp')
-                            : t('auth.signingIn')
+                            : authMode === 'forgot'
+                              ? t('auth.sendingResetLink')
+                              : t('auth.signingIn')
                           : authMode === 'signup'
                             ? t('auth.signUp')
-                            : t('auth.signIn')}
+                            : authMode === 'forgot'
+                              ? t('auth.sendResetLink')
+                              : t('auth.signIn')}
                       </span>
                       {!isSubmitting && <ArrowRight className="h-4 w-4" />}
                     </button>
+
+                    {authMode === 'forgot' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthMode('signin');
+                          setAuthError('');
+                          setAuthSuccessNotice('');
+                        }}
+                        className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                        <span>{t('auth.backToSignIn')}</span>
+                      </button>
+                    )}
                   </form>
 
                   <div className="my-5 flex items-center gap-3">

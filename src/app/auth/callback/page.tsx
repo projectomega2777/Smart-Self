@@ -31,7 +31,11 @@ export default function AuthCallbackPage() {
     const oauthError =
       params.get('error_description') || params.get('error') || null;
     if (oauthError) {
-      setError(oauthError);
+      setError(
+        process.env.NODE_ENV === 'production'
+          ? 'Sign-in could not be completed. Please try again.'
+          : oauthError
+      );
       return;
     }
 
@@ -53,7 +57,11 @@ export default function AuthCallbackPage() {
       .then(async ({ data, error: sessionError }) => {
         if (!active) return;
         if (sessionError) {
-          setError(sessionError.message);
+          setError(
+            process.env.NODE_ENV === 'production'
+              ? 'Sign-in could not be completed. Please try again.'
+              : sessionError.message
+          );
           return;
         }
         if (data.session) {
@@ -85,8 +93,12 @@ export default function AuthCallbackPage() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        router.replace('/auth/reset-password');
+        return;
+      }
       if (session) {
         // Check for pending invitations on auth state change too
         MemberService.getMyInvitations()

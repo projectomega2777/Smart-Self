@@ -430,28 +430,44 @@ export async function processOcrRequest(
   };
 }
 
-// ─── Native Android Speech Recognition ───────────────────────────────────────
+// ─── Sherpa-ONNX Speech Recognition (SenseVoice-Small) ─────────────────────────
 
-interface NativeSpeechPluginInterface {
+interface SherpaOnnxSpeechPluginInterface {
+  hasModel(): Promise<{ bundled: boolean; modelPath?: string }>;
+  loadModel(): Promise<{ ok: boolean; message?: string; error?: string; modelPath?: string }>;
   listen(options: { lang?: string }): Promise<{
     ok: boolean;
     transcript?: string;
     confidence?: number;
     error?: string;
+    isFinal?: boolean;
   }>;
+  stop(): Promise<{ ok: boolean }>;
+  recognizeFile(options: { path: string }): Promise<{
+    ok: boolean;
+    transcript?: string;
+    confidence?: number;
+    error?: string;
+    isFinal?: boolean;
+  }>;
+  unloadModel(): Promise<{ ok: boolean }>;
 }
 
-const NativeSpeech = registerPlugin<NativeSpeechPluginInterface>('NativeSpeech');
+const SherpaOnnxSpeech = registerPlugin<SherpaOnnxSpeechPluginInterface>('SherpaOnnxSpeech');
 
 /**
- * Provides a Web Speech API compatible adapter backed by Android's
- * NativeSpeechPlugin (requests RECORD_AUDIO permission and launches
- * RecognizerIntent.ACTION_RECOGNIZE_SPEECH).
+ * Provides a Web Speech API compatible adapter backed by Sherpa-ONNX
+ * SenseVoice-Small for fully offline, high-accuracy speech recognition.
+ * 
+ * Supports: English, Hindi, Hinglish (code-switching), Devanagari output
+ * No internet required - fully on-device.
  */
 export function createAndroidSpeechRecognition() {
   if (!isNativePlatform() || getPlatform() !== 'android') return null;
 
   let active = false;
+  let modelLoaded = false;
+  let pendingStart: (() => void) | null = null;
 
   const adapter: {
     lang: string;
@@ -475,58 +491,137 @@ export function createAndroidSpeechRecognition() {
         }) => void)
       | null;
   } = {
-    lang: 'en-IN',
+    lang: 'auto', // 'auto', 'en', 'hi', 'en-IN', 'hi-IN'
     continuous: false,
-    interimResults: false,
+    interimResults: true, // Enable for partial results
     maxAlternatives: 1,
     onstart: null,
     onend: null,
     onerror: null,
     onresult: null,
-    start() {
+    
+    async start() {
       if (active) return;
       active = true;
       adapter.onstart?.();
 
-      NativeSpeech.listen({ lang: adapter.lang })
-        .then((res) => {
-          if (!active) return;
-          active = false;
-          if (res.ok && res.transcript) {
-            const alt = {
-              transcript: res.transcript,
-              confidence: typeof res.confidence === 'number' ? res.confidence : 0.9,
-            };
-            const resultEntry = Object.assign([alt], { isFinal: true });
-            adapter.onresult?.({
-              resultIndex: 0,
-              results: [resultEntry],
-            });
-          } else {
-            adapter.onerror?.({ error: res.error || 'no-speech' });
+      // Ensure model is loaded
+      if (!modelLoaded) {
+        try {
+          const loadResult = await SherpaOnnxSpeech.loadModel();
+          if (!loadResult.ok) {
+            throw new Error(loadResult.error || 'Model load failed');
           }
-          adapter.onend?.();
-        })
-        .catch(() => {
+          modelLoaded = true;
+        } catch (e) {
           if (!active) return;
           active = false;
-          adapter.onerror?.({ error: 'audio-capture' });
+          adapter.onerror?.({ error: 'model-load-failed', message: String(e) });
           adapter.onend?.();
-        });
+          return;
+        }
+      }
+
+      // Start listening
+      try {
+        const result = await SherpaOnnxSpeech.listen({ lang: adapter.lang });
+        
+        if (!active) return;
+        active = false;
+        
+        if (result.ok && result.transcript) {
+          const alt = {
+            transcript: result.transcript,
+            confidence: typeof result.confidence === 'number' ? result.confidence : 0.9,
+          };
+          const resultEntry = Object.assign([alt], { isFinal: result.isFinal ?? true });
+          adapter.onresult?.({
+            resultIndex: 0,
+            results: [resultEntry],
+          });
+        } else {
+          adapter.onerror?.({ error: result.error || 'no-speech' });
+        }
+        adapter.onend?.();
+      } catch (e) {
+        if (!active) return;
+        active = false;
+        adapter.onerror?.({ error: 'audio-capture', message: String(e) });
+        adapter.onend?.();
+      }
     },
+    
     stop() {
+      if (!active) return;
       active = false;
+      
+      SherpaOnnxSpeech.stop().catch(console.warn);
       adapter.onend?.();
     },
+    
     abort() {
       if (!active) return;
       active = false;
+      
+      SherpaOnnxSpeech.stop().catch(console.warn);
       adapter.onerror?.({ error: 'aborted' });
       adapter.onend?.();
     },
   };
 
+  // Check model availability on init
+  SherpaOnnxSpeech.hasModel().then((res) => {
+    modelLoaded = res.bundled;
+    if (pendingStart && modelLoaded) {
+      pendingStart();
+      pendingStart = null;
+    }
+  }).catch(() => {
+    modelLoaded = false;
+  });
+
   return adapter;
+}
+
+/**
+ * Initialize Sherpa-ONNX model (call on app startup)
+ * Returns true if model is ready or successfully loaded
+ */
+export async function initializeSherpaOnnxModel(): Promise<boolean> {
+  if (!isNativePlatform() || getPlatform() !== 'android') return false;
+  
+  try {
+    const hasModel = await SherpaOnnxSpeech.hasModel();
+    if (hasModel.bundled) {
+      return true;
+    }
+    
+    const result = await SherpaOnnxSpeech.loadModel();
+    return result.ok;
+  } catch (e) {
+    console.warn('Sherpa-ONNX initialization failed:', e);
+    return false;
+  }
+}
+
+/**
+ * Recognize speech from a pre-recorded audio file
+ */
+export async function recognizeAudioFile(filePath: string): Promise<{
+  ok: boolean;
+  transcript?: string;
+  confidence?: number;
+  error?: string;
+}> {
+  if (!isNativePlatform() || getPlatform() !== 'android') {
+    return { ok: false, error: 'Not on Android' };
+  }
+  
+  try {
+    return await SherpaOnnxSpeech.recognizeFile({ path: filePath });
+  } catch (e) {
+    return { ok: false, error: String(e) };
+  }
 }
 
 // ─── Android Auto-Updater ──────────────────────────────────────────────────────

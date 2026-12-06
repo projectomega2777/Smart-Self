@@ -8,6 +8,9 @@ import { InventoryProvider } from '@/context/InventoryContext';
 import { ClientShell } from '@/components/ClientShell';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL || 'https://smartself-gg.vercel.app'
+  ),
   title: 'Smart Self - Dual-Interface Smart Store Ecosystem',
   description:
     'Production-ready retail ecosystem: Mobile Shopkeeper Floor PWA with Expiry OCR & WhatsApp Deals + Web Owner Executive Portal with Financial Risk Analytics & Supplier Purchase Orders.',

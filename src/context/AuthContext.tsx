@@ -18,6 +18,7 @@ import { mutationQueue } from '@/lib/mutation-queue';
 import { getSupabase, isGoogleOAuthEnabled } from '@/lib/supabase';
 import {
   AuthSessionTimeoutError,
+  getAuthRedirectUrl,
   getBrowserStorage,
   hasPersistedSupabaseSession,
   isDefinitiveAuthFailure,
@@ -63,6 +64,8 @@ interface AuthContextType {
   updateStoreProfile: (store: Store) => void;
   refreshSession: () => Promise<void>;
   resendConfirmationEmail: (email: string) => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  updatePassword: (newPassword: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -211,6 +214,19 @@ function toAuthErrorMessage(error: unknown): string {
   }
   if (normalized.includes('signup is disabled')) {
     return 'Account creation is disabled. Contact the store owner.';
+  }
+  if (normalized.includes('password should be at least')) {
+    return 'Password must be at least 6 characters.';
+  }
+  if (normalized.includes('new password should be different')) {
+    return 'New password must be different from your current password.';
+  }
+  if (normalized.includes('expired') || normalized.includes('invalid token')) {
+    return 'This verification link has expired or is invalid. Please request a new one.';
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    return 'Authentication failed. Please try again.';
   }
 
   return message.trim() || 'Authentication failed. Please try again.';
@@ -855,10 +871,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       const trimmedName = fullName?.trim();
-      const emailRedirectTo =
-        typeof window !== 'undefined'
-          ? `${window.location.origin}/auth/callback?next=${encodeURIComponent('/join')}`
-          : undefined;
+      const emailRedirectTo = getAuthRedirectUrl(
+        `/auth/callback?next=${encodeURIComponent('/join')}`
+      );
 
       const { data, error } = await supabase.auth.signUp({
         email: normalizedEmail,
@@ -1059,9 +1074,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const safeNext =
       nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : '/';
-    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(
-      safeNext
-    )}`;
+    const redirectTo = getAuthRedirectUrl(
+      `/auth/callback?next=${encodeURIComponent(safeNext)}`
+    );
 
     const googleEnabled = await isGoogleOAuthEnabled();
     if (googleEnabled === false) {
@@ -1166,6 +1181,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setStores(StorageService.getStores());
   }, []);
 
+  const requestPasswordReset = useCallback(async (email: string) => {
+    const supabase = getSupabase();
+    if (!supabase) {
+      throw new Error(
+        'Supabase authentication is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.'
+      );
+    }
+
+    const normalizedEmail = email.trim();
+    if (!normalizedEmail) {
+      throw new Error('Enter your email address.');
+    }
+
+    const redirectTo = getAuthRedirectUrl('/auth/reset-password');
+    const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+      redirectTo,
+    });
+    if (error) throw new Error(toAuthErrorMessage(error));
+  }, []);
+
+  const updatePassword = useCallback(async (newPassword: string) => {
+    const supabase = getSupabase();
+    if (!supabase) {
+      throw new Error(
+        'Supabase authentication is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.'
+      );
+    }
+
+    if (!newPassword || newPassword.length < 6) {
+      throw new Error('Password must be at least 6 characters.');
+    }
+
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) throw new Error(toAuthErrorMessage(error));
+  }, []);
+
   const value = useMemo<AuthContextType>(
     () => ({
       user,
@@ -1188,6 +1239,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       updateStoreProfile,
       refreshSession,
       resendConfirmationEmail,
+      requestPasswordReset,
+      updatePassword,
     }),
     [
       user,
@@ -1209,6 +1262,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       updateStoreProfile,
       refreshSession,
       resendConfirmationEmail,
+      requestPasswordReset,
+      updatePassword,
     ]
   );
 
