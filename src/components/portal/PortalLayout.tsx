@@ -32,7 +32,7 @@ export function PortalLayout({ children }: PortalLayoutProps) {
   const isStrictStoreOwner = isStoreOwner(user, currentStore);
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex flex-col">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-[#1E293B] dark:text-slate-100 flex flex-col">
       <DesktopTitleBar />
       <RemoteStatusBanner />
 
@@ -45,7 +45,11 @@ export function PortalLayout({ children }: PortalLayoutProps) {
 
         {/* Main Content Area */}
         <div className={`flex-1 flex flex-col min-w-0 lg:pl-64 ${desktopMode ? 'pt-0' : ''}`}>
-          <header className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3 shadow-2xs lg:hidden">
+          <header
+            className={`sticky z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3 shadow-sm lg:hidden ${
+              desktopMode ? 'top-[34px]' : 'top-0'
+            }`}
+          >
             <div className="max-w-7xl mx-auto flex items-center justify-between">
               <button
                 type="button"

@@ -18,12 +18,17 @@ import {
   ExternalLink,
   Palette,
   Users,
+  Download,
+  RefreshCw,
+  AlertCircle,
+  Package,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage, LanguageCode } from '@/context/LanguageContext';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { mutationQueue, SyncStatus } from '@/lib/mutation-queue';
-import { requestNotificationPermission, isNativePlatform } from '@/lib/capacitor-bridge';
+import { requestNotificationPermission, isNativePlatform, checkAndroidUpdate, downloadAndInstallAndroidUpdate, AndroidUpdateInfo } from '@/lib/capacitor-bridge';
+import { isDesktopApp, getDesktopBridge, DesktopUpdateStatus } from '@/lib/desktop-bridge';
 import { useToast } from '@/context/ToastContext';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -58,11 +63,53 @@ export default function SettingsPage() {
     mutationQueue.getStatus()
   );
 
+  // === Update State ===
+  const [updateInfo, setUpdateInfo] = useState<AndroidUpdateInfo | null>(null);
+  const [desktopUpdateStatus, setDesktopUpdateStatus] = useState<DesktopUpdateStatus>({ state: 'idle' });
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
+  const [showReleaseNotes, setShowReleaseNotes] = useState(false);
+  const [releaseNotesContent, setReleaseNotesContent] = useState('');
+
   useEffect(() => {
     const unsub = mutationQueue.onStatusChange((status) => {
       setSyncStatus(status);
     });
     return () => unsub();
+  }, []);
+
+  // Desktop app: listen for update status changes
+  useEffect(() => {
+    if (!isDesktopApp()) return;
+    const bridge = getDesktopBridge();
+    if (!bridge?.onUpdateStatus) return;
+    const unsubscribe = bridge.onUpdateStatus((status) => {
+      setDesktopUpdateStatus(status);
+    });
+    // Initial status
+    bridge.getUpdateStatus?.().then(setDesktopUpdateStatus).catch(console.warn);
+    return () => unsubscribe();
+  }, []);
+
+  // Auto-check for updates on mount (desktop: automatic, android: check once)
+  useEffect(() => {
+    const checkUpdates = async () => {
+      if (isDesktopApp()) {
+        // Desktop uses electron-updater which auto-checks
+        // Just get initial status
+        const bridge = getDesktopBridge();
+        bridge?.getUpdateStatus?.().then(setDesktopUpdateStatus).catch(console.warn);
+      } else if (isNativePlatform()) {
+        // Android: check for updates
+        try {
+          const info = await checkAndroidUpdate();
+          setUpdateInfo(info);
+        } catch (err) {
+          console.warn('Auto update check failed:', err);
+        }
+      }
+    };
+    checkUpdates();
   }, []);
 
   const handleLanguageChange = (next: LanguageCode) => {
@@ -108,6 +155,69 @@ export default function SettingsPage() {
     } catch (error) {
       console.error('Manual sync failed:', error);
       toast.error({ messageKey: 'messages.genericError' });
+    }
+  };
+
+  const handleCheckForUpdates = async () => {
+    setCheckingUpdate(true);
+    try {
+      if (isDesktopApp()) {
+        const bridge = getDesktopBridge();
+        if (bridge?.checkForUpdates) {
+          await bridge.checkForUpdates();
+        }
+      } else if (isNativePlatform()) {
+        const info = await checkAndroidUpdate();
+        setUpdateInfo(info);
+        if (info.hasUpdate) {
+          toast.success({ messageKey: 'settings.updateAvailable' });
+        } else {
+          toast.info({ messageKey: 'settings.noUpdatesAvailable' });
+        }
+      } else {
+        toast.info({ messageKey: 'settings.noUpdatesAvailable' });
+      }
+    } catch (error) {
+      console.error('Update check failed:', error);
+      toast.error({ messageKey: 'settings.updateError' });
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
+  const handleInstallUpdate = async () => {
+    setInstallingUpdate(true);
+    try {
+      if (isDesktopApp()) {
+        const bridge = getDesktopBridge();
+        if (bridge?.installUpdate) {
+          await bridge.installUpdate();
+        }
+      } else if (isNativePlatform() && updateInfo?.downloadUrl) {
+        const result = await downloadAndInstallAndroidUpdate();
+        if (result.success) {
+          toast.success({ messageKey: 'messages.updateStarted' });
+        } else {
+          toast.error({ messageKey: 'settings.updateError' });
+        }
+      }
+    } catch (error) {
+      console.error('Update install failed:', error);
+      toast.error({ messageKey: 'settings.updateError' });
+    } finally {
+      setInstallingUpdate(false);
+    }
+  };
+
+  const handleShowReleaseNotes = () => {
+    if (updateInfo?.releaseNotes) {
+      setReleaseNotesContent(updateInfo.releaseNotes);
+      setShowReleaseNotes(true);
+    } else if (desktopUpdateStatus.state === 'available' || desktopUpdateStatus.state === 'downloaded') {
+      // For desktop, we could fetch release notes from GitHub
+      // For now, just show a placeholder
+      setReleaseNotesContent('Release notes will be available after update check completes.');
+      setShowReleaseNotes(true);
     }
   };
 
@@ -549,6 +659,138 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
 
+          {/* ─── 4b. App Updates Section ───────────────────────────────────── */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Package className="w-4 h-4 text-blue-700 dark:text-blue-500" />
+                <CardTitle>{t('settings.sectionUpdates')}</CardTitle>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {/* Current Version */}
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-xs font-bold text-slate-600 dark:text-slate-400">
+                      {t('settings.currentVersion')}
+                    </div>
+                    <div className="text-sm font-mono text-slate-900 dark:text-white mt-0.5">
+                      {isDesktopApp() 
+                        ? (desktopUpdateStatus.version || '1.1.1') 
+                        : (updateInfo?.currentVersion || '1.1.1')}
+                    </div>
+                  </div>
+                  {isDesktopApp() && (
+                    <Badge 
+                      variant={desktopUpdateStatus.state === 'available' || desktopUpdateStatus.state === 'downloaded' ? 'warning' : 'ok'} 
+                      size="sm"
+                    >
+                      {desktopUpdateStatus.state === 'checking' && t('settings.checkingForUpdates')}
+                      {desktopUpdateStatus.state === 'available' && t('settings.updateAvailable')}
+                      {desktopUpdateStatus.state === 'downloading' && t('settings.updateDownloading')}
+                      {desktopUpdateStatus.state === 'downloaded' && t('settings.updateDownloaded')}
+                      {desktopUpdateStatus.state === 'error' && t('settings.updateError')}
+                      {desktopUpdateStatus.state === 'idle' && t('settings.noUpdatesAvailable')}
+                      {desktopUpdateStatus.state === 'not-available' && t('settings.noUpdatesAvailable')}
+                    </Badge>
+                  )}
+                  {!isDesktopApp() && isNativePlatform() && updateInfo && (
+                    <Badge variant={updateInfo.hasUpdate ? 'warning' : 'ok'} size="sm">
+                      {updateInfo.hasUpdate ? t('settings.updateAvailable') : t('settings.noUpdatesAvailable')}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+
+              {/* Latest Version (when update available) */}
+              {(isDesktopApp() && (desktopUpdateStatus.state === 'available' || desktopUpdateStatus.state === 'downloaded' || desktopUpdateStatus.state === 'downloading')) || 
+               (!isDesktopApp() && isNativePlatform() && updateInfo?.hasUpdate) ? (
+                <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-xs font-bold text-blue-900 dark:text-blue-200">
+                        {t('settings.latestVersion')}
+                      </div>
+                      <div className="text-sm font-mono text-blue-800 dark:text-blue-300 mt-0.5">
+                        {isDesktopApp() 
+                          ? (desktopUpdateStatus.version || '—') 
+                          : (updateInfo?.latestVersion || '—')}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleShowReleaseNotes}
+                      className="px-2.5 py-1.5 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200 text-xs font-bold hover:bg-blue-200 dark:hover:bg-blue-900/60 transition-colors"
+                    >
+                      {t('settings.releaseNotes')}
+                    </button>
+                  </div>
+                  {isDesktopApp() && desktopUpdateStatus.state === 'downloading' && desktopUpdateStatus.percent && (
+                    <div className="mt-2">
+                      <div className="flex items-center justify-between text-xs mb-1">
+                        <span className="text-blue-800 dark:text-blue-200">
+                          {t('settings.updateDownloadingProgress').replace('{{percent}}', desktopUpdateStatus.percent.toString())}
+                        </span>
+                        <span className="text-blue-700 dark:text-blue-300 font-mono">
+                          {desktopUpdateStatus.percent}%
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 bg-blue-100 dark:bg-blue-800 rounded-full overflow-hidden">
+                        <div 
+                          className="h-full bg-blue-600 dark:bg-blue-400 transition-all duration-300" 
+                          style={{ width: `${desktopUpdateStatus.percent}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : null}
+
+              {/* Action Buttons */}
+              <div className="space-y-2 pt-2">
+                <button
+                  type="button"
+                  onClick={handleCheckForUpdates}
+                  disabled={checkingUpdate || installingUpdate}
+                  className="w-full px-3 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-700 text-white font-bold text-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
+                  {checkingUpdate ? t('settings.checkingForUpdates') : t('settings.checkForUpdates')}
+                </button>
+
+                {((isDesktopApp() && desktopUpdateStatus.state === 'downloaded') || 
+                  (!isDesktopApp() && isNativePlatform() && updateInfo?.hasUpdate)) && (
+                  <button
+                    type="button"
+                    onClick={handleInstallUpdate}
+                    disabled={installingUpdate}
+                    className="w-full px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white font-bold text-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    {installingUpdate ? t('settings.installUpdate') + '...' : t('settings.installUpdate')}
+                  </button>
+                )}
+
+                {isDesktopApp() && desktopUpdateStatus.state === 'error' && (
+                  <div className="p-2 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60">
+                    <div className="flex items-center gap-1.5 text-xs text-red-800 dark:text-red-300">
+                      <AlertCircle className="w-3.5 h-3.5" />
+                      <span>{t('settings.updateError')}: {desktopUpdateStatus.message || 'Unknown error'}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Auto-check info */}
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+                <p className="text-xs text-slate-500 dark:text-slate-400 text-center">
+                  {isDesktopApp() ? t('settings.updateAutoCheck') : t('settings.updateManualCheck')}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
           {/* ─── 5. App Info & Support Section ────────────────────────────── */}
           <Card>
             <CardHeader>
@@ -674,6 +916,28 @@ export default function SettingsPage() {
               className="flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-3 text-xs font-bold text-slate-700 hover:bg-slate-200 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
             >
               {t('common.cancel')}
+            </button>
+          </div>
+        </Modal>
+
+        {/* Release Notes Modal */}
+        <Modal
+          isOpen={showReleaseNotes}
+          onClose={() => setShowReleaseNotes(false)}
+          title={t('settings.releaseNotes')}
+        >
+          <div className="max-h-[60vh] overflow-y-auto p-1">
+            <pre className="whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-300 font-mono text-left">
+              {releaseNotesContent || 'No release notes available.'}
+            </pre>
+          </div>
+          <div className="mt-4 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowReleaseNotes(false)}
+              className="flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl bg-blue-700 px-3 text-xs font-bold text-white hover:bg-blue-800 active:scale-95"
+            >
+              {t('common.close')}
             </button>
           </div>
         </Modal>

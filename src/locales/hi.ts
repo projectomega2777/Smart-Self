@@ -732,6 +732,21 @@ export const hi = {
     accountDeletionInfo:
       'क्लाउड खाता और डेटा हटाने का अनुरोध करने के लिए खाता हटाने का पोर्टल इस्तेमाल करें।',
     accountDeletionPortal: 'खाता हटाने का पोर्टल',
+    sectionUpdates: 'ऐप अपडेट',
+    currentVersion: 'वर्तमान वर्शन',
+    latestVersion: 'नवीनतम वर्शन',
+    checkForUpdates: 'अपडेट जांचें',
+    checkingForUpdates: 'अपडेट जांचा जा रहा है...',
+    updateAvailable: 'अपडेट उपलब्ध',
+    updateDownloading: 'अपडेट डाउनलोड हो रहा है...',
+    updateDownloaded: 'अपडेट इंस्टॉल के लिए तैयार',
+    updateError: 'अपडेट जांच विफल',
+    installUpdate: 'अपडेट इंस्टॉल करें',
+    releaseNotes: 'रिलीज़ नोट्स',
+    noUpdatesAvailable: 'आप नवीनतम वर्शन पर हैं',
+    updateManualCheck: 'मैनुअल जांच',
+    updateAutoCheck: 'ऐप शुरू होने पर अपने आप जांच',
+    updateDownloadingProgress: 'डाउनलोड हो रहा है {{percent}}%',
   },
   auth: {
     confirmationResent:

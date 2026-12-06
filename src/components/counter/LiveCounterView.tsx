@@ -317,9 +317,9 @@ export function LiveCounterView({ isPopout = false }: LiveCounterViewProps) {
   }, [billingSlot]);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-24">
-      {/* Top Bar - Desktop only (PortalLayout handles mobile header) */}
-      <header className="hidden lg:sticky lg:top-0 lg:z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 py-3">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-24">
+      {/* Page Action Bar */}
+      <header className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800 px-4 py-3">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             {!isPopout && (
@@ -331,7 +331,7 @@ export function LiveCounterView({ isPopout = false }: LiveCounterViewProps) {
                 <ArrowLeft className="w-4 h-4" />
               </Link>
             )}
-            <div className="w-9 h-9 rounded-xl bg-[#14532D] text-white flex items-center justify-center shadow-xs">
+            <div className="w-9 h-9 rounded-xl bg-[#14532D] text-white flex items-center justify-center shadow-sm">
               <Users className="w-4 h-4" />
             </div>
             <div>
@@ -362,7 +362,7 @@ export function LiveCounterView({ isPopout = false }: LiveCounterViewProps) {
               onClick={() =>
                 commitState((prev) => createNextCustomerSlot(prev, true), false)
               }
-              className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1 shadow-2xs"
+              className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1 shadow-sm"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{t('counter.addCustomer') || 'New Customer'}</span>

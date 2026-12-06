@@ -3,13 +3,14 @@
 import React, { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useInventory } from '@/context/InventoryContext';
-import { DualModeHeader } from './DualModeHeader';
 import { Navigation } from './Navigation';
 import { PwaInstallPrompt } from './PwaInstallPrompt';
 import { RemoteStatusBanner } from './RemoteStatusBanner';
 import { AuthGate } from './AuthGate';
 import { DesktopTitleBar } from './desktop/DesktopTitleBar';
 import { QuickStockCheckModal } from './inventory/QuickStockCheckModal';
+import { Sidebar } from './dashboard/Sidebar';
+import { TopNav } from './dashboard/TopNav';
 import { setupBackButtonHandler, onAppStateChange, isNativePlatform } from '@/lib/capacitor-bridge';
 import { getDesktopBridge } from '@/lib/desktop-bridge';
 import { PortalLayout } from './portal/PortalLayout';
@@ -31,6 +32,28 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   const { urgentExpiryCount, lowStockCount } = useInventory();
   const totalUrgent = urgentExpiryCount + lowStockCount;
   const [showStockCheck, setShowStockCheck] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [dashboardTab, setDashboardTab] = useState<'dashboard' | 'inventory'>('dashboard');
+
+  // Sync dashboard tab state with DashboardPage when on '/'
+  useEffect(() => {
+    const tabHandler = (e: Event) => {
+      const detail = (e as CustomEvent<'dashboard' | 'inventory'>).detail;
+      if (detail === 'dashboard' || detail === 'inventory') {
+        setDashboardTab(detail);
+      }
+    };
+    window.addEventListener('smartself-dashboard-tab', tabHandler);
+    return () => window.removeEventListener('smartself-dashboard-tab', tabHandler);
+  }, []);
+
+  // Close mobile sidebar drawer on route change
+  useEffect(() => {
+    setIsSidebarOpen(false);
+    if (pathname !== '/') {
+      setDashboardTab('dashboard');
+    }
+  }, [pathname]);
 
   // Global Quick Stock Check event & F2 shortcut across web, mobile, and desktop
   useEffect(() => {
@@ -67,14 +90,12 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
     });
   }, [pathname, router]);
 
-  // Routes that should use the Owner Portal layout (with sidebar navigation)
+  // Routes that should use the Owner Portal layout (owner-only routes)
   const isPortalRoute =
     pathname.startsWith('/portal') ||
     pathname.startsWith('/members') ||
-    pathname === '/counter' ||
     pathname === '/purchases' ||
-    pathname === '/settings' ||
-    pathname.startsWith('/settings/');
+    pathname.startsWith('/purchases/');
 
   // Android back button & lifecycle handling
   useEffect(() => {
@@ -136,51 +157,57 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Main Dashboard has its dedicated high-fidelity layout with sidebar and topnav
-  if (pathname === '/') {
-    return (
-      <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-[#1E293B] dark:text-slate-100 flex flex-col">
-        <DesktopTitleBar />
-        <RemoteStatusBanner />
-        <div className="flex-1">
-          <AuthGate>{children}</AuthGate>
+  // All main POS / staff / store routes share the unified Dashboard shell
+  // (Sidebar + TopNav + mobile bottom Navigation)
+  const handleTopSearch = (query: string) => {
+    if (pathname === '/') {
+      window.dispatchEvent(
+        new CustomEvent('smartself-dashboard-search', { detail: query })
+      );
+    } else {
+      router.push(`/inventory?q=${encodeURIComponent(query)}`);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-[#1E293B] dark:text-slate-100 flex flex-col">
+      <DesktopTitleBar />
+
+      <div className="flex flex-1 min-w-0">
+        <Sidebar
+          activeTab={dashboardTab}
+          isOpenMobile={isSidebarOpen}
+          onCloseMobile={() => setIsSidebarOpen(false)}
+        />
+
+        <div className="flex-1 min-w-0 lg:ml-64 flex flex-col min-h-screen">
+          <TopNav
+            onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
+            onSearchSubmit={handleTopSearch}
+            onOpenScanner={() => router.push('/scan')}
+          />
+
+          <RemoteStatusBanner />
+
+          {pathname !== '/' && (
+            <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 pt-2">
+              <PwaInstallPrompt />
+            </div>
+          )}
+
+          <div className="flex-1 w-full">
+            <AuthGate>{children}</AuthGate>
+          </div>
         </div>
-        <div className="md:hidden">
+      </div>
+
+      {/* Mobile / tablet bottom navigation — hidden while the sidebar drawer
+          is open so it does not overlay the drawer/backdrop */}
+      {!isSidebarOpen && (
+        <div className="lg:hidden">
           <Navigation urgentCount={totalUrgent} />
         </div>
-        <QuickStockCheckModal
-          isOpen={showStockCheck}
-          onClose={() => setShowStockCheck(false)}
-        />
-      </div>
-    );
-  }
-
-  // Other pages (scan, etc.) use the DualModeHeader layout
-  return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
-      <DesktopTitleBar />
-      {/* Universal Top Header with Branch Selector and Real-Time Sync Indicator */}
-      <DualModeHeader />
-
-      {/* Main Content Area - Full width responsive container */}
-      <div className="w-full flex-1 flex flex-col">
-        <RemoteStatusBanner />
-        {/* PWA Install Banner */}
-        <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 pt-2">
-          <PwaInstallPrompt />
-        </div>
-
-        {/* Page Content with bottom navigation spacing on mobile */}
-        <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-5 pb-24 md:pb-12">
-          <AuthGate>{children}</AuthGate>
-        </main>
-      </div>
-
-      {/* Bottom Navigation - Only visible on mobile screens */}
-      <div className="md:hidden">
-        <Navigation urgentCount={totalUrgent} />
-      </div>
+      )}
 
       <QuickStockCheckModal
         isOpen={showStockCheck}

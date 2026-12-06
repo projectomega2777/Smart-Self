@@ -77,7 +77,7 @@ export function TopNav({
 
   return (
     <header
-      className={`h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-4 sm:px-6 gap-3 sticky z-30 shadow-2xs ${
+      className={`h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-4 sm:px-6 gap-3 sticky z-30 shadow-sm ${
         desktopMode ? 'top-[34px]' : 'top-0'
       }`}
     >

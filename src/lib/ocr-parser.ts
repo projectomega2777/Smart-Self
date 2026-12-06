@@ -344,13 +344,14 @@ export interface ParsedBillStockLine {
 }
 
 const BILL_HEADER_SKIP =
-  /^(?:invoice|bill|tax|gst|gstin|date|time|total|sub\s*total|grand\s*total|discount|thank|cash|upi|phone|ph|mob|address|sr\.?\s*no|items?|qty|rate|amount|price|mrp|batch|lot|hsn|exp(?:iry|ires)?|mfg|mfd|pkd|sgst|cgst|igst|round|balance|change|bank|ifsc|terms|distributor|wholesale|supplier|retailer)\b/i;
+  /^(?:invoice|bill|tax|gst|gstin|date|time|total|sub\s*total|grand\s*total|discount|thank|cash|upi|phone|ph|mob|address|sr\.?\s*no|items?|qty|rate|amount|price|mrp|batch|lot|hsn|exp(?:iry|ires)?|mfg|mfd|pkd|sgst|cgst|igst|round|balance|change|bank|ifsc|terms|distributor|wholesale|supplier|retailer|s\.?no|sl\.?no|serial|particulars|description|unit|units|pack|packs|hsn\s*code|gst\s*rate|taxable|value|amt|net)\b/i;
 
 const BILL_HEADER_CONTAINS =
-  /(?:wholesale|distributor|gstin|fssai|terms\s*(?:&|and)\s*conditions|customer\s*care)/i;
+  /(?:wholesale|distributor|gstin|fssai|terms\s*(?:&|and)\s*conditions|customer\s*care|tax\s*invoice|bill\s*of\s*supply|delivery\s*challan)/i;
 
+// Enhanced unit patterns for Indian bills (includes common abbreviations)
 const BILL_COLUMN_UNIT =
-  '(?:kgs?|gms?|gm|g|ltrs?|litres?|liters?|litre|liter|ml|pcs|pc|pieces?|packs?|packets?|boxes?|box|bags?|pouches?|pouch|bottles?|bottle|cups?|cup|l)';
+  '(?:kgs?|gms?|gm|g|ltrs?|litres?|liters?|litre|liter|ml|pcs|pc|pieces?|packs?|packets?|boxes?|box|bags?|pouches?|pouch|bottles?|bottle|cups?|cup|l|nos?|nos|pkt|pkts|bxs?|bxs|ctn|ctns|jar|jars|can|cans|tube|tubes|roll|rolls|strip|strips|blister|blisters|vial|vials|amp|amps|syr|syrs|drop|drops|sachet|sachets|set|sets|pair|pairs|doz|dozen)';
 
 const BILL_NUMERIC_TOKEN = /^(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\.?$/i;
 const BILL_UNIT_TOKEN = new RegExp(`^${BILL_COLUMN_UNIT}\\.?$`, 'i');
@@ -369,13 +370,22 @@ function isPhysicalPackUnit(unit?: string): boolean {
  * Splits trailing numeric columns (qty, cost, selling) from a bill line.
  * Scans from the right so numbers inside the product name, such as
  * "Maggi 2-Minute Noodles 70g", stay in the name instead of becoming columns.
+ * 
+ * Handles common Indian bill formats:
+ * - Qty Unit Rate Amount (e.g., "10 pcs 28 280")
+ * - Qty Rate Amount (e.g., "10 28 280")
+ * - Unit Qty Rate Amount (e.g., "pcs 10 28 280")
+ * - Rate Qty Amount (e.g., "28 10 280")
+ * - Qty Unit Rate Discount Amount
+ * - Embedded pack sizes in names: "Amul Butter 100g", "Maggi 70g"
  */
 function splitBillColumns(line: string): { namePart: string; columns: BillColumn[] } {
   const tokens = line.split(/\s+/).filter(Boolean);
   const columns: BillColumn[] = [];
   let index = tokens.length;
 
-  while (index > 0 && columns.length < 5) {
+  // First pass: scan from right for unit+number pairs and numbers
+  while (index > 0 && columns.length < 6) {
     const token = tokens[index - 1];
     if (BILL_UNIT_TOKEN.test(token) && index >= 2) {
       const numberMatch = tokens[index - 2].match(BILL_NUMERIC_TOKEN);
@@ -396,12 +406,18 @@ function splitBillColumns(line: string): { namePart: string; columns: BillColumn
   }
 
   const extras: BillColumn[] = [];
+  
+  // Try to identify column structure from right to left
+  // Expected: [qty, costPrice, sellingPrice] or [qty, unit, costPrice, sellingPrice] etc.
+  // Remove excess columns (keep max 3: qty, cost, selling)
   while (columns.length > 3) {
     const column = columns.shift();
     if (!column) break;
     extras.push(column);
   }
+  
   // "Amul Butter 100g 10 52": the 100g is the pack size, not the stock qty.
+  // Check if first column has a physical unit (meaning it's a pack size, not qty)
   if (
     columns.length === 3 &&
     isPhysicalPackUnit(columns[0].unit) &&
@@ -417,7 +433,41 @@ function splitBillColumns(line: string): { namePart: string; columns: BillColumn
     if (column) extras.push(column);
   }
 
-  const namePart = [tokens.slice(0, index).join(' '), ...extras.map((c) => c.raw)]
+  // Try to infer missing unit for quantity column
+  if (columns.length >= 1 && !columns[0].unit) {
+    // Check if the token before the first number was a unit
+    if (index > 0 && BILL_UNIT_TOKEN.test(tokens[index - 1])) {
+      columns[0].unit = normalizeUnitSafe(tokens[index - 1], 'pcs');
+      columns[0].raw = `${columns[0].raw} ${tokens[index - 1]}`;
+    }
+  }
+
+  // Handle embedded pack sizes in product name (e.g., "Amul Butter 100g", "Maggi 70g")
+  // These are tokens that END with a physical unit but weren't captured as separate tokens
+  const nameTokens = tokens.slice(0, index);
+  const extractedPackSizes: BillColumn[] = [];
+  let i = nameTokens.length - 1;
+  while (i >= 0) {
+    const token = nameTokens[i];
+    // Match tokens like "100g", "1kg", "500ml", "1.5L", "2.5kg" (number + unit)
+    const embeddedMatch = token.match(/^(\d+(?:\.\d+)?)\s*(kgs?|gms?|gm|g|ltrs?|litres?|liters?|litre|liter|ml|pcs|pc|pieces?|packs?|packets?|boxes?|box|bags?|pouches?|pouch|bottles?|bottle|cups?|cup|l|nos?|pkt|pkts|bxs?|ctn|jar|can|tube|roll|strip|blister|vial|amp|syr|drop|sachet|set|pair|doz)\b$/i);
+    if (embeddedMatch) {
+      const value = parseFloat(embeddedMatch[1]);
+      const unit = normalizeUnitSafe(embeddedMatch[2], 'pcs');
+      if (Number.isFinite(value) && value > 0) {
+        // Extract this pack size from the name
+        extractedPackSizes.unshift({
+          value,
+          unit,
+          raw: token,
+        });
+        nameTokens.splice(i, 1); // Remove from name
+      }
+    }
+    i--;
+  }
+
+  const namePart = [...nameTokens, ...extras.map((c) => c.raw), ...extractedPackSizes.map((c) => c.raw)]
     .join(' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -464,6 +514,13 @@ function isHeaderishName(name: string): boolean {
  * stock line items (`name`, `quantity`, `unit`, `costPrice`, `sellingPrice`).
  * Never invents missing prices or quantities: unknown prices default to 0
  * so the shopkeeper can review & edit them in the preview screen.
+ * 
+ * Handles common Indian wholesale bill formats:
+ * - S.No. Item Name Qty Unit Rate Amount
+ * - Item Name Qty Unit Rate Amount  
+ * - Item Name Qty Rate Amount
+ * - Item Name Rate Qty Amount
+ * - With HSN, GST columns
  */
 export function parsePurchaseBillLines(rawText: string): ParsedBillStockLine[] {
   const lines = (rawText || '')
@@ -480,8 +537,16 @@ export function parsePurchaseBillLines(rawText: string): ParsedBillStockLine[] {
       .replace(/^(?:item|product|description|particulars)\s*[:#-]\s+/i, '')
       .trim();
 
+    // Skip empty lines and lines without letters (Hindi/English)
     if (!cleaned || !/[a-zA-Z\u0900-\u097F]{2,}/.test(cleaned)) continue;
+    
+    // Skip header/footer lines
     if (BILL_HEADER_SKIP.test(cleaned) || BILL_HEADER_CONTAINS.test(cleaned)) {
+      continue;
+    }
+    
+    // Skip lines that are likely totals, discounts, etc.
+    if (/^(?:total|sub\s*total|grand\s*total|discount|round\s*off|balance|change|cash|upi|card|cheque|credit|debit|tax|gst|sgst|cgst|igst|taxable|net\s*payable|amount\s*payable)\b/i.test(cleaned)) {
       continue;
     }
 
@@ -489,10 +554,59 @@ export function parsePurchaseBillLines(rawText: string): ParsedBillStockLine[] {
     if (!namePart || isHeaderishName(namePart)) continue;
     if (!/[a-zA-Z\u0900-\u097F]{2,}/.test(namePart)) continue;
 
-    const quantity = columns[0] && columns[0].value > 0 ? columns[0].value : 1;
-    const unit = columns[0]?.unit || 'pack';
-    const costPrice = columns.length >= 2 ? columns[1].value : 0;
-    const sellingPrice = columns.length >= 3 ? columns[2].value : 0;
+    // Determine quantity, unit, costPrice, sellingPrice from columns
+    // Priority: qty, cost, selling (most common: qty, rate, amount)
+    let quantity = 1;
+    let unit = 'pack';
+    let costPrice = 0;
+    let sellingPrice = 0;
+
+    if (columns.length === 1) {
+      // Only one number - could be qty or price
+      quantity = columns[0].value > 0 ? columns[0].value : 1;
+      unit = columns[0].unit || 'pack';
+    } else if (columns.length === 2) {
+      // Two numbers - likely qty + rate OR cost + selling
+      // Heuristic: if first has unit, it's qty; else if second >> first, it's amount
+      if (columns[0].unit && columns[0].value > 0) {
+        quantity = columns[0].value;
+        unit = columns[0].unit;
+        costPrice = columns[1].value;
+      } else if (columns[1].value > columns[0].value * 2) {
+        // Second is much larger - likely amount = rate * qty
+        quantity = columns[0].value > 0 ? columns[0].value : 1;
+        costPrice = columns[1].value;
+      } else {
+        quantity = columns[0].value > 0 ? columns[0].value : 1;
+        costPrice = columns[1].value;
+      }
+      unit = columns[0].unit || 'pack';
+    } else if (columns.length >= 3) {
+      // Three or more numbers - standard format: qty, rate, amount
+      // or qty, unit, rate, amount
+      if (columns[0].unit && columns[0].value > 0) {
+        // First column has unit -> it's qty
+        quantity = columns[0].value;
+        unit = columns[0].unit;
+        costPrice = columns[1].value;
+        sellingPrice = columns[2].value;
+      } else if (columns.length === 3 && columns[1].unit) {
+        // Format: qty, unit, price
+        quantity = columns[0].value > 0 ? columns[0].value : 1;
+        unit = columns[1].unit;
+        costPrice = columns[2].value;
+      } else {
+        // Default: qty, cost, selling
+        quantity = columns[0].value > 0 ? columns[0].value : 1;
+        unit = columns[0].unit || 'pack';
+        costPrice = columns[1].value;
+        sellingPrice = columns[2].value;
+      }
+    }
+
+    // For PURCHASE BILLS (wholesale): if only one price is shown, it's the COST/WHOLESALE price
+    // Selling price is only set when explicitly provided (3+ columns with cost and selling)
+    // Do NOT auto-convert costPrice to sellingPrice for purchase bills
 
     items.push({
       name: namePart.replace(/[-:|]+$/, '').trim(),

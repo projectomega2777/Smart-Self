@@ -332,8 +332,8 @@ export function DealBuilder({ items, store }: DealBuilderProps) {
                 }}
                 className={`min-h-[44px] rounded-xl font-bold text-sm flex flex-col items-center justify-center transition-all border active:scale-95 ${
                   discountPercent === pct
-                    ? 'bg-blue-800 dark:bg-blue-700 text-white border-blue-900 shadow-xs'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-blue-600'
+                    ? 'bg-emerald-800 dark:bg-emerald-700 text-white border-emerald-900 shadow-sm'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-600'
                 }`}
               >
                 <span>{pct}%</span>
@@ -354,7 +354,7 @@ export function DealBuilder({ items, store }: DealBuilderProps) {
               step="5"
               value={discountPercent}
               onChange={(e) => setDiscountPercent(parseInt(e.target.value))}
-              className="w-full accent-blue-700 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg cursor-pointer"
+              className="w-full accent-emerald-700 h-2.5 bg-slate-200 dark:bg-slate-700 rounded-lg cursor-pointer touch-pan-x"
             />
             <span className="text-xs font-bold text-slate-800 dark:text-slate-200 w-10 text-right">
               {discountPercent}%
@@ -367,9 +367,9 @@ export function DealBuilder({ items, store }: DealBuilderProps) {
       <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-20">
         {/* Step 3: Deal Financial Summary */}
         {selectedItemsData.length > 0 && (
-          <div className="bg-blue-900 text-white rounded-2xl p-4 shadow-sm flex items-center justify-between">
+          <div className="bg-[#14532D] text-white rounded-2xl p-4 shadow-sm flex items-center justify-between">
             <div>
-              <div className="text-xs font-medium text-blue-200">
+              <div className="text-xs font-medium text-emerald-200">
                 {t('deals.selectedItems', { count: selectedItemsData.length })}
               </div>
               <div className="text-xl font-bold flex items-baseline gap-2 mt-0.5">

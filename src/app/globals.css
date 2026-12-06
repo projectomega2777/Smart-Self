@@ -58,3 +58,13 @@ input, textarea, [contenteditable="true"] {
   min-height: 48px;
   min-width: 48px;
 }
+
+/* Hide scrollbars while preserving scroll */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

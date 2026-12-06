@@ -7,7 +7,7 @@ import {
   LayoutDashboard,
   Package,
   ScanBarcode,
-  MessageSquare,
+  Users,
   Settings,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
@@ -24,8 +24,7 @@ export function Navigation({ urgentCount = 0 }: NavigationProps) {
   const isHome = pathname === '/' || pathname === '/mobile';
   const isStock = pathname.startsWith('/inventory');
   const isScan = pathname.startsWith('/scan') || pathname.startsWith('/mobile/scan');
-  const isDeals =
-    pathname.startsWith('/deal-generator') || pathname.startsWith('/mobile/deals');
+  const isCounter = pathname.startsWith('/counter');
   const isSettings = pathname.startsWith('/settings');
 
   const sideItemClass = (active: boolean) =>
@@ -37,7 +36,7 @@ export function Navigation({ urgentCount = 0 }: NavigationProps) {
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] pb-[env(safe-area-inset-bottom)]"
+      className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] pb-[env(safe-area-inset-bottom)]"
       role="navigation"
       aria-label="Bottom Navigation"
     >
@@ -114,23 +113,23 @@ export function Navigation({ urgentCount = 0 }: NavigationProps) {
           </span>
         </Link>
 
-        {/* 4. WhatsApp Deals */}
+        {/* 4. Live Counter (all members) */}
         <Link
-          href="/deal-generator"
+          href="/counter"
           onClick={() => triggerHaptic(15)}
-          className={sideItemClass(isDeals)}
+          className={sideItemClass(isCounter)}
         >
           <div
             className={`px-3 py-1 rounded-full transition-colors ${
-              isDeals ? 'bg-emerald-100/90 dark:bg-emerald-950/80' : ''
+              isCounter ? 'bg-emerald-100/90 dark:bg-emerald-950/80' : ''
             }`}
           >
-            <MessageSquare
-              className={`w-5 h-5 ${isDeals ? 'stroke-[2.3px]' : 'stroke-[1.75px]'}`}
+            <Users
+              className={`w-5 h-5 ${isCounter ? 'stroke-[2.3px]' : 'stroke-[1.75px]'}`}
             />
           </div>
           <span className="text-[11px] leading-tight mt-0.5 truncate max-w-[64px]">
-            {t('nav.dealsShort')}
+            {t('counter.navLabel')}
           </span>
         </Link>
 

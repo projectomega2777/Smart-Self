@@ -14,8 +14,6 @@ const PORTAL_ROUTE_PREFIXES = [
   '/portal',
   '/purchases',
   '/members',
-  '/counter',
-  '/settings',
 ] as const;
 
 function isPortalPath(pathname: string | null): boolean {

@@ -89,13 +89,6 @@ export function PortalSidebar({ isOpen, onClose }: PortalSidebarProps) {
       storeOwnerOnly: true,
     },
     {
-      id: 'live-counter',
-      label: t('counter.navLabel') || 'Live Counter',
-      icon: Users,
-      href: '/counter',
-      isActive: pathname === '/counter',
-    },
-    {
       id: 'purchases',
       label: t('nav.purchases') || 'Purchases & Suppliers',
       icon: Truck,
@@ -141,7 +134,7 @@ export function PortalSidebar({ isOpen, onClose }: PortalSidebarProps) {
       {/* Mobile Backdrop */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-slate-900/40 backdrop-blur-2xs z-40 lg:hidden transition-opacity"
+          className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40 lg:hidden transition-opacity"
           onClick={onClose}
           aria-hidden="true"
         />
@@ -149,7 +142,7 @@ export function PortalSidebar({ isOpen, onClose }: PortalSidebarProps) {
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed left-0 z-50 w-64 bg-white dark:bg-slate-900 text-[#1E293B] dark:text-slate-100 flex flex-col justify-between transition-transform duration-200 ease-out border-r border-slate-200 dark:border-slate-800 shadow-xs lg:translate-x-0 ${
+        className={`fixed left-0 z-50 w-64 bg-white dark:bg-slate-900 text-[#1E293B] dark:text-slate-100 flex flex-col justify-between transition-transform duration-200 ease-out border-r border-slate-200 dark:border-slate-800 shadow-sm lg:translate-x-0 ${
           desktopMode ? 'top-[34px] bottom-0' : 'inset-y-0'
         } ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}
         aria-label={
@@ -170,7 +163,7 @@ export function PortalSidebar({ isOpen, onClose }: PortalSidebarProps) {
               <img
                 src="/images/smartself-logo.png"
                 alt="SmartSelf"
-                className="h-9 w-auto max-w-[136px] rounded-lg object-contain bg-white px-1.5 py-0.5 transition-opacity group-hover:opacity-90 shadow-2xs border border-slate-200 dark:border-slate-700"
+                className="h-9 w-auto max-w-[136px] rounded-lg object-contain bg-white px-1.5 py-0.5 transition-opacity group-hover:opacity-90 shadow-sm border border-slate-200 dark:border-slate-700"
               />
               <div className="min-w-0">
                 <div className="text-sm font-semibold text-[#1E293B] dark:text-white tracking-tight leading-tight flex items-center gap-1.5">
@@ -256,7 +249,7 @@ export function PortalSidebar({ isOpen, onClose }: PortalSidebarProps) {
                   onClick={() => handleNavClick(item.href)}
                   className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${
                     item.isActive
-                      ? 'bg-emerald-700 text-white font-semibold shadow-2xs'
+                      ? 'bg-emerald-700 text-white font-semibold shadow-sm'
                       : 'text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/60'
                   }`}
                 >
@@ -286,7 +279,7 @@ export function PortalSidebar({ isOpen, onClose }: PortalSidebarProps) {
             <button
               type="button"
               onClick={() => setShowStoreDropdown(!showStoreDropdown)}
-              className="w-full flex items-center justify-between p-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-2xs transition-colors text-left"
+              className="w-full flex items-center justify-between p-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-sm transition-colors text-left"
               aria-expanded={showStoreDropdown}
               aria-haspopup="listbox"
             >

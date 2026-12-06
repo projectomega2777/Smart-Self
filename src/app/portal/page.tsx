@@ -130,7 +130,7 @@ export default function OwnerPortalPage() {
             }}
             className={`h-8 px-3 rounded-md text-xs font-medium transition-colors ${
               viewScope === 'branch'
-                ? 'bg-emerald-700 text-white font-semibold shadow-2xs'
+                ? 'bg-emerald-700 text-white font-semibold shadow-sm'
                 : 'text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white'
             }`}
           >
@@ -144,7 +144,7 @@ export default function OwnerPortalPage() {
             }}
             className={`h-8 px-3 rounded-md text-xs font-medium transition-colors ${
               viewScope === 'all'
-                ? 'bg-emerald-700 text-white font-semibold shadow-2xs'
+                ? 'bg-emerald-700 text-white font-semibold shadow-sm'
                 : 'text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white'
             }`}
           >

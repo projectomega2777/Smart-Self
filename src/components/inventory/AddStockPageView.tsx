@@ -14,6 +14,7 @@ import {
   Loader2,
   AlertCircle,
   Receipt,
+  Package,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { useInventory } from '@/context/InventoryContext';
@@ -33,6 +34,7 @@ import {
   type ParsedBillStockLine,
 } from '@/lib/ocr-parser';
 import { createUuid } from '@/lib/uuid';
+import { UrgentAlertsBanner } from '@/components/UrgentAlertsBanner';
 
 interface PreviewStockRow {
   id: string;
@@ -56,7 +58,16 @@ function makeEmptyRow(): PreviewStockRow {
 
 export function AddStockPageView() {
   const { t, language } = useLanguage();
-  const { items, addItem, updateItem } = useInventory();
+  const { 
+    items, 
+    addItem, 
+    updateItem,
+    urgentExpiryCount,
+    lowStockCount,
+    isSyncing,
+    syncStatus,
+    syncNow,
+  } = useInventory();
   const { currentStore } = useAuth();
   const toast = useToast();
 
@@ -348,17 +359,62 @@ export function AddStockPageView() {
             </div>
           </div>
 
-          <Link
-            href="/"
-            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold flex items-center gap-1.5"
-          >
-            <Receipt className="w-3.5 h-3.5 text-[#14532D] dark:text-emerald-400" />
-            <span>{t('addStock.backToBilling') || 'Main Billing (POS)'}</span>
-          </Link>
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Sync Status Indicator */}
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic(15);
+                void syncNow();
+              }}
+              disabled={isSyncing}
+              title="Sync across Mobile, PC & Web"
+              className="inline-flex items-center gap-1.5 text-emerald-800 dark:text-emerald-400 hover:underline disabled:opacity-60 text-xs font-medium"
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  isSyncing
+                    ? 'bg-amber-500 animate-ping'
+                    : !syncStatus.isOnline
+                    ? 'bg-amber-500'
+                    : 'bg-emerald-800 dark:bg-emerald-400'
+                }`}
+              />
+              {isSyncing
+                ? t('mobile.syncing')
+                : syncStatus.pendingCount > 0
+                ? `${syncStatus.pendingCount} ${t('mobile.pendingSync')}`
+                : t('nav.liveSync')}
+            </button>
+
+            <Link
+              href="/"
+              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold flex items-center gap-1.5"
+            >
+              <Receipt className="w-3.5 h-3.5 text-[#14532D] dark:text-emerald-400" />
+              <span>{t('addStock.backToBilling') || 'Main Billing (POS)'}</span>
+            </Link>
+            
+            <Link
+              href="/inventory"
+              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold flex items-center gap-1.5 text-emerald-800 dark:text-emerald-400"
+              onClick={() => triggerHaptic(15)}
+            >
+              <Package className="w-3.5 h-3.5" />
+              <span>{t('nav.inventory') || 'View Inventory'}</span>
+            </Link>
+          </div>
         </div>
       </header>
 
       <main className="max-w-6xl mx-auto p-4 space-y-4">
+        {/* Urgent Alerts Banner */}
+        <UrgentAlertsBanner
+          expiringCount={urgentExpiryCount}
+          lowStockCount={lowStockCount}
+          activeFilter="all"
+          onFilterChange={() => {}}
+        />
         {/* Step 1: Capture / Upload Incoming Stock Bill */}
         <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">

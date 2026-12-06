@@ -335,7 +335,7 @@ export function MobileHomeCockpit({
               }
             }}
             placeholder={t('dashboard.topSearchPlaceholder')}
-            className="w-full h-11 pl-10 pr-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-emerald-700 dark:focus:border-emerald-500 shadow-xs"
+            className="w-full h-11 pl-10 pr-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-emerald-700 dark:focus:border-emerald-500 shadow-sm"
           />
           {quickSearch && (
             <button

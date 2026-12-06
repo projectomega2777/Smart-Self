@@ -390,11 +390,11 @@ function PurchasesContent() {
     .reduce((sum, o) => sum + Number(o.total_amount), 0);
 
   return (
-    <div className="min-h-screen bg-[#F8FAF9] dark:bg-slate-900 text-[#1E293B] dark:text-white pb-20">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-[#1E293B] dark:text-white pb-20">
       {/* Main Content Area */}
       <main className="max-w-7xl mx-auto p-4 sm:p-6 space-y-4">
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-1 bg-white dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xs overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-1 bg-white dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-x-auto no-scrollbar">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -408,7 +408,7 @@ function PurchasesContent() {
                 }}
                 className={`h-9 px-3.5 rounded-lg text-xs font-medium flex items-center gap-2 shrink-0 transition-colors ${
                   isActive
-                    ? 'bg-[#1E3A8A] text-white font-semibold shadow-2xs'
+                    ? 'bg-emerald-800 text-white font-semibold shadow-sm'
                     : 'text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-700/60'
                 }`}
               >

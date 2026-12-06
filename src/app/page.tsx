@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Search,
@@ -12,6 +13,7 @@ import {
   Package,
   Layers,
   Zap,
+  Truck,
 } from 'lucide-react';
 import { useInventory } from '@/context/InventoryContext';
 import { useAuth } from '@/context/AuthContext';
@@ -25,8 +27,6 @@ import { InventoryItem } from '@/lib/types';
 import { calculateDaysUntilExpiry, triggerHaptic } from '@/lib/utils';
 
 import {
-  Sidebar,
-  TopNav,
   KpiCards,
   SalesChart,
   RecentActivity,
@@ -58,10 +58,11 @@ export default function DashboardPage() {
   } = useInventory();
 
   // ─── View mode: 'dashboard' (cockpit) vs 'inventory' (full ledger) ───────
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'inventory'>('dashboard');
-
-  // ─── Sidebar (mobile) ─────────────────────────────────────────────────────
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [activeTab, setActiveTabState] = useState<'dashboard' | 'inventory'>('dashboard');
+  const setActiveTab = useCallback((tab: 'dashboard' | 'inventory') => {
+    setActiveTabState(tab);
+    window.dispatchEvent(new CustomEvent('smartself-dashboard-tab', { detail: tab }));
+  }, []);
 
   // ─── Modals ───────────────────────────────────────────────────────────────
   const [isBillingOpen, setIsBillingOpen] = useState(false);
@@ -136,7 +137,7 @@ export default function DashboardPage() {
     router.push('/scan');
   }, [router]);
 
-  // F1 keyboard shortcut & Desktop IPC trigger for POS billing
+  // F1 keyboard shortcut & ClientShell events for POS billing / tab / search
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'F1') {
@@ -147,16 +148,33 @@ export default function DashboardPage() {
     function handleOpenBillingEvent() {
       setIsBillingOpen(true);
     }
+    function handleTabEvent(e: Event) {
+      const detail = (e as CustomEvent<'dashboard' | 'inventory'>).detail;
+      if (detail === 'dashboard' || detail === 'inventory') {
+        setActiveTabState(detail);
+      }
+    }
+    function handleSearchEvent(e: Event) {
+      const query = (e as CustomEvent<string>).detail;
+      if (typeof query === 'string') {
+        setSearchQuery(query);
+        setActiveTab('inventory');
+      }
+    }
     document.addEventListener('keydown', handleKeyDown);
     window.addEventListener('smartself-open-billing', handleOpenBillingEvent);
+    window.addEventListener('smartself-dashboard-tab', handleTabEvent);
+    window.addEventListener('smartself-dashboard-search', handleSearchEvent);
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('bill') === '1') {
       setIsBillingOpen(true);
     }
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('smartself-open-billing', handleOpenBillingEvent);
+      window.removeEventListener('smartself-dashboard-tab', handleTabEvent);
+      window.removeEventListener('smartself-dashboard-search', handleSearchEvent);
     };
-  }, []);
+  }, [setActiveTab]);
 
   const storeHeading = currentStore.name || 'Store';
   const branchLabel = currentStore.branch_name || currentStore.branch_code || 'Main Counter';
@@ -167,31 +185,9 @@ export default function DashboardPage() {
   });
 
   return (
-    <div className="flex min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-[#1E293B] dark:text-slate-100">
-      {/* ── Sidebar (desktop persistent / mobile drawer) ───────── */}
-      <Sidebar
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        onOpenBilling={() => setIsBillingOpen(true)}
-        onOpenHelp={() => router.push('/settings')}
-        isOpenMobile={isSidebarOpen}
-        onCloseMobile={() => setIsSidebarOpen(false)}
-      />
-
-      {/* ── Main Canvas ─────────────────────────────────────────── */}
-      <div className="flex-1 min-w-0 lg:ml-64 flex flex-col min-h-screen">
-        {/* Top Header */}
-        <TopNav
-          onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
-          onSearchSubmit={(q) => {
-            setSearchQuery(q);
-            setActiveTab('inventory');
-          }}
-          onOpenScanner={handleOpenScanner}
-        />
-
-        {/* Content Body */}
-        <main className="flex-1 p-3 sm:p-5 lg:p-6 pb-24 lg:pb-8 overflow-y-auto">
+    <div className="min-h-full bg-[#F8FAFC] dark:bg-slate-950 text-[#1E293B] dark:text-slate-100">
+      {/* Content Body */}
+      <main className="p-3 sm:p-5 lg:p-6 pb-24 lg:pb-8">
           {/* Store Cockpit Bar (Desktop & Inventory Switcher) */}
           <div className="max-w-7xl mx-auto mb-4 hidden md:flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
             <div>
@@ -246,7 +242,7 @@ export default function DashboardPage() {
                   }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                     activeTab === 'dashboard'
-                      ? 'bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-400 shadow-2xs font-semibold'
+                      ? 'bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-400 shadow-sm font-semibold'
                       : 'text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white'
                   }`}
                 >
@@ -261,7 +257,7 @@ export default function DashboardPage() {
                   }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                     activeTab === 'inventory'
-                      ? 'bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-400 shadow-2xs font-semibold'
+                      ? 'bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-400 shadow-sm font-semibold'
                       : 'text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white'
                   }`}
                 >
@@ -276,7 +272,7 @@ export default function DashboardPage() {
                   triggerHaptic(15);
                   setIsBillingOpen(true);
                 }}
-                className="flex items-center gap-1.5 h-8 px-3 rounded-lg bg-emerald-800 hover:bg-emerald-700 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-semibold shadow-2xs transition-colors active:scale-[0.98]"
+                className="flex items-center gap-1.5 h-8 px-3 rounded-lg bg-emerald-800 hover:bg-emerald-700 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-semibold shadow-sm transition-colors active:scale-[0.98]"
               >
                 <Receipt className="w-3.5 h-3.5 stroke-[1.5px]" />
                 <span>New Bill</span>
@@ -284,6 +280,15 @@ export default function DashboardPage() {
                   F1
                 </kbd>
               </button>
+
+              <Link
+                href="/add-stock"
+                onClick={() => triggerHaptic(15)}
+                className="flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors active:scale-[0.98]"
+              >
+                <Truck className="w-3.5 h-3.5 stroke-[1.5px]" />
+                <span>{t('addStock.navLabel') || 'Add Stock (Bills)'}</span>
+              </Link>
             </div>
           </div>
 
@@ -521,16 +526,6 @@ export default function DashboardPage() {
           )}
         </main>
 
-        {/* ── Mobile Bottom Navigation ─────────────────────────── */}
-        <div className="lg:hidden">
-          <MobileBottomNav
-            activeTab={activeTab}
-            onSelectTab={setActiveTab}
-            urgentCount={urgentExpiryCount + lowStockCount}
-          />
-        </div>
-      </div>
-
       {/* ── Modals ──────────────────────────────────────────────── */}
       <BillingModal
         isOpen={isBillingOpen}
@@ -555,95 +550,5 @@ export default function DashboardPage() {
         onAddItem={addItem}
       />
     </div>
-  );
-}
-
-// ─── Mobile Bottom Navigation ─────────────────────────────────────────────
-function MobileBottomNav({
-  activeTab,
-  onSelectTab,
-  urgentCount,
-}: {
-  activeTab: 'dashboard' | 'inventory';
-  onSelectTab: (tab: 'dashboard' | 'inventory') => void;
-  urgentCount: number;
-}) {
-  const router = useRouter();
-  const { t } = useLanguage();
-
-  const navItems = [
-    {
-      id: 'dashboard' as const,
-      label: t('nav.inventory') || 'Overview',
-      icon: LayoutDashboard,
-      action: () => onSelectTab('dashboard'),
-      isActive: activeTab === 'dashboard',
-      badge: null as number | null,
-    },
-    {
-      id: 'inventory' as const,
-      label: t('dashboard.inventoryLedger') || 'Ledger',
-      icon: Package,
-      action: () => onSelectTab('inventory'),
-      isActive: activeTab === 'inventory',
-      badge: urgentCount > 0 ? urgentCount : null,
-    },
-    {
-      id: 'scan' as const,
-      label: t('nav.scan') || 'Scan',
-      icon: Search,
-      action: () => router.push('/scan'),
-      isActive: false,
-      badge: null,
-    },
-    {
-      id: 'settings' as const,
-      label: t('nav.settings') || 'Settings',
-      icon: Layers,
-      action: () => router.push('/settings'),
-      isActive: false,
-      badge: null,
-    },
-  ];
-
-  return (
-    <nav
-      className="fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-[env(safe-area-inset-bottom)]"
-      role="navigation"
-      aria-label="Bottom Navigation"
-    >
-      <div className="max-w-md mx-auto grid grid-cols-4 px-2 py-1">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                triggerHaptic(15);
-                item.action();
-              }}
-              className={`flex flex-col items-center justify-center min-h-[48px] rounded-lg transition-colors relative select-none ${
-                item.isActive
-                  ? 'text-[#1E3A8A] dark:text-blue-400 font-semibold'
-                  : 'text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300'
-              }`}
-            >
-              <div className="relative">
-                <Icon className="w-4 h-4 stroke-[1.5px]" />
-                {item.badge && (
-                  <span className="absolute -top-1 -right-2 min-w-[14px] h-[14px] bg-rose-600 text-white text-[9px] font-mono rounded-full flex items-center justify-center px-0.5">
-                    {item.badge}
-                  </span>
-                )}
-              </div>
-              <span className="text-[10px] mt-1 truncate">
-                {item.label}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </nav>
   );
 }

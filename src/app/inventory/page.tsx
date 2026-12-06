@@ -66,22 +66,22 @@ export default function InventoryPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAF9] dark:bg-slate-950 text-[#1E293B] dark:text-slate-100 pb-20">
-      {/* Header */}
-      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3.5 sticky top-0 z-30 shadow-2xs">
+    <div className="min-h-full bg-[#F8FAFC] dark:bg-slate-950 text-[#1E293B] dark:text-slate-100 pb-24 lg:pb-8">
+      {/* Page Action Header */}
+      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3.5 shadow-sm">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link
               href="/"
               onClick={() => triggerHaptic(15)}
-              className="w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center justify-center text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white transition-colors shadow-2xs"
+              className="w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center justify-center text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white transition-colors shadow-sm"
               title="Back to Dashboard"
             >
               <ArrowLeft className="w-4 h-4 stroke-[2px]" />
             </Link>
             <div>
               <div className="flex items-center gap-2">
-                <span className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-800 text-[#1E3A8A] dark:text-blue-400 flex items-center justify-center font-bold">
+                <span className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-400 flex items-center justify-center font-bold">
                   <Package className="w-4 h-4" />
                 </span>
                 <h1 className="text-base sm:text-lg font-bold text-[#1E293B] dark:text-white tracking-tight">
@@ -108,7 +108,7 @@ export default function InventoryPage() {
                 }}
                 className={`h-8 px-3 rounded-md text-xs font-medium transition-colors ${
                   viewScope === 'branch'
-                    ? 'bg-white dark:bg-slate-700 text-[#1E3A8A] dark:text-blue-400 font-semibold shadow-2xs'
+                    ? 'bg-emerald-800 text-white font-semibold shadow-sm'
                     : 'text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white'
                 }`}
               >
@@ -122,7 +122,7 @@ export default function InventoryPage() {
                 }}
                 className={`h-8 px-3 rounded-md text-xs font-medium transition-colors ${
                   viewScope === 'all'
-                    ? 'bg-white dark:bg-slate-700 text-[#1E3A8A] dark:text-blue-400 font-semibold shadow-2xs'
+                    ? 'bg-emerald-800 text-white font-semibold shadow-sm'
                     : 'text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white'
                 }`}
               >
@@ -132,9 +132,9 @@ export default function InventoryPage() {
 
             <Link
               href="/scan"
-              className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[#1E293B] dark:text-slate-200 font-semibold text-xs flex items-center gap-1.5 shadow-2xs transition-colors"
+              className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[#1E293B] dark:text-slate-200 font-semibold text-xs flex items-center gap-1.5 shadow-sm transition-colors"
             >
-              <QrCode className="w-3.5 h-3.5 text-[#1E3A8A] dark:text-blue-400" />
+              <QrCode className="w-3.5 h-3.5 text-emerald-800 dark:text-emerald-400" />
               <span>Scan Item</span>
             </Link>
 
@@ -144,7 +144,7 @@ export default function InventoryPage() {
                 triggerHaptic(15);
                 setIsQuickAddOpen(true);
               }}
-              className="h-8 px-3.5 rounded-lg bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors"
+              className="h-8 px-3.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm active:scale-[0.98] transition-colors"
             >
               <Zap className="w-3.5 h-3.5 fill-white stroke-none" />
               <span>Quick Add Stock</span>
@@ -153,7 +153,7 @@ export default function InventoryPage() {
             <button
               type="button"
               onClick={handleOpenAdd}
-              className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[#1E293B] dark:text-slate-200 font-semibold text-xs flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-colors"
+              className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[#1E293B] dark:text-slate-200 font-semibold text-xs flex items-center gap-1.5 shadow-sm active:scale-[0.98] transition-colors"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.5px]" />
               <span>Add Product</span>

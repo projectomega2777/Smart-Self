@@ -528,3 +528,90 @@ export function createAndroidSpeechRecognition() {
 
   return adapter;
 }
+
+// ─── Android Auto-Updater ──────────────────────────────────────────────────────
+
+export interface AndroidUpdateInfo {
+  hasUpdate: boolean;
+  currentVersion: string;
+  latestVersion: string;
+  downloadUrl?: string;
+  releaseNotes?: string;
+  versionCode?: number;
+  latestVersionCode?: number;
+}
+
+export interface AndroidUpdateResult {
+  success: boolean;
+  error?: string;
+}
+
+/**
+ * Checks for app updates via GitHub Releases API.
+ * Returns current version, latest version, and download URL if update available.
+ */
+export async function checkAndroidUpdate(): Promise<AndroidUpdateInfo> {
+  if (!isNativePlatform() || getPlatform() !== 'android') {
+    return {
+      hasUpdate: false,
+      currentVersion: '1.0.0',
+      latestVersion: '1.0.0',
+    };
+  }
+
+  try {
+    const AndroidUpdater = await import('@capacitor/core').then((m) =>
+      m.registerPlugin<{
+        checkForUpdate: () => Promise<AndroidUpdateInfo>;
+        downloadAndInstall: () => Promise<AndroidUpdateResult>;
+      }>('AndroidUpdater')
+    );
+
+    return await AndroidUpdater.checkForUpdate();
+  } catch (err) {
+    console.warn('Android update check failed:', err);
+    // Get current version from capacitor config or fallback
+    try {
+      const { App } = await import('@capacitor/app');
+      const info = await App.getInfo();
+      return {
+        hasUpdate: false,
+        currentVersion: info.version || '1.0.0',
+        latestVersion: info.version || '1.0.0',
+      };
+    } catch {
+      return {
+        hasUpdate: false,
+        currentVersion: '1.0.0',
+        latestVersion: '1.0.0',
+      };
+    }
+  }
+}
+
+/**
+ * Downloads and installs the Android update APK.
+ * Requires user confirmation via system install dialog.
+ */
+export async function downloadAndInstallAndroidUpdate(): Promise<AndroidUpdateResult> {
+  if (!isNativePlatform() || getPlatform() !== 'android') {
+    return { success: false, error: 'Not on Android platform' };
+  }
+
+  try {
+    const AndroidUpdater = await import('@capacitor/core').then((m) =>
+      m.registerPlugin<{
+        checkForUpdate: () => Promise<AndroidUpdateInfo>;
+        downloadAndInstall: () => Promise<AndroidUpdateResult>;
+      }>('AndroidUpdater')
+    );
+
+    return await AndroidUpdater.downloadAndInstall();
+  } catch (err) {
+    console.warn('Android update install failed:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Update installation failed',
+    };
+  }
+}
