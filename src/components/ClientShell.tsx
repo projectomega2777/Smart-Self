@@ -94,7 +94,9 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
     pathname.startsWith('/portal') ||
     pathname.startsWith('/members') ||
     pathname === '/purchases' ||
-    pathname.startsWith('/purchases/');
+    pathname.startsWith('/purchases/') ||
+    pathname === '/add-stock' ||
+    pathname.startsWith('/add-stock/');
 
   // Android back button & lifecycle handling
   useEffect(() => {

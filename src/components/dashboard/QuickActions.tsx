@@ -12,8 +12,6 @@ import {
   Users,
 } from 'lucide-react';
 import { triggerHaptic } from '@/lib/utils';
-import { useAuth } from '@/context/AuthContext';
-import { isStoreOwner } from '@/lib/member-permissions';
 
 interface QuickActionsProps {
   onOpenBilling: () => void;
@@ -27,8 +25,6 @@ export function QuickActions({
   onOpenScanner,
 }: QuickActionsProps) {
   const router = useRouter();
-  const { user, currentStore } = useAuth();
-  const isOwner = isStoreOwner(user, currentStore);
 
   const actions = [
     {
@@ -40,19 +36,15 @@ export function QuickActions({
       keycap: 'F1',
       primary: true,
     },
-    ...(isOwner
-      ? [
-          {
-            id: 'add',
-            label: 'Add Stock',
-            sub: 'Photo / Bill to Stock',
-            icon: Plus,
-            action: () => router.push('/add-stock'),
-            keycap: null,
-            primary: false,
-          },
-        ]
-      : []),
+    {
+      id: 'add',
+      label: 'Add Stock',
+      sub: 'Quick Stock Item',
+      icon: Plus,
+      action: onOpenAddItem,
+      keycap: null,
+      primary: false,
+    },
     {
       id: 'scan',
       label: 'Scan Barcode',

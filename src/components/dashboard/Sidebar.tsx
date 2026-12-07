@@ -17,7 +17,6 @@ import {
   LogOut,
   X,
   Check,
-  PackagePlus,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -145,14 +144,6 @@ export function Sidebar({
       action: () => router.push('/counter'),
       isActive: pathname === '/counter' || pathname.startsWith('/counter/'),
       badge: 'F3',
-    },
-    {
-      id: 'add-stock',
-      label: t('addStock.navLabel') || 'Add Stock',
-      icon: PackagePlus,
-      action: () => router.push('/add-stock'),
-      isActive: pathname === '/add-stock' || pathname.startsWith('/add-stock/'),
-      storeOwnerOnly: true,
     },
     {
       id: 'inventory',

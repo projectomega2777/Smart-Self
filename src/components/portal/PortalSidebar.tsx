@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Package,
+  PackagePlus,
   Users,
   Truck,
   Settings,
@@ -86,6 +87,14 @@ export function PortalSidebar({ isOpen, onClose }: PortalSidebarProps) {
       icon: Package,
       href: '/portal',
       isActive: pathname === '/portal',
+      storeOwnerOnly: true,
+    },
+    {
+      id: 'add-stock',
+      label: t('addStock.navLabel') || 'Add Stock via Photo',
+      icon: PackagePlus,
+      href: '/add-stock',
+      isActive: pathname === '/add-stock' || pathname.startsWith('/add-stock/'),
       storeOwnerOnly: true,
     },
     {
