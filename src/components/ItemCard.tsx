@@ -10,6 +10,7 @@ import {
 } from '@/lib/categories';
 import { calculateDaysUntilExpiry, getExpiryStatus, triggerHaptic } from '@/lib/utils';
 import { formatQuantity } from '@/lib/quantity';
+import { getHindiItemName } from '@/lib/hindi-translations';
 
 interface ItemCardProps {
   item: InventoryItem;
@@ -26,8 +27,10 @@ export function ItemCard({
   onSelectForDeal,
   onQuickUpdateExpiry,
 }: ItemCardProps) {
-  const { t, formatCurrency, formatDate } = useLanguage();
+  const { t, language, formatCurrency, formatDate } = useLanguage();
   const [showQuickExpiry, setShowQuickExpiry] = useState(false);
+  const hindiName =
+    language === 'hi' ? getHindiItemName(item.store_id, item.id) : undefined;
 
   const daysUntilExpiry = calculateDaysUntilExpiry(item.expiry_date);
   const expiryStatus = getExpiryStatus(daysUntilExpiry);
@@ -100,8 +103,13 @@ export function ItemCard({
           onClick={() => onEdit && onEdit(item)}
           className="text-base font-bold text-slate-950 dark:text-white leading-snug cursor-pointer hover:text-blue-700 dark:hover:text-blue-400 transition-colors"
         >
-          {item.name}
+          {hindiName || item.name}
         </h3>
+        {hindiName && hindiName !== item.name && (
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+            {item.name}
+          </p>
+        )}
 
         {/* Financial Realization Breakdown: Selling Price (MRP), Cost Price, Margin % */}
         <div className="flex items-center flex-wrap gap-x-3 gap-y-1 mt-1 text-xs">

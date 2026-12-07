@@ -5,6 +5,16 @@ import {
 } from '@/lib/ocr-parser';
 import { SAMPLE_OCR_PAYLOADS } from '@/lib/ocr-samples';
 
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+};
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -50,13 +60,128 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 2. Google Cloud Vision API Integration (server-only key; never read NEXT_PUBLIC_* secret)
+    // 2. Optional Gemini Vision API (server-only key; extracts structured bill/product items)
+    const geminiApiKey = process.env.GEMINI_API_KEY;
+    if (geminiApiKey && typeof image === 'string' && image.length > 0) {
+      try {
+        const mimeMatch = image.match(/^data:(image\/[^;]+);base64,/);
+        const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+        const base64Data = image.replace(/^data:image\/[^;]+;base64,/, '');
+
+        const requestBody = JSON.stringify({
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                {
+                  text:
+                    'Extract all stock/product line items from this purchase bill or product label image. ' +
+                    'Return ONLY valid JSON with shape: {"items":[{"name":"string","nameHi":"Hindi translation/transliteration in Devanagari script","quantity":number,"unit":"pack|pcs|box|bag|kg|g|L|ml|dozen","costPrice":number,"sellingPrice":number}],"expiryDate":"YYYY-MM-DD or empty"}. ' +
+                    'Use Rate as costPrice and MRP as sellingPrice. Always provide a natural Hindi/Devanagari nameHi for each item. Do not include tax/total/header rows. Never invent numbers not printed.',
+                },
+                {
+                  inline_data: {
+                    mime_type: mimeType,
+                    data: base64Data,
+                  },
+                },
+              ],
+            },
+          ],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0,
+          },
+        });
+
+        let geminiRes: Response | null = null;
+        const models = [
+          'gemini-3.5-flash-lite',
+          'gemini-3.8-flash',
+          'gemini-3.5-flash',
+          'gemini-flash-latest',
+          'gemini-3.5-flash-lite',
+        ];
+        for (let i = 0; i < models.length; i += 1) {
+          const model = models[i];
+          geminiRes = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': geminiApiKey,
+              },
+              body: requestBody,
+            }
+          );
+          if (geminiRes.ok) break;
+          if (geminiRes.status !== 503 && geminiRes.status !== 429 && geminiRes.status !== 404) {
+            break;
+          }
+          if (i < models.length - 1) {
+            await new Promise((r) => setTimeout(r, 600 * (i + 1)));
+          }
+        }
+
+        if (geminiRes && geminiRes.ok) {
+          const geminiData = await geminiRes.json();
+          const rawJsonText =
+            geminiData?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          if (rawJsonText.trim()) {
+            const parsedJson = JSON.parse(rawJsonText);
+            const rawItems = Array.isArray(parsedJson?.items) ? parsedJson.items : [];
+            const billItems = rawItems
+              .filter((it: any) => typeof it?.name === 'string' && it.name.trim())
+              .map((it: any) => ({
+                name: String(it.name).trim(),
+                nameHi: typeof it.nameHi === 'string' ? it.nameHi.trim() : '',
+                quantity: Number(it.quantity) > 0 ? Number(it.quantity) : 1,
+                unit: typeof it.unit === 'string' && it.unit ? it.unit : 'pack',
+                costPrice: Number(it.costPrice) >= 0 ? Number(it.costPrice) : 0,
+                sellingPrice: Number(it.sellingPrice) >= 0 ? Number(it.sellingPrice) : 0,
+                rawLine: String(it.name).trim(),
+              }));
+
+            if (billItems.length > 0) {
+              return NextResponse.json({
+                success: true,
+                billItems,
+                result: {
+                  title: billItems[0].name,
+                  quantity: billItems[0].quantity,
+                  unit: billItems[0].unit,
+                  cost_price: billItems[0].costPrice,
+                  mrp: billItems[0].sellingPrice,
+                  expiry_date: typeof parsedJson?.expiryDate === 'string' ? parsedJson.expiryDate : '',
+                  raw_text: '',
+                  source: 'gemini-vision-api',
+                },
+                source: 'gemini-vision',
+              });
+            }
+          }
+        } else {
+          const errText = geminiRes ? await geminiRes.text().catch(() => '') : '';
+          console.warn('Gemini Vision failed:', geminiRes?.status, errText.slice(0, 200));
+          return NextResponse.json({
+            success: false,
+            retryable: true,
+            error: `AI Vision temporarily unavailable (${geminiRes?.status || 'network'}). Click Retry Scan in a few seconds.`,
+          });
+        }
+      } catch (geminiErr) {
+        console.warn('Gemini Vision call failed, falling back:', geminiErr);
+      }
+    }
+
+    // 3. Google Cloud Vision API Integration (server-only key; never read NEXT_PUBLIC_* secret)
     const visionApiKey = process.env.GOOGLE_CLOUD_VISION_API_KEY;
 
     if (visionApiKey && typeof image === 'string' && image.length > 0) {
       try {
         // Strip data URL header if present (e.g., 'data:image/jpeg;base64,')
-        const base64Data = image.replace(/^data:image\/[a-zA-Z]+;base64,/, '');
+        const base64Data = image.replace(/^data:image\/[^;]+;base64,/, '');
 
         const response = await fetch(
           `https://vision.googleapis.com/v1/images:annotate?key=${visionApiKey}`,

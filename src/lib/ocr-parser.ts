@@ -336,6 +336,7 @@ export function parseSmartSelfOcrText(
 
 export interface ParsedBillStockLine {
   name: string;
+  nameHi?: string;
   quantity: number;
   unit: string;
   costPrice: number;
@@ -344,10 +345,10 @@ export interface ParsedBillStockLine {
 }
 
 const BILL_HEADER_SKIP =
-  /^(?:invoice|bill|tax|gst|gstin|date|time|total|sub\s*total|grand\s*total|discount|thank|cash|upi|phone|ph|mob|address|sr\.?\s*no|items?|qty|rate|amount|price|mrp|batch|lot|hsn|exp(?:iry|ires)?|mfg|mfd|pkd|sgst|cgst|igst|round|balance|change|bank|ifsc|terms|distributor|wholesale|supplier|retailer|s\.?no|sl\.?no|serial|particulars|description|unit|units|pack|packs|hsn\s*code|gst\s*rate|taxable|value|amt|net)\b/i;
+  /^(?:from\s*:|for\s*:|(?:invoice|bill|tax|gst|gstin|date|time|total|sub\s*total|grand\s*total|discount|thank|cash|upi|phone|ph|mob|address|sr\.?\s*no|items?|qty|quantity|rate|amount|price|mrp|batch|lot|hsn|exp(?:iry|ires)?|mfg|mfd|pkd|sgst|cgst|igst|round|balance|change|bank|ifsc|terms|distributor|wholesale|supplier|retailer|s\.?no|s\.|sl\.?no|serial|particulars|description|unit|units|pack|packs|hsn\s*code|gst\s*rate|taxable|value|amt|net|party\s*name|sales\s*route|sm\s*name|fssai|irn|page\s+\d+|amount\s+in\s+words|please\s+insure|all\s+disputes|rupees\s+\d+|authorised|gross\s*amount|sch\s*disc|cash\s*disc|db\s*disc|tcs\s*tax|credit\s*adj|tot\s*cgst|tot\s*sgst|cgst\/igst|total\s*invoice)\b)/i;
 
 const BILL_HEADER_CONTAINS =
-  /(?:wholesale|distributor|gstin|fssai|terms\s*(?:&|and)\s*conditions|customer\s*care|tax\s*invoice|bill\s*of\s*supply|delivery\s*challan)/i;
+  /(?:wholesale|distributor|gstin|fssai|terms\s*(?:&|and)\s*conditions|customer\s*care|tax\s*invoice|retailer\s*invoice|bill\s*of\s*supply|delivery\s*challan|amount\s+in\s+words|authorised\s+signature|sales\s+route|party\s+name|invoice\s+date|invoice\s+no)/i;
 
 // Enhanced unit patterns for Indian bills (includes common abbreviations)
 const BILL_COLUMN_UNIT =
@@ -509,6 +510,139 @@ function isHeaderishName(name: string): boolean {
   return tokens.every((token) => BILL_HEADER_NAME_TOKENS.has(token));
 }
 
+type InvoiceTableSchema = 'parle_uom' | 'godrej_pcs' | null;
+
+const INVOICE_UOM_TOKEN_REGEX =
+  /^(\d+(?:\.\d+)?)\s*(PB|PBG|PKT|PKTS|BOX|BOXES|PCS|PC|BAG|BAGS|PACK|PACKS|CASE|CS|CTN|DZ|DOZ)$/i;
+
+function normalizeInvoiceUom(rawUom: string): string {
+  const upper = rawUom.toUpperCase();
+  if (upper === 'BOX' || upper === 'BOXES' || upper === 'CASE' || upper === 'CS' || upper === 'CTN') {
+    return 'box';
+  }
+  if (upper === 'PCS' || upper === 'PC') return 'pcs';
+  if (upper === 'BAG' || upper === 'BAGS') return 'bag';
+  if (upper === 'DZ' || upper === 'DOZ') return 'dozen';
+  return 'pack';
+}
+
+function detectInvoiceSchema(line: string): InvoiceTableSchema {
+  const hasMrp = /\bmrp\b/i.test(line);
+  const hasRate = /\brate\b/i.test(line);
+  if (!hasMrp || !hasRate) return null;
+  if (/\buom/i.test(line)) return 'parle_uom';
+  if (/\b(?:upc|c\/s|pcs)\b/i.test(line)) return 'godrej_pcs';
+  return null;
+}
+
+/**
+ * Parses a multi-column Indian GST / distributor invoice row (Parle, Godrej, FMCG):
+ * - Strips leading serial number + 6-8 digit HSN code (e.g. "1 17049020 ...")
+ * - Handles UOM1-style rows: "... MRP 5PB [/] Rate GrossAmt SchDis CGST% CGST SGST% SGST Amount"
+ * - Handles Godrej/FMCG rows: "... UPC MRP C/S Pcs Fr Rate Gr.Amt Scheme% CashDisc% Taxable CGST% SGST% NetAmt"
+ */
+function parseGstInvoiceRow(
+  rawLine: string,
+  schema: InvoiceTableSchema
+): ParsedBillStockLine | null {
+  // Strip table-border OCR artifacts (|, [, ], {, }) before tokenizing
+  const cleanBorders = rawLine.replace(/[|[\]{}]/g, ' ').replace(/\s+/g, ' ').trim();
+  // Strip leading serial number + optional 6-8 digit HSN code
+  const hsnMatch = cleanBorders.match(/^\s*(?:#?\d{1,3}[.)]?\s+)?(\d{6,8})\s+(.+)$/);
+  const hasHsnPrefix = Boolean(hsnMatch);
+  const body = (hsnMatch ? hsnMatch[2] : cleanBorders).trim();
+  const tokens = body.split(/\s+/).filter(Boolean);
+  if (tokens.length < 4) return null;
+
+  // Pattern A: Look for a qty+UOM token like "5PB", "8PBG", "6PKT", "1BOX" in the trailing columns
+  // (after at least 2 name tokens and a numeric MRP token right before it).
+  for (let idx = 2; idx < tokens.length - 1; idx += 1) {
+    const uomMatch = tokens[idx].match(INVOICE_UOM_TOKEN_REGEX);
+    if (!uomMatch) continue;
+    const prevNum = tokens[idx - 1].replace(/,/g, '').match(BILL_NUMERIC_TOKEN);
+    if (!prevNum) continue;
+
+    // Next numeric token after UOM (skipping optional "/" or "-" UOM2 marker) is Rate (costPrice)
+    let rateIdx = idx + 1;
+    while (rateIdx < tokens.length && /^[/\-|]+$/.test(tokens[rateIdx])) {
+      rateIdx += 1;
+    }
+    const rateNum =
+      rateIdx < tokens.length
+        ? tokens[rateIdx].replace(/,/g, '').match(BILL_NUMERIC_TOKEN)
+        : null;
+    if (!rateNum) continue;
+
+    const name = tokens.slice(0, idx - 1).join(' ').replace(/[-:|]+$/, '').trim();
+    if (!name || !/[a-zA-Z\u0900-\u097F]{2,}/.test(name) || isHeaderishName(name)) {
+      continue;
+    }
+
+    const mrp = Number(prevNum[1]);
+    const qty = Number(uomMatch[1]);
+    const unit = normalizeInvoiceUom(uomMatch[2]);
+    const rate = Number(rateNum[1]);
+
+    return {
+      name,
+      quantity: qty > 0 ? qty : 1,
+      unit,
+      costPrice: Number.isFinite(rate) ? rate : 0,
+      sellingPrice: Number.isFinite(mrp) ? mrp : 0,
+      rawLine,
+    };
+  }
+
+  // Pattern B: Godrej / tabular invoice with >= 6 trailing numeric/percentage tokens
+  // Format after Description: UPC, MRP, C/S, Pcs, Fr, Rate, Gr.Amt, Scheme%, ...
+  if (schema === 'godrej_pcs' || (hasHsnPrefix && tokens.length >= 8)) {
+    const trailingNums: number[] = [];
+    let splitIdx = tokens.length;
+    while (splitIdx > 1) {
+      const tok = tokens[splitIdx - 1].replace(/,/g, '');
+      if (tok === '%' && splitIdx >= 2) {
+        splitIdx -= 1;
+        continue;
+      }
+      const m = tok.match(/^(\d+(?:\.\d+)?)%?$/);
+      if (!m) break;
+      trailingNums.unshift(Number(m[1]));
+      splitIdx -= 1;
+    }
+
+    if (trailingNums.length >= 6) {
+      // Godrej/FMCG table has 13 trailing numeric columns (UPC..NetAmt).
+      // Any extra leading numbers (e.g. ".18MM 28") belong to the product name.
+      if (schema === 'godrej_pcs' && trailingNums.length > 13) {
+        const extraCount = trailingNums.length - 13;
+        trailingNums.splice(0, extraCount);
+        splitIdx += extraCount;
+      }
+      const name = tokens.slice(0, splitIdx).join(' ').replace(/[-:|]+$/, '').trim();
+      if (name && /[a-zA-Z\u0900-\u097F]{2,}/.test(name) && !isHeaderishName(name)) {
+        // [UPC, MRP, C/S, Pcs, Fr, Rate, ...]
+        const mrp = trailingNums[1];
+        const cs = trailingNums[2];
+        const pcs = trailingNums[3];
+        const rate = trailingNums[5];
+        const qty = pcs > 0 ? pcs : cs > 0 ? cs : 1;
+        const unit = pcs > 0 ? 'pcs' : 'box';
+
+        return {
+          name,
+          quantity: qty,
+          unit,
+          costPrice: Number.isFinite(rate) ? rate : 0,
+          sellingPrice: Number.isFinite(mrp) ? mrp : 0,
+          rawLine,
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
 /**
  * Parses multi-line supplier/purchase bill OCR text into structured incoming
  * stock line items (`name`, `quantity`, `unit`, `costPrice`, `sellingPrice`).
@@ -516,11 +650,11 @@ function isHeaderishName(name: string): boolean {
  * so the shopkeeper can review & edit them in the preview screen.
  * 
  * Handles common Indian wholesale bill formats:
+ * - GST / Distributor Invoices (HSN + Name + MRP + UOM/Pcs + Rate + Tax + Amount)
  * - S.No. Item Name Qty Unit Rate Amount
  * - Item Name Qty Unit Rate Amount  
  * - Item Name Qty Rate Amount
  * - Item Name Rate Qty Amount
- * - With HSN, GST columns
  */
 export function parsePurchaseBillLines(rawText: string): ParsedBillStockLine[] {
   const lines = (rawText || '')
@@ -529,8 +663,22 @@ export function parsePurchaseBillLines(rawText: string): ParsedBillStockLine[] {
     .filter((l) => l.length >= 3);
 
   const items: ParsedBillStockLine[] = [];
+  let detectedSchema: InvoiceTableSchema = null;
 
   for (const line of lines) {
+    const schemaHit = detectInvoiceSchema(line);
+    if (schemaHit) {
+      detectedSchema = schemaHit;
+      continue;
+    }
+
+    // Try structured GST / wholesale invoice row first (before stripping S.No/HSN)
+    const gstRow = parseGstInvoiceRow(line, detectedSchema);
+    if (gstRow) {
+      items.push(gstRow);
+      continue;
+    }
+
     // Strip leading serial numbers ("1.", "1)", "#1") and item labels.
     let cleaned = line.replace(/^\s*(?:#?\d+[.)]\s+)/, '').trim();
     cleaned = cleaned

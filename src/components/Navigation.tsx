@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -20,6 +20,11 @@ interface NavigationProps {
 export function Navigation({ urgentCount = 0 }: NavigationProps) {
   const pathname = usePathname();
   const { t } = useLanguage();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const isHome = pathname === '/' || pathname === '/mobile';
   const isStock = pathname.startsWith('/inventory');
@@ -75,7 +80,7 @@ export function Navigation({ urgentCount = 0 }: NavigationProps) {
             <Package
               className={`w-5 h-5 ${isStock ? 'stroke-[2.3px]' : 'stroke-[1.75px]'}`}
             />
-            {urgentCount > 0 && (
+            {mounted && urgentCount > 0 && (
               <span className="absolute -top-0.5 right-1 min-w-[17px] h-[17px] bg-red-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1 shadow-sm ring-2 ring-white dark:ring-slate-900">
                 {urgentCount > 99 ? '99+' : urgentCount}
               </span>

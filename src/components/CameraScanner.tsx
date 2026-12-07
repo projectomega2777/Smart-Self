@@ -16,14 +16,16 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
-  Sparkles,
   Upload,
 } from 'lucide-react';
+import Link from 'next/link';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 import { useInventory } from '@/context/InventoryContext';
+import { useAuth } from '@/context/AuthContext';
+import { isStoreOwner } from '@/lib/member-permissions';
 import { useLanguage } from '@/context/LanguageContext';
 import { useToast } from '@/context/ToastContext';
-import { InventoryItem, OcrExtractionResult } from '@/lib/types';
+import { InventoryItem } from '@/lib/types';
 import {
   CATEGORIES,
   UNIT_OPTIONS,
@@ -43,9 +45,9 @@ import {
   findDuplicateItem,
   DuplicateMatch,
 } from '@/lib/inventory-duplicates';
-import { isNativePlatform, takeNativePhoto, processOcrRequest } from '@/lib/capacitor-bridge';
+import { isNativePlatform, takeNativePhoto } from '@/lib/capacitor-bridge';
 
-type ScanTab = 'camera' | 'manual' | 'ocr';
+type ScanTab = 'camera' | 'manual';
 
 // Simple pleasant audio beep on successful scan using Web Audio API
 function playScanBeep() {
@@ -85,8 +87,6 @@ function resultTitleKey(kind: DecodedScanResult['kind']): string {
       return 'scanner.resultUnknown';
     case 'json_qr':
       return 'scanner.resultJson';
-    case 'ocr_extracted':
-      return 'scanner.resultOcr';
     default:
       return 'scanner.resultGeneric';
   }
@@ -94,6 +94,8 @@ function resultTitleKey(kind: DecodedScanResult['kind']): string {
 
 export function CameraScanner() {
   const { items, store, adjustStock, addItem, updateItem } = useInventory();
+  const { user, currentStore } = useAuth();
+  const isOwner = isStoreOwner(user, currentStore);
   const { t, language, formatCurrency } = useLanguage();
   const toast = useToast();
 
@@ -135,16 +137,8 @@ export function CameraScanner() {
   const [manualCode, setManualCode] = useState('');
   const [hasCopiedText, setHasCopiedText] = useState(false);
 
-  // OCR state
-  const [ocrLoading, setOcrLoading] = useState(false);
-  const [ocrErrorKey, setOcrErrorKey] = useState<string | null>(null);
-  const [capturedOcrImage, setCapturedOcrImage] = useState<string | null>(null);
-  const [ocrPackSize, setOcrPackSize] = useState<string>('');
-  const [ocrSuggestedFields, setOcrSuggestedFields] = useState<string[]>([]);
-
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const ocrFileInputRef = useRef<HTMLInputElement | null>(null);
   const isStartingRef = useRef(false);
 
   const copyText = (text: string) => {
@@ -294,9 +288,6 @@ export function CameraScanner() {
     const analysis = analyzeDecodedCode(decodedText, items);
     setScanResult(analysis);
     setSaveSuccess(false);
-    setOcrErrorKey(null);
-    setOcrSuggestedFields([]);
-    setOcrPackSize('');
 
     if (analysis.kind === 'inventory_match' && analysis.inventoryItem) {
       fillFromInventoryItem(analysis.inventoryItem);
@@ -465,7 +456,6 @@ export function CameraScanner() {
   const isInventoryMatch =
     scanResult?.kind === 'inventory_match' && !!scanResult.inventoryItem;
   const isSuggestion = scanResult?.kind === 'catalog_match';
-  const isOcrResult = scanResult?.kind === 'ocr_extracted';
 
   // Save reviewed item to inventory
   const handleSaveToInventory = async () => {
@@ -568,94 +558,7 @@ export function CameraScanner() {
     setSaveSuccess(false);
     setCameraErrorKey(null);
     setManualCode('');
-    setCapturedOcrImage(null);
-    setOcrErrorKey(null);
-    setOcrPackSize('');
-    setOcrSuggestedFields([]);
     setHasCopiedText(false);
-  };
-
-  // OCR handler for Tab 3 (real photo OCR using native ML Kit or server API)
-  const handleOcrUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    triggerHaptic(20);
-    setOcrLoading(true);
-    setOcrErrorKey(null);
-    setOcrSuggestedFields([]);
-    setOcrPackSize('');
-
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      const dataUrl = event.target?.result as string;
-      setCapturedOcrImage(dataUrl);
-
-      try {
-        // Use native ML Kit on Android, server API on web. Hindi labels need
-        // the Devanagari recognizer.
-        const script = language === 'hi' ? 'devanagari' : 'latin';
-        const data = await processOcrRequest({ image: dataUrl, script });
-
-        if (data.success && data.result) {
-          const result = data.result as OcrExtractionResult;
-          const suggested = result.suggested_fields ?? [];
-
-          setEditName(result.title || '');
-          setEditCategory(normalizeCategory(result.category));
-          setEditPrice(result.mrp ?? 0);
-          setEditCostPrice(result.cost_price ?? 0);
-          // `quantity` is the printed pack size, not shelf stock.
-          setEditStock('1');
-          setEditMinStock(0);
-          setEditUnit(normalizeUnitSafe(result.unit));
-          setEditExpiry(result.expiry_date || '');
-          setEditBarcode(result.barcode || '');
-          setEditBatch(result.batch_number || '');
-          setOcrSuggestedFields(suggested);
-          setOcrPackSize(
-            result.quantity
-              ? `${result.quantity} ${t(
-                  unitTranslationKey(result.pack_size_unit || result.unit)
-                )}`
-              : ''
-          );
-
-          setScanResult({
-            kind: 'ocr_extracted',
-            rawCode: result.raw_text || '',
-            note: 'Text recognized from the packaging label.',
-            noteKey: 'scanner.noteOcr',
-            requiresManualVerification: true,
-            item: {
-              name: result.title || '',
-              category: normalizeCategory(result.category),
-              selling_price: result.mrp ?? 0,
-              cost_price: result.cost_price ?? 0,
-              current_stock: 0,
-              unit: normalizeUnitSafe(result.unit),
-              expiry_date: result.expiry_date || '',
-              batch_number: result.batch_number || '',
-              isVerifiedCatalog: false,
-              dataSource:
-                result.data_source === 'bundled_catalog'
-                  ? 'bundled_catalog'
-                  : 'parsed_payload',
-              priceSource: result.mrp ? 'payload' : 'user',
-            },
-          });
-        } else {
-          setOcrErrorKey('scanner.ocrFailed');
-        }
-      } catch (err) {
-        console.warn('OCR request failed:', err);
-        setOcrErrorKey('scanner.ocrFailed');
-      } finally {
-        setOcrLoading(false);
-      }
-    };
-    reader.readAsDataURL(file);
-    if (ocrFileInputRef.current) ocrFileInputRef.current.value = '';
   };
 
   const resultNote = scanResult?.noteKey
@@ -688,14 +591,6 @@ export function CameraScanner() {
         className="hidden"
         aria-label={t('scanner.scanFromImage')}
       />
-      <input
-        type="file"
-        ref={ocrFileInputRef}
-        accept="image/*"
-        onChange={handleOcrUpload}
-        className="hidden"
-        aria-label={t('scanner.ocrSelectTitle')}
-      />
 
       {/* Mode navigation */}
       <div
@@ -707,7 +602,6 @@ export function CameraScanner() {
           [
             { id: 'camera', label: t('scanner.tabCamera'), Icon: Camera },
             { id: 'manual', label: t('scanner.tabManual'), Icon: Barcode },
-            { id: 'ocr', label: t('scanner.tabOcr'), Icon: Sparkles },
           ] as const
         ).map(({ id, label, Icon }) => (
           <button
@@ -897,80 +791,6 @@ export function CameraScanner() {
         </div>
       )}
 
-      {/* TAB 3: packaging label OCR */}
-      {activeTab === 'ocr' && !scanResult && (
-        <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="space-y-1">
-            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-              <Sparkles className="h-4 w-4 text-purple-600" />
-              <span>{t('scanner.ocrTitle')}</span>
-            </h3>
-            <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              {t('scanner.ocrDesc')}
-            </p>
-          </div>
-
-          <div
-            onClick={() => ocrFileInputRef.current?.click()}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                ocrFileInputRef.current?.click();
-              }
-            }}
-            role="button"
-            tabIndex={0}
-            className="cursor-pointer space-y-2 rounded-2xl border-2 border-dashed border-purple-300 bg-purple-50/30 p-8 text-center transition-all hover:border-purple-500 dark:border-purple-800/80 dark:bg-purple-950/20"
-          >
-            {ocrLoading ? (
-              <div className="flex flex-col items-center gap-2 py-4">
-                <RefreshCw className="h-8 w-8 animate-spin text-purple-600" />
-                <span className="text-xs font-bold text-purple-900 dark:text-purple-200">
-                  {t('scanner.ocrReading')}
-                </span>
-              </div>
-            ) : (
-              <>
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-100 text-purple-700 shadow-sm dark:bg-purple-900/60 dark:text-purple-300">
-                  <Upload className="h-6 w-6" />
-                </div>
-                <div>
-                  <div className="text-sm font-bold text-slate-900 dark:text-white">
-                    {t('scanner.ocrSelectTitle')}
-                  </div>
-                  <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    {t('scanner.ocrSelectDesc')}
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-
-          {capturedOcrImage && !ocrLoading && (
-            <img
-              src={capturedOcrImage}
-              alt={t('scanner.ocrPreviewAlt')}
-              className="max-h-40 w-full rounded-xl border border-slate-200 object-contain dark:border-slate-700"
-            />
-          )}
-
-          {ocrErrorKey && (
-            <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-              <div>
-                <p className="font-semibold">{t(ocrErrorKey)}</p>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('manual')}
-                  className="mt-1 block font-bold text-purple-700 hover:underline dark:text-purple-400"
-                >
-                  {t('scanner.enterManually')} &rarr;
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
       {/* Camera / scan errors */}
       {cameraErrorKey && !scanResult && (
         <div className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
@@ -984,8 +804,40 @@ export function CameraScanner() {
         </div>
       )}
 
+      {!scanResult && isOwner && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs dark:border-emerald-900/60 dark:bg-emerald-950/30">
+          <span className="text-slate-700 dark:text-slate-300">
+            {t('scanner.photoStockHint')}
+          </span>
+          <Link
+            href="/add-stock"
+            onClick={() => triggerHaptic(15)}
+            className="inline-flex shrink-0 items-center gap-1 font-bold text-[#14532D] hover:underline dark:text-emerald-400"
+          >
+            <span>{t('addStock.navLabel')}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      )}
+
       {/* ========================================================= */}
       {/* SCANNED RESULT / PRODUCT CONFIRMATION SHEET               */}
+      {!scanResult && isOwner && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs dark:border-emerald-900/60 dark:bg-emerald-950/30">
+          <span className="text-slate-700 dark:text-slate-300">
+            {t('scanner.photoStockHint')}
+          </span>
+          <Link
+            href="/add-stock"
+            onClick={() => triggerHaptic(15)}
+            className="inline-flex shrink-0 items-center gap-1 font-bold text-[#14532D] hover:underline dark:text-emerald-400"
+          >
+            <span>{t('addStock.navLabel')}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      )}
+
       {/* ========================================================= */}
       {scanResult && (
         <div className="space-y-4 rounded-3xl border-2 border-blue-500 bg-white p-5 shadow-xl dark:bg-slate-900">
@@ -1169,31 +1021,6 @@ export function CameraScanner() {
                   {t('scanner.catalogBannerTitle')}
                 </span>{' '}
                 {t('scanner.catalogBannerDesc')}
-              </div>
-            </div>
-          )}
-
-          {/* OCR banner */}
-          {isOcrResult && (
-            <div className="flex items-start gap-2.5 rounded-2xl border border-purple-200 bg-purple-50 p-3 dark:border-purple-800 dark:bg-purple-950/40">
-              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-purple-600 dark:text-purple-400" />
-              <div className="space-y-1 text-xs leading-relaxed text-purple-900 dark:text-purple-200">
-                <p className="font-bold">{t('scanner.ocrBannerTitle')}</p>
-                <p>{t('scanner.ocrBannerDesc')}</p>
-                {ocrPackSize && (
-                  <p className="font-semibold">
-                    {t('scanner.ocrPackSize', { size: ocrPackSize })}
-                  </p>
-                )}
-                {ocrSuggestedFields.length > 0 && (
-                  <p className="font-semibold">
-                    {t('scanner.ocrSuggestedFields', {
-                      fields: ocrSuggestedFields
-                        .map((field) => t(`scanner.field.${field}`))
-                        .join(', '),
-                    })}
-                  </p>
-                )}
               </div>
             </div>
           )}

@@ -263,7 +263,7 @@ export function MobileHomeCockpit({
           </button>
         </div>
 
-        <div className="relative mt-2 grid grid-cols-2 gap-2">
+        <div className={`relative mt-2 grid gap-2 ${isOwner ? 'grid-cols-2' : 'grid-cols-1'}`}>
           <button
             type="button"
             onClick={() => {
@@ -279,20 +279,22 @@ export function MobileHomeCockpit({
             <ChevronRight className="w-4 h-4 opacity-80 shrink-0" />
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic(20);
-              router.push('/add-stock');
-            }}
-            className="min-h-[42px] rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white font-semibold text-xs px-3 flex items-center justify-between active:scale-[0.98] transition-transform"
-          >
-            <span className="flex items-center gap-1.5 truncate">
-              <PackagePlus className="w-4 h-4 stroke-[2px] shrink-0" />
-              <span className="truncate">{t('addStock.navLabel') || 'Add Stock'}</span>
-            </span>
-            <ChevronRight className="w-4 h-4 opacity-80 shrink-0" />
-          </button>
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic(20);
+                router.push('/add-stock');
+              }}
+              className="min-h-[42px] rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white font-semibold text-xs px-3 flex items-center justify-between active:scale-[0.98] transition-transform"
+            >
+              <span className="flex items-center gap-1.5 truncate">
+                <PackagePlus className="w-4 h-4 stroke-[2px] shrink-0" />
+                <span className="truncate">{t('addStock.navLabel') || 'Add Stock'}</span>
+              </span>
+              <ChevronRight className="w-4 h-4 opacity-80 shrink-0" />
+            </button>
+          )}
         </div>
       </section>
 

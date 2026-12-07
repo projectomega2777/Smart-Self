@@ -2,7 +2,12 @@
 
 import React from 'react';
 import { AddStockPageView } from '@/components/inventory/AddStockPageView';
+import { OwnerRouteGuard } from '@/components/OwnerRouteGuard';
 
 export default function AddStockPage() {
-  return <AddStockPageView />;
+  return (
+    <OwnerRouteGuard>
+      <AddStockPageView />
+    </OwnerRouteGuard>
+  );
 }

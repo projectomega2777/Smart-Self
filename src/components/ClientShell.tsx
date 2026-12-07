@@ -16,7 +16,7 @@ import { PortalLayout } from './portal/PortalLayout';
 import { OwnerRouteGuard } from './OwnerRouteGuard';
 
 /** Routes reserved for the primary store owner (exact match or sub-path). */
-const OWNER_ONLY_ROUTES = ['/portal', '/members', '/purchases'] as const;
+const OWNER_ONLY_ROUTES = ['/portal', '/members', '/purchases', '/add-stock'] as const;
 
 function isOwnerOnlyRoute(pathname: string | null): boolean {
   if (!pathname) return false;
@@ -189,7 +189,13 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
           <RemoteStatusBanner />
 
           <div className="flex-1 w-full">
-            <AuthGate>{children}</AuthGate>
+            <AuthGate>
+              {isOwnerOnlyRoute(pathname) ? (
+                <OwnerRouteGuard>{children}</OwnerRouteGuard>
+              ) : (
+                children
+              )}
+            </AuthGate>
           </div>
         </div>
       </div>

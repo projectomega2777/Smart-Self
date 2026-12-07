@@ -302,6 +302,137 @@ export type OcrScript = 'latin' | 'devanagari';
  * or the server API (web). Never invents text — throws/returns clear failure
  * when recognition is unavailable.
  */
+function preprocessImageForOcr(
+  dataUrl: string,
+  degrees: 0 | 90 | 180 | 270 = 0
+): Promise<string> {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined') {
+      resolve(dataUrl);
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      const swap = degrees === 90 || degrees === 270;
+      const srcW = swap ? img.height : img.width;
+      const srcH = swap ? img.width : img.height;
+      // Upscale small/compressed phone photos so text height >= 20px for Tesseract
+      const maxSide = Math.max(srcW, srcH);
+      const scale = maxSide < 2200 ? Math.min(3, 2400 / maxSide) : 1;
+      const outW = Math.round(srcW * scale);
+      const outH = Math.round(srcH * scale);
+
+      const canvas = document.createElement('canvas');
+      canvas.width = outW;
+      canvas.height = outH;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(dataUrl);
+        return;
+      }
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.translate(outW / 2, outH / 2);
+      if (degrees !== 0) {
+        ctx.rotate((degrees * Math.PI) / 180);
+      }
+      ctx.drawImage(
+        img,
+        -(img.width * scale) / 2,
+        -(img.height * scale) / 2,
+        img.width * scale,
+        img.height * scale
+      );
+
+      // Grayscale + contrast stretch so paper shadows whiten and ink sharpens
+      try {
+        const imgData = ctx.getImageData(0, 0, outW, outH);
+        const d = imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          // Contrast stretch around midpoint 145
+          const enhanced = Math.max(0, Math.min(255, (gray - 145) * 1.65 + 145));
+          d[i] = enhanced;
+          d[i + 1] = enhanced;
+          d[i + 2] = enhanced;
+        }
+        ctx.putImageData(imgData, 0, 0);
+      } catch {
+        // Ignore if canvas is tainted
+      }
+
+      resolve(canvas.toDataURL('image/png'));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+async function runBrowserTesseractWithAutoRotate(
+  dataUrl: string,
+  script: OcrScript
+): Promise<string | null> {
+  if (typeof window === 'undefined') return null;
+
+  const { createWorker, PSM } = await import('tesseract.js');
+  const { parsePurchaseBillLines } = await import('./ocr-parser');
+  const lang = script === 'devanagari' ? 'hin+eng' : 'eng';
+  const worker = await createWorker(lang);
+
+  try {
+    await worker.setParameters({
+      tessedit_pageseg_mode: PSM.SINGLE_BLOCK,
+      preserve_interword_spaces: '1',
+    });
+
+    const candidates: Array<{ text: string; itemCount: number; confidence: number }> = [];
+
+    const firstImg = await preprocessImageForOcr(dataUrl, 0);
+    const first = await worker.recognize(firstImg);
+    const firstText = first.data?.text?.trim() || '';
+    const firstItems = firstText ? parsePurchaseBillLines(firstText).length : 0;
+    const firstConf = Number(first.data?.confidence || 0);
+
+    if (firstText) {
+      candidates.push({ text: firstText, itemCount: firstItems, confidence: firstConf });
+    }
+
+    // If 0° already yielded >= 2 structured bill items with solid confidence, return immediately.
+    if (firstItems >= 2 && firstConf >= 55) {
+      return firstText;
+    }
+
+    // Sideways portrait photos of landscape bills (90° or 270° rotated): test both.
+    for (const deg of [270, 90] as const) {
+      const rotated = await preprocessImageForOcr(dataUrl, deg);
+      const res = await worker.recognize(rotated);
+      const txt = res.data?.text?.trim() || '';
+      if (!txt) continue;
+      const itemCount = parsePurchaseBillLines(txt).length;
+      const confidence = Number(res.data?.confidence || 0);
+      candidates.push({ text: txt, itemCount, confidence });
+      if (itemCount >= 3 && confidence >= 60) {
+        break;
+      }
+    }
+
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => {
+      if (b.itemCount !== a.itemCount) return b.itemCount - a.itemCount;
+      return b.confidence - a.confidence;
+    });
+    return candidates[0].text;
+  } finally {
+    await worker.terminate();
+  }
+}
+
+function getScanApiUrl(): string {
+  const base = (process.env.NEXT_PUBLIC_API_BASE_URL || '').trim().replace(/\/$/, '');
+  return base ? `${base}/api/scan` : '/api/scan';
+}
+
 export async function recognizeTextFromImage(
   dataUrl: string,
   script: OcrScript = 'latin'
@@ -348,9 +479,12 @@ export async function recognizeTextFromImage(
     }
   }
 
-  // Web fallback: POST to /api/scan (requires running server)
+  // Web fallback: POST to /api/scan first, then fall back to local Tesseract.js
+  // browser OCR so photo/bill extraction works even when Cloud Vision is
+  // unavailable (e.g. 403/unconfigured key or static export).
+  let serverError: string | undefined;
   try {
-    const res = await fetch('/api/scan', {
+    const res = await fetch(getScanApiUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ image: dataUrl }),
@@ -358,20 +492,38 @@ export async function recognizeTextFromImage(
 
     if (res.ok) {
       const data = await res.json();
-      // Server returns { success: true, result: { raw_text: '...' } }
       if (data.success && data.result?.raw_text) {
         return data.result.raw_text;
       }
       if (data.success && data.result?.title) {
-        // Single item result — reconstruct a reasonable text representation
         return data.result.title;
       }
+      if (typeof data?.error === 'string' && data.error.trim()) {
+        serverError = data.error;
+      }
+    } else {
+      serverError = `Server OCR returned ${res.status}`;
     }
-    throw new Error(`API returned ${res.status}`);
   } catch (err) {
-    console.warn('Server OCR unavailable:', err);
-    throw new Error('Server OCR unavailable');
+    console.warn('Server OCR request failed, trying browser OCR:', err);
   }
+
+  // Browser-side Tesseract.js fallback (with automatic 90°/270° rotation detection)
+  if (typeof window !== 'undefined') {
+    try {
+      const text = await runBrowserTesseractWithAutoRotate(dataUrl, script);
+      if (text) {
+        return text;
+      }
+    } catch (tessErr) {
+      console.warn('Browser Tesseract OCR failed:', tessErr);
+    }
+  }
+
+  throw new Error(
+    serverError ||
+      'Could not read text from the photo. Try a clearer photo or paste the text below.'
+  );
 }
 
 export async function processOcrRequest(
@@ -397,11 +549,45 @@ export async function processOcrRequest(
     }
   }
   
-  // For image-based OCR: use native ML Kit or server API
+  // For image-based OCR: on web, check if /api/scan returns pre-parsed billItems
   if (payload.image) {
     try {
       const { parseSmartSelfOcrText, parsePurchaseBillLines } = await import('./ocr-parser');
-      
+
+      let aiError: string | undefined;
+      if (!isNativePlatform() || Boolean(process.env.NEXT_PUBLIC_API_BASE_URL)) {
+        try {
+          const res = await fetch(getScanApiUrl(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image: payload.image }),
+          });
+          if (res.ok) {
+            const serverData = await res.json();
+            if (
+              serverData?.success &&
+              Array.isArray(serverData.billItems) &&
+              serverData.billItems.length > 0
+            ) {
+              return {
+                success: true,
+                result: serverData.result,
+                billItems: serverData.billItems,
+                rawText: serverData.result?.raw_text || '',
+                source: serverData.source || 'server-api',
+              };
+            }
+            if (typeof serverData?.error === 'string' && serverData.error) {
+              aiError = serverData.error;
+            }
+          } else {
+            aiError = `Server returned HTTP ${res.status}`;
+          }
+        } catch (err) {
+          aiError = err instanceof Error ? err.message : 'Could not reach /api/scan';
+        }
+      }
+
       const recognizedText = await recognizeTextFromImage(
         payload.image,
         payload.script ?? 'latin'
@@ -413,7 +599,9 @@ export async function processOcrRequest(
         success: true, 
         result, 
         billItems,
-        source: isNativePlatform() ? 'mlkit-native' : 'server-api'
+        rawText: recognizedText,
+        aiError,
+        source: isNativePlatform() ? 'mlkit-native' : 'ocr-engine'
       };
     } catch (err) {
       console.warn('Image OCR failed:', err);

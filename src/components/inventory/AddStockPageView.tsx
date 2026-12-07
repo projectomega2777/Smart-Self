@@ -35,14 +35,50 @@ import {
 } from '@/lib/ocr-parser';
 import { createUuid } from '@/lib/uuid';
 import { UrgentAlertsBanner } from '@/components/UrgentAlertsBanner';
+import { saveHindiItemName } from '@/lib/hindi-translations';
+import { saveLearnedVoiceAlias } from '@/lib/voice/voice-aliases';
 
 interface PreviewStockRow {
   id: string;
   name: string;
+  nameHi?: string;
   quantity: number;
   unit: string;
   costPrice: number;
   sellingPrice: number;
+  category?: string;
+  expiryDate?: string;
+  batchNumber?: string;
+}
+
+function resizeImageDataUrl(dataUrl: string, maxDim = 1800): Promise<string> {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined') {
+      resolve(dataUrl);
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      const { width, height } = img;
+      if (width <= maxDim && height <= maxDim && dataUrl.length < 3_000_000) {
+        resolve(dataUrl);
+        return;
+      }
+      const scale = Math.min(1, maxDim / Math.max(width, height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(dataUrl);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
 }
 
 function makeEmptyRow(): PreviewStockRow {
@@ -53,6 +89,7 @@ function makeEmptyRow(): PreviewStockRow {
     unit: 'pack',
     costPrice: 0,
     sellingPrice: 0,
+    expiryDate: '',
   };
 }
 
@@ -77,6 +114,7 @@ export function AddStockPageView() {
   const [billImageUrl, setBillImageUrl] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [scanNotice, setScanNotice] = useState<string | null>(null);
+  const [scanSource, setScanSource] = useState<string | null>(null);
   const [rawTextInput, setRawTextInput] = useState('');
   const [showTextParser, setShowTextParser] = useState(false);
 
@@ -93,62 +131,107 @@ export function AddStockPageView() {
     return map;
   }, [items]);
 
-  const applyParsedLines = (lines: ParsedBillStockLine[]) => {
+  const applyParsedLines = (
+    lines: ParsedBillStockLine[],
+    extra?: { category?: string; expiryDate?: string; batchNumber?: string }
+  ) => {
     if (lines.length === 0) return;
-    setPreviewRows(
-      lines.map((line) => ({
-        id: createUuid(),
-        name: line.name,
-        quantity: line.quantity > 0 ? line.quantity : 1,
-        unit: line.unit || 'pack',
-        costPrice: line.costPrice >= 0 ? line.costPrice : 0,
-        sellingPrice: line.sellingPrice >= 0 ? line.sellingPrice : 0,
-      }))
-    );
+    const mapped: PreviewStockRow[] = lines.map((line, idx) => ({
+      id: createUuid(),
+      name: line.name,
+      nameHi: line.nameHi || '',
+      quantity: line.quantity > 0 ? line.quantity : 1,
+      unit: line.unit || 'pack',
+      costPrice: line.costPrice >= 0 ? line.costPrice : 0,
+      sellingPrice: line.sellingPrice >= 0 ? line.sellingPrice : 0,
+      category: idx === 0 ? extra?.category : undefined,
+      expiryDate: idx === 0 ? extra?.expiryDate || '' : '',
+      batchNumber: idx === 0 ? extra?.batchNumber : undefined,
+    }));
+
+    setPreviewRows((prev) => {
+      const hasFilledRows = prev.some((r) => r.name.trim().length > 0);
+      return hasFilledRows ? [...prev, ...mapped] : mapped;
+    });
   };
 
   const processBillDataUrl = async (dataUrl: string) => {
     setBillImageUrl(dataUrl);
     setIsScanning(true);
     setScanNotice(null);
+    setScanSource(null);
 
     try {
-      // Use native ML Kit on Android, server API on web. Hindi labels need the
-      // Devanagari recognizer; Latin covers English and most product labels.
+      const preparedImage = await resizeImageDataUrl(dataUrl);
+      // Use native ML Kit on Android, server API / browser Tesseract on web.
+      // Hindi labels need the Devanagari recognizer; Latin covers English.
       const script = language === 'hi' ? 'devanagari' : 'latin';
-      const data = await processOcrRequest({ image: dataUrl, script });
+      const data = await processOcrRequest({ image: preparedImage, script });
       
       if (data?.success) {
+        setScanSource(typeof data.source === 'string' ? data.source : null);
+        if (typeof data.aiError === 'string' && data.aiError) {
+          setScanNotice(`${data.aiError} (Fell back to Offline OCR)`);
+        }
         if (Array.isArray(data.billItems) && data.billItems.length > 0) {
-          applyParsedLines(data.billItems);
+          applyParsedLines(data.billItems, {
+            category: data.result?.category
+              ? normalizeCategory(data.result.category)
+              : undefined,
+            expiryDate: data.result?.expiry_date || '',
+            batchNumber: data.result?.batch_number || '',
+          });
           toast.success(
             t('addStock.extractedCount', {
               count: String(data.billItems.length),
-            }) || `${data.billItems.length} items fetched from bill photo.`
+            }) || `${data.billItems.length} items extracted to preview.`
           );
           return;
         }
-        if (data.result?.title) {
+        if (
+          data.result &&
+          (data.result.title ||
+            data.result.mrp ||
+            data.result.cost_price ||
+            data.result.expiry_date)
+        ) {
           // `result.quantity` is the printed pack size (for example 500 ml),
           // not shelf stock. Scanning one label adds one sellable pack.
-          applyParsedLines([
+          applyParsedLines(
+            [
+              {
+                name: data.result.title || '',
+                quantity: 1,
+                unit: data.result.unit || 'pack',
+                costPrice: data.result.cost_price || 0,
+                sellingPrice: data.result.mrp || 0,
+                rawLine: data.result.raw_text || '',
+              },
+            ],
             {
-              name: data.result.title,
-              quantity: 1,
-              unit: data.result.unit || 'pack',
-              costPrice: data.result.cost_price || 0,
-              sellingPrice: data.result.mrp || 0,
-              rawLine: data.result.raw_text || '',
-            },
-          ]);
+              category: data.result.category
+                ? normalizeCategory(data.result.category)
+                : undefined,
+              expiryDate: data.result.expiry_date || '',
+              batchNumber: data.result.batch_number || '',
+            }
+          );
+          toast.success(
+            t('addStock.extractedCount', { count: '1' }) ||
+              '1 item extracted to preview.'
+          );
           return;
         }
+      }
+
+      if (typeof data?.rawText === 'string' && data.rawText.trim()) {
+        setRawTextInput(data.rawText.trim());
       }
 
       setScanNotice(
         data?.error ||
           t('addStock.manualFallbackNotice') ||
-          'Bill photo captured. Could not auto-read text—enter or paste bill lines below to preview.'
+          'Photo captured. Could not auto-read text—enter or paste item details below to preview.'
       );
       setShowTextParser(true);
     } catch {
@@ -263,13 +346,15 @@ export function AddStockPageView() {
       let addedCount = 0;
       let updatedCount = 0;
 
+      const storeId = currentStore?.id || 'default-store';
       for (const row of validRows) {
         const cleanName = row.name.trim();
         const existing = existingByLowerName.get(cleanName.toLowerCase());
         const qtyDelta = clampQuantity(row.quantity);
+        let savedItemId: string | undefined;
 
         if (existing) {
-          await updateItem({
+          const saved = await updateItem({
             ...existing,
             current_stock: clampQuantity(
               Number(existing.current_stock || 0) + qtyDelta
@@ -278,21 +363,32 @@ export function AddStockPageView() {
               row.costPrice > 0 ? row.costPrice : existing.cost_price,
             selling_price:
               row.sellingPrice > 0 ? row.sellingPrice : existing.selling_price,
+            expiry_date: row.expiryDate || existing.expiry_date,
+            batch_number: row.batchNumber || existing.batch_number,
           });
+          savedItemId = saved?.id || existing.id;
           updatedCount += 1;
         } else {
-          await addItem({
-            store_id: currentStore?.id || 'default-store',
+          const created = await addItem({
+            store_id: storeId,
             name: cleanName,
-            category: normalizeCategory(cleanName),
+            category: row.category || normalizeCategory(cleanName),
             current_stock: qtyDelta,
             min_stock_threshold: 0,
             unit: row.unit || 'pack',
             cost_price: Math.max(0, Number(row.costPrice) || 0),
             selling_price: Math.max(0, Number(row.sellingPrice) || 0),
-            expiry_date: '',
+            expiry_date: row.expiryDate || '',
+            batch_number: row.batchNumber || undefined,
           });
+          savedItemId = created?.id;
           addedCount += 1;
+        }
+
+        const cleanHi = row.nameHi?.trim();
+        if (savedItemId && cleanHi) {
+          saveHindiItemName(storeId, savedItemId, cleanHi);
+          saveLearnedVoiceAlias(storeId, cleanHi, savedItemId);
         }
       }
 
@@ -485,12 +581,27 @@ export function AddStockPageView() {
                     <span>{scanNotice}</span>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-300 font-semibold">
-                    <CheckCircle2 className="w-4 h-4" />
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-700 dark:text-emerald-300 font-semibold">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
                     <span>
                       {t('addStock.photoAttached') ||
-                        'Bill photo attached. Review extracted items below before saving.'}
+                        'Photo attached. Review extracted items in the preview below before confirming.'}
                     </span>
+                    {scanSource && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                        {scanSource === 'gemini-vision' ? 'AI Vision' : 'Offline OCR'}
+                      </span>
+                    )}
+                    {billImageUrl && (
+                      <button
+                        type="button"
+                        disabled={isScanning}
+                        onClick={() => void processBillDataUrl(billImageUrl)}
+                        className="ml-auto px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold disabled:opacity-50"
+                      >
+                        {isScanning ? 'Scanning...' : 'Retry Scan'}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -564,6 +675,9 @@ export function AddStockPageView() {
                   <th className="py-2.5 px-3 min-w-[130px]">
                     {t('addItem.sellingPriceLabel') || 'Selling Price (₹)'} *
                   </th>
+                  <th className="py-2.5 px-3 min-w-[140px]">
+                    {t('addItem.expiryDateLabel') || 'Expiry Date'}
+                  </th>
                   <th className="py-2.5 px-3 w-10" />
                 </tr>
               </thead>
@@ -584,6 +698,15 @@ export function AddStockPageView() {
                           }
                           placeholder="e.g. Hair Color Pack"
                           className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs outline-none focus:border-emerald-700"
+                        />
+                        <input
+                          type="text"
+                          value={row.nameHi || ''}
+                          onChange={(e) =>
+                            updateRow(row.id, { nameHi: e.target.value })
+                          }
+                          placeholder="हिंदी नाम (auto-filled from photo)"
+                          className="mt-1.5 w-full h-7 px-2 rounded-md border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-800/60 text-[11px] text-slate-700 dark:text-slate-300 outline-none focus:border-emerald-700"
                         />
                         {matchedExisting && (
                           <div className="mt-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
@@ -651,6 +774,19 @@ export function AddStockPageView() {
                             })
                           }
                           className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-[#14532D] dark:text-emerald-400 outline-none focus:border-emerald-700"
+                        />
+                      </td>
+
+                      <td className="p-2.5">
+                        <input
+                          type="date"
+                          value={row.expiryDate || ''}
+                          onChange={(e) =>
+                            updateRow(row.id, {
+                              expiryDate: e.target.value,
+                            })
+                          }
+                          className="w-full h-9 px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono outline-none focus:border-emerald-700"
                         />
                       </td>
 

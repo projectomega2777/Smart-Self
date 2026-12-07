@@ -152,6 +152,7 @@ export function Sidebar({
       icon: PackagePlus,
       action: () => router.push('/add-stock'),
       isActive: pathname === '/add-stock' || pathname.startsWith('/add-stock/'),
+      storeOwnerOnly: true,
     },
     {
       id: 'inventory',

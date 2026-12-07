@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useInventory } from '@/context/InventoryContext';
 import { useAuth } from '@/context/AuthContext';
+import { isStoreOwner } from '@/lib/member-permissions';
 import { useLanguage } from '@/context/LanguageContext';
 import { UrgentAlertsBanner } from '@/components/UrgentAlertsBanner';
 import { ItemCard } from '@/components/ItemCard';
@@ -42,6 +43,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const { t } = useLanguage();
   const { user, currentStore } = useAuth();
+  const isOwner = isStoreOwner(user, currentStore);
   const {
     store,
     items,
@@ -281,14 +283,16 @@ export default function DashboardPage() {
                 </kbd>
               </button>
 
-              <Link
-                href="/add-stock"
-                onClick={() => triggerHaptic(15)}
-                className="flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors active:scale-[0.98]"
-              >
-                <Truck className="w-3.5 h-3.5 stroke-[1.5px]" />
-                <span>{t('addStock.navLabel') || 'Add Stock (Bills)'}</span>
-              </Link>
+              {isOwner && (
+                <Link
+                  href="/add-stock"
+                  onClick={() => triggerHaptic(15)}
+                  className="flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors active:scale-[0.98]"
+                >
+                  <Truck className="w-3.5 h-3.5 stroke-[1.5px]" />
+                  <span>{t('addStock.navLabel') || 'Add Stock (Bills)'}</span>
+                </Link>
+              )}
             </div>
           </div>
 
