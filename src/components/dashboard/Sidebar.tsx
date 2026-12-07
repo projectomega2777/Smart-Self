@@ -175,15 +175,6 @@ export function Sidebar({
       badge: 'OWNER',
     },
     {
-      id: 'members',
-      label: t('dashboard.navMembers') || 'Member Management',
-      icon: Users,
-      action: () => router.push('/members'),
-      isActive: pathname.startsWith('/members'),
-      ownerOnly: true,
-      storeOwnerOnly: true,
-    },
-    {
       id: 'settings',
       label: t('nav.settings') || 'Settings',
       icon: Settings,

@@ -537,32 +537,6 @@ export function MobileHomeCockpit({
             </div>
           </button>
 
-          {isOwner && (
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic(15);
-                router.push('/members');
-              }}
-              className="col-span-2 min-h-[60px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between gap-3 text-left shadow-xs active:scale-[0.98] transition-transform"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                  <Users className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                    {t('members.title')}
-                  </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    {t('mobile.membersSub')}
-                  </div>
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-            </button>
-          )}
-
           <button
             type="button"
             onClick={() => {
